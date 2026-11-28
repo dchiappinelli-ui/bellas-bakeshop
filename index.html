@@ -1084,12 +1084,24 @@ document.addEventListener('DOMContentLoaded', function() {
 
 <!-- ======== RECIPE LIBRARY ======== -->
 <div class="page" id="page-recipes">
-  <h2>Recipe Library</h2>
-  <p class="subtitle">Define recipes with stages, timings, and skill requirements — this powers the scheduler</p>
-
-  <div style="display:flex;justify-content:flex-end;margin-bottom:12px;gap:8px">
-    <button class="btn btn-ghost btn-sm" onclick="openBulkImportModal()" style="color:var(--accent);border-color:var(--accent)">📋 Bulk Import from Spreadsheet</button>
-    <button class="btn btn-ghost btn-sm" onclick="resetRecipesToDefaults()" style="color:var(--danger);border-color:var(--danger)">↺ Reset All Recipes to Defaults</button>
+  <!-- Page header -->
+  <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px">
+    <div>
+      <h2 style="margin:0;font-family:'Playfair Display',serif;font-size:22px">📋 Recipe Library</h2>
+      <div style="font-size:12px;color:var(--muted);margin-top:3px">Define recipes with stages, timings, and skill requirements — powers the scheduler</div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <input id="recipe-search" type="text" placeholder="🔍 Search…" oninput="renderRecipes()"
+        style="padding:8px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:13px;width:160px">
+      <button onclick="printRecipeBook()"
+        style="background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:9px 14px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap"
+        title="Print all recipes, or just the current category filter">🖨 Print Book</button>
+      <button class="btn btn-ghost btn-sm" onclick="openBulkImportModal()" style="color:var(--muted);border-color:var(--border)">📋 Bulk Import</button>
+      <button class="btn btn-ghost btn-sm" onclick="resetRecipesToDefaults()" style="color:var(--danger);border-color:var(--danger);font-size:11px" title="Reset All Recipes to Defaults">↺ Reset</button>
+      <button onclick="openNewRecipeModal()"
+        style="background:var(--accent);color:#1a1209;border:none;border-radius:6px;padding:9px 20px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap">
+        + New Recipe</button>
+    </div>
   </div>
 
   <!-- Bulk Import Modal -->
@@ -1173,46 +1185,33 @@ document.addEventListener('DOMContentLoaded', function() {
     </div>
   </div>
 
-  <div class="card">
-    <div class="card-header">
-      <span class="card-title">Add New Recipe</span>
-    </div>
-    <div class="form-row">
-      <div class="form-group" style="flex:2">
-        <label>Recipe Name</label>
-        <input type="text" id="new-recipe-name" placeholder="e.g. Sourdough Loaf">
+  <!-- New Recipe Modal -->
+  <div id="new-recipe-modal" style="display:none;position:fixed;inset:0;z-index:900;background:rgba(0,0,0,.62);align-items:center;justify-content:center;padding:20px"
+    onclick="if(event.target===this)closeNewRecipeModal()">
+    <div style="background:var(--surface);border-radius:12px;width:100%;max-width:400px;padding:28px;box-shadow:0 12px 48px rgba(0,0,0,.5)">
+      <div style="font-size:17px;font-weight:700;margin-bottom:20px;color:var(--text)">New Recipe</div>
+      <div style="margin-bottom:16px">
+        <label style="display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:6px">Recipe Name</label>
+        <input id="new-recipe-modal-name" type="text" placeholder="e.g. Classic Croissant"
+          onkeydown="if(event.key==='Enter')addRecipe()"
+          style="width:100%;box-sizing:border-box;padding:11px 14px;font-size:16px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text)">
       </div>
-      <div class="form-group">
-        <label>Category</label>
-        <select id="new-recipe-category">
-          <option>Bread</option>
-          <option>Pastry</option>
-          <option>Cookie / Bar</option>
-          <option>Bagel</option>
-          <option>Croissant</option>
-          <option>Other</option>
-        </select>
+      <div style="margin-bottom:24px">
+        <label style="display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:6px">Category</label>
+        <select id="new-recipe-modal-cat"
+          style="width:100%;padding:11px 14px;font-size:14px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text)"></select>
       </div>
-      <div class="form-group">
-        <label>Batch Yield</label>
-        <input type="text" id="new-recipe-yield" placeholder="e.g. 12 loaves">
-      </div>
-      <div class="form-group" style="min-width:130px">
-        <label title="Mixer/oven holds this many batches per run. 0 = no limit (time scales with qty). Example: 3 for croissant dough.">Max batches/run</label>
-        <input type="number" id="new-recipe-batchcap" value="0" min="0" placeholder="0 = unlimited">
+      <div style="display:flex;gap:10px">
+        <button onclick="closeNewRecipeModal()"
+          style="flex:1;padding:11px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;color:var(--text)">Cancel</button>
+        <button onclick="addRecipe()"
+          style="flex:2;padding:11px;background:var(--accent);color:#1a1209;border:none;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer">Create Recipe →</button>
       </div>
     </div>
-    <div class="form-row">
-      <div class="form-group" style="flex:3">
-        <label>Notes</label>
-        <input type="text" id="new-recipe-notes" placeholder="Any special notes or flags">
-      </div>
-    </div>
-    <button class="btn btn-primary" onclick="addRecipe()">+ Add Recipe</button>
   </div>
 
   <div id="recipe-list">
-    <div class="empty-state" id="recipe-empty">No recipes yet — add your first recipe above</div>
+    <div class="empty-state" id="recipe-empty">No recipes yet — click "+ New Recipe" to get started</div>
   </div>
 </div>
 
@@ -3365,7 +3364,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.5.31';
+const APP_VERSION      = '2.5.32';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -4259,26 +4258,40 @@ function showPage(page) {
 }
 
 // ============ RECIPES ============
+function openNewRecipeModal() {
+  const modal = document.getElementById('new-recipe-modal');
+  if (!modal) return;
+  const catEl = document.getElementById('new-recipe-modal-cat');
+  if (catEl) catEl.innerHTML = recipeCategories.map(c => `<option value="${c.name}">${c.name}</option>`).join('');
+  modal.style.display = 'flex';
+  setTimeout(() => { const inp = document.getElementById('new-recipe-modal-name'); if (inp) { inp.value = ''; inp.focus(); } }, 60);
+}
+
+function closeNewRecipeModal() {
+  const modal = document.getElementById('new-recipe-modal');
+  if (modal) modal.style.display = 'none';
+}
+
 function addRecipe() {
-  const name = document.getElementById('new-recipe-name').value.trim();
-  if (!name) return alert('Recipe name required');
+  const nameEl = document.getElementById('new-recipe-modal-name');
+  const catEl  = document.getElementById('new-recipe-modal-cat');
+  const name = (nameEl ? nameEl.value : '').trim();
+  if (!name) { if (nameEl) nameEl.focus(); return; }
   const recipe = {
     id: Date.now(),
     name,
-    category: document.getElementById('new-recipe-category').value,
-    yield: document.getElementById('new-recipe-yield').value,
-    notes: document.getElementById('new-recipe-notes').value,
-    batchCapacity: parseInt(document.getElementById('new-recipe-batchcap').value) || 0,
+    category: catEl ? catEl.value : 'Other',
+    yield: '',
+    notes: '',
+    batchCapacity: 0,
     stages: []
   };
   recipes.push(recipe);
   save();
-  document.getElementById('new-recipe-name').value = '';
-  document.getElementById('new-recipe-yield').value = '';
-  document.getElementById('new-recipe-batchcap').value = '0';
-  document.getElementById('new-recipe-notes').value = '';
+  closeNewRecipeModal();
   renderRecipes();
   renderStaffPage();
+  setTimeout(() => openRecipeModal(recipe.id), 60);
 }
 
 function deleteRecipe(id) {
@@ -5043,6 +5056,9 @@ function _buildRecipeModalHtml(r, tab) {
         <button onclick="sendRecipeToDoughTimer(${r.id})"
           style="background:#1a3a8a;color:#fff;border:none;border-radius:6px;padding:8px 16px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap">
           ⏱ Send to Dough Timer</button>
+        <button onclick="printRecipe(${r.id})"
+          style="background:transparent;color:var(--muted);border:1px solid var(--border);border-radius:6px;padding:8px 14px;font-size:12px;font-weight:600;cursor:pointer">
+          🖨 Print</button>
         <button onclick="event.stopPropagation();duplicateRecipe(${r.id})"
           style="background:transparent;color:var(--muted);border:1px solid var(--border);border-radius:6px;padding:8px 14px;font-size:12px;font-weight:600;cursor:pointer">
           ⧉ Duplicate</button>
@@ -5595,7 +5611,9 @@ function renderRecipes() {
   const SKILLS   = ['Head Baker','Baker','Bakery Assistant','Anyone'];
   const CAT_ORDER = recipeCategories.map(c => c.name);
 
-  const allActive  = recipes.filter(r => r.active !== false);
+  const _recipeSearch = ((document.getElementById('recipe-search')||{}).value||'').toLowerCase().trim();
+  const allActive  = recipes.filter(r => r.active !== false &&
+    (!_recipeSearch || r.name.toLowerCase().includes(_recipeSearch) || (r.notes||'').toLowerCase().includes(_recipeSearch)));
   const active     = recipeFilterCat === 'All' ? allActive : allActive.filter(r => (r.category || 'Other') === recipeFilterCat);
   const archived   = recipes.filter(r => r.active === false);
 
@@ -5625,6 +5643,9 @@ function renderRecipes() {
   let html = filterTabs;
 
   function recipeCard(r) {
+    const ings        = r.ingredients || [];
+    const ingCost     = ings.reduce((s, ing) => s + (parseFloat(ing.quantity)||0) * resolveIngCost(ing), 0);
+    const costPerUnit = (r.yieldQty > 0 && ingCost > 0) ? ingCost / r.yieldQty : 0;
     const totalActive = r.stages.reduce((s, x) => s + (x.activeMins||0), 0);
     const totalWait   = r.stages.reduce((s, x) => s + (x.waitMins||0), 0);
     const totalMins   = totalActive + totalWait;
@@ -5680,9 +5701,12 @@ function renderRecipes() {
         </div>
         <div class="recipe-meta">
           <span class="badge badge-stages">${r.stages.length} stage${r.stages.length !== 1 ? 's' : ''}</span>
+          ${ings.length ? `<span style="font-size:11px;color:var(--muted);white-space:nowrap">${ings.length} ing</span>` : ''}
           <span class="time-pill">${totalActive}m active</span>
           ${totalWait > 0 ? `<span class="wait-pill">${totalWait}m wait</span>` : ''}
           <span style="font-size:11px;color:var(--muted);white-space:nowrap">${totalLabel}</span>
+          ${costPerUnit > 0 ? `<span style="font-size:11px;color:var(--accent);font-weight:700;white-space:nowrap">$${costPerUnit.toFixed(2)}/ea</span>` : ''}
+          <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();printRecipe(${r.id})" title="Print recipe" style="font-size:13px">🖨</button>
           <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();duplicateRecipe(${r.id})" title="Duplicate" style="font-size:13px">⧉</button>
           <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();archiveRecipe(${r.id})" style="font-size:12px">${isArchived ? '↩' : '🗄'}</button>
           <button class="btn btn-danger btn-sm" onclick="event.stopPropagation();deleteRecipe(${r.id})">✕</button>
@@ -27680,6 +27704,140 @@ function sbPrintReport() {
 }
 // ======== END SUPPLY BOARD ========
 
+// ======== RECIPE PRINTING ========
+function printRecipe(id) {
+  const r = recipes.find(r => r.id === id);
+  if (!r) return;
+  const html = _buildRecipePrintHtml([r], false);
+  const w = window.open('', '_blank', 'width=900,height=700');
+  if (w) { w.document.write(html); w.document.close(); w.onload = () => w.print(); }
+}
+
+function printRecipeBook() {
+  const cat = (recipeFilterCat === 'All') ? null : recipeFilterCat;
+  let list = recipes.filter(r => r.active !== false);
+  if (cat) list = list.filter(r => (r.category||'Other') === cat);
+  if (!list.length) { alert('No recipes to print.'); return; }
+  const CAT_ORDER = recipeCategories.map(c => c.name);
+  list = [...list].sort((a,b) => {
+    const ai = CAT_ORDER.indexOf(a.category||'Other');
+    const bi = CAT_ORDER.indexOf(b.category||'Other');
+    return ai !== bi ? ai - bi : a.name.localeCompare(b.name);
+  });
+  const html = _buildRecipePrintHtml(list, true);
+  const w = window.open('', '_blank', 'width=900,height=700');
+  if (w) { w.document.write(html); w.document.close(); w.onload = () => w.print(); }
+}
+
+function _buildRecipePrintHtml(list, isBook) {
+  const fmtMin = m => m >= 60 ? Math.floor(m/60)+'h'+(m%60?` ${m%60}m`:'') : m+'m';
+
+  const pages = list.map((r, idx) => {
+    const ings        = r.ingredients || [];
+    const stages      = r.stages || [];
+    const preferments = r.preferments || [];
+    const totalActive = stages.reduce((s,x) => s + (x.activeMins||0), 0);
+    const totalWait   = stages.reduce((s,x) => s + (x.waitMins||0), 0);
+    const maxDay      = stages.reduce((m,s) => Math.max(m, s.day||1), 1);
+    const ingCost     = ings.reduce((s,ing) => s + (parseFloat(ing.quantity)||0)*resolveIngCost(ing), 0);
+    const costPerUnit = (r.yieldQty > 0 && ingCost > 0) ? ingCost / r.yieldQty : 0;
+
+    // Stages grouped by day
+    const byDay = {};
+    stages.forEach(s => { const d = s.day||1; (byDay[d] = byDay[d]||[]).push(s); });
+    const stageRows = Object.entries(byDay).sort(([a],[b])=>+a-+b).map(([day, dStages]) => {
+      const hdr = maxDay > 1 ? `<tr><td colspan="4" style="padding:5px 10px;background:#f3f0eb;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;color:#666">Day ${day}</td></tr>` : '';
+      return hdr + dStages.map(s => `<tr>
+        <td style="padding:6px 10px;border-bottom:1px solid #e5e7eb;font-size:13px;font-weight:600">${s.name||''}</td>
+        <td style="padding:6px 10px;border-bottom:1px solid #e5e7eb;font-size:12px;text-align:center;white-space:nowrap">${s.activeMins||0}m</td>
+        <td style="padding:6px 10px;border-bottom:1px solid #e5e7eb;font-size:12px;text-align:center;white-space:nowrap">${(s.waitMins||0)>0?s.waitMins+'m':'—'}</td>
+        <td style="padding:6px 10px;border-bottom:1px solid #e5e7eb;font-size:12px;color:#555;line-height:1.4">${s.notes||''}</td>
+      </tr>`).join('');
+    }).join('');
+
+    const ingRows = ings.map(ing => `<tr>
+      <td style="padding:5px 10px;border-bottom:1px solid #e5e7eb;font-size:13px">${ing.name||''}</td>
+      <td style="padding:5px 10px;border-bottom:1px solid #e5e7eb;font-size:13px;text-align:right;white-space:nowrap">${ing.quantity||''} ${ing.unit||'g'}</td>
+    </tr>`).join('');
+
+    const prefHtml = preferments.map(pf => `<div style="margin-bottom:8px;padding:8px 12px;background:#f8f5f0;border-radius:6px;font-size:12px;line-height:1.5">
+      <strong>${pf.type}${pf.name?' – '+pf.name:''}</strong> · ${pf.gramsPerBatch}g · ${pf.hydration}% hydration · ${pf.leadHrs}h lead
+      ${pf.notes?`<br><span style="color:#666">${pf.notes}</span>`:''}
+    </div>`).join('');
+
+    const breakAfter = isBook && idx < list.length-1 ? 'page-break-after:always;' : '';
+    const twoCol = ings.length > 0 && stages.length > 0;
+
+    return `<div style="${breakAfter}padding:28px 36px;max-width:720px;margin:0 auto">
+      <div style="font-size:9px;text-transform:uppercase;letter-spacing:2px;color:#9a7a4a;margin-bottom:6px">Bella's Bakeshop</div>
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:4px">
+        <div>
+          <h1 style="margin:0;font-size:26px;color:#1a1209">${r.name}</h1>
+          <div style="font-size:13px;color:#666;margin-top:3px">${[r.category||'',r.yield||'',maxDay>1?maxDay+'-day process':''].filter(Boolean).join(' · ')}</div>
+        </div>
+        <div style="text-align:right;font-size:11px;color:#888;line-height:1.8">
+          ${totalActive ? fmtMin(totalActive)+' active' : ''}
+          ${totalWait ? '<br>'+fmtMin(totalWait)+' wait' : ''}
+          ${costPerUnit ? '<br>$'+costPerUnit.toFixed(2)+'/unit cost' : ''}
+        </div>
+      </div>
+      <hr style="border:none;border-top:2px solid #9a7a4a;margin:12px 0 18px">
+      ${r.notes && !r.notes.startsWith('⚠️') ? `<div style="font-size:13px;color:#444;line-height:1.6;margin-bottom:18px;padding:10px 14px;background:#f8f5f0;border-left:3px solid #9a7a4a;border-radius:0 6px 6px 0">${r.notes}</div>` : ''}
+      ${prefHtml ? `<div style="margin-bottom:18px"><div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#666;margin-bottom:8px">Preferments</div>${prefHtml}</div>` : ''}
+      <div style="display:grid;grid-template-columns:${twoCol?'1fr 1.6fr':'1fr'};gap:28px">
+        ${ings.length ? `<div>
+          <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#666;margin-bottom:8px">Ingredients</div>
+          <table style="width:100%;border-collapse:collapse">
+            <thead><tr>
+              <th style="padding:5px 10px;border-bottom:2px solid #9a7a4a;text-align:left;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;color:#666">Ingredient</th>
+              <th style="padding:5px 10px;border-bottom:2px solid #9a7a4a;text-align:right;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;color:#666">Amount</th>
+            </tr></thead>
+            <tbody>${ingRows}</tbody>
+          </table>
+        </div>` : ''}
+        ${stages.length ? `<div>
+          <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#666;margin-bottom:8px">Process</div>
+          <table style="width:100%;border-collapse:collapse">
+            <thead><tr>
+              <th style="padding:5px 10px;border-bottom:2px solid #9a7a4a;text-align:left;font-size:10px;font-weight:700;color:#666">Stage</th>
+              <th style="padding:5px 10px;border-bottom:2px solid #9a7a4a;text-align:center;font-size:10px;font-weight:700;color:#666">Active</th>
+              <th style="padding:5px 10px;border-bottom:2px solid #9a7a4a;text-align:center;font-size:10px;font-weight:700;color:#666">Wait</th>
+              <th style="padding:5px 10px;border-bottom:2px solid #9a7a4a;text-align:left;font-size:10px;font-weight:700;color:#666">Notes</th>
+            </tr></thead>
+            <tbody>${stageRows}</tbody>
+          </table>
+        </div>` : ''}
+      </div>
+    </div>`;
+  });
+
+  // Book cover + TOC
+  let front = '';
+  if (isBook && list.length > 1) {
+    const catLabel = (recipeFilterCat !== 'All' && recipeFilterCat) ? recipeFilterCat+' Recipes' : 'Recipe Book';
+    const tocRows = list.map((r,i) => `<tr>
+      <td style="padding:4px 0;font-size:13px">${i+1}. ${r.name}</td>
+      <td style="text-align:right;font-size:12px;color:#888">${r.category||''}</td>
+    </tr>`).join('');
+    front = `<div style="page-break-after:always;padding:28px 36px;max-width:720px;margin:0 auto">
+      <div style="font-size:9px;text-transform:uppercase;letter-spacing:2px;color:#9a7a4a;margin-bottom:16px">Bella's Bakeshop</div>
+      <h1 style="font-size:32px;color:#1a1209;margin:0 0 4px">${catLabel}</h1>
+      <div style="font-size:14px;color:#888;margin-bottom:24px">${list.length} recipe${list.length!==1?'s':''}</div>
+      <hr style="border:none;border-top:2px solid #9a7a4a;margin-bottom:20px">
+      <table style="width:100%;border-collapse:collapse">${tocRows}</table>
+    </div>`;
+  }
+
+  return `<!DOCTYPE html><html><head><meta charset="utf-8">
+  <title>${isBook?"Bella's Recipe Book":list[0]?.name||'Recipe'}</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: Georgia, 'Times New Roman', serif; color: #1a1209; background: white; margin: 0; }
+    @media print { body { margin: 0; } @page { margin: 0.5in; size: letter; } }
+  </style></head><body>${front}${pages.join('')}</body></html>`;
+}
+// ======== END RECIPE PRINTING ========
+
 // ======== STATION MODE ========
 const STATION_SESSION_KEY = 'bk_station_session';
 let _stationState = null;
@@ -28212,6 +28370,7 @@ function stationReset() {
 // ======== END STATION MODE ========
 
 const VERSION_NOTES = {
+  '2.5.32': ['🖨 Recipe printing — Print Book button in header prints all active recipes (or current category filter) sorted by category with a TOC cover page; 🖨 per-recipe print button on each card and modal footer prints a single-recipe one-pager with ingredients table, process stages grouped by day, preferments, and cost/unit; 📋 New Recipe as button + modal — replaced the always-visible inline form with a "+ New Recipe" button that opens a focused modal; 🔍 Recipe search bar — filter recipes by name or notes as you type; 💰 Cost badges on recipe cards — shows ingredient count and $/unit cost when ingredients and yield are defined'],
   '2.5.31': ['🐛 Fix Supply Board Square status showing literal ${sqGetStatusHtml()} — was a JS template expression baked into static HTML; replaced with a <div id="sq-status-badge"> placeholder that sqRefreshStatusBadge() populates on page load'],
   '2.5.30': ['🔧 Station Mode: fix Recommended Pull calculation — was max(0, demand − frozen) which incorrectly zeroed out when frozen stock exceeded tomorrow\'s need; corrected to max(0, demand − finishedOnHand) so a demand of 30 with 135 frozen recommends pulling 30, not 0; same fix applied in stationAdjustFinished/stationSetFinished; 📊 Demand Forecast widget — per-card "Upcoming Demand" panel showing 5–7 days of daily demand pills (same data/format as Smart Plan\'s bbDemandByDayRow); a "frozen →" row below shows projected running frozen balance after the pull (day 1 = ✓ covered by proofer, days 2+ = balance after each day\'s demand is consumed); red text + ⚠ production notice when balance goes negative; forecast updates live as pull qty is adjusted without re-rendering the full card; reuses freezerGetMatchNames / freezerGetLinkedRecipe / resolveLineRecipeId for consistent item resolution'],
   '2.5.29': ['🧊 Station Mode — new Station tab with Proofer Setup workflow; walks through all non-FOH freezer items with tomorrow demand > 0 one card at a time; shows Tomorrow Need / Frozen Stock / Finished on Hand; +/− buttons in steps of 1/6/12 plus direct entry; Skip / Back / mini queue dots for navigation; review screen summarizes all pulls before committing; single Complete button deducts from freezer stock via freezerAdjust(); session persists to localStorage across page refreshes; resets cleanly for the next run'],
