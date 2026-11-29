@@ -817,7 +817,7 @@ document.addEventListener('DOMContentLoaded', function() {
   #tl-export-modal, #tl-load-modal, #tl-modal, #tl-recipe-modal,
   #dt-library-picker-modal,
   #wp-copy-modal, #wp-push-modal,
-  #deploy-modal, #sq-import-modal, #yield-modal, #freezer-scan-modal, #pl-receipt-modal, #pl-edit-modal, #sb-receive-modal {
+  #deploy-modal, #sq-import-modal, #yield-modal, #freezer-scan-modal, #pl-receipt-modal, #pl-edit-modal, #sb-delivery-scan-modal {
     align-items: flex-start !important;
     overflow-y: auto !important;
     padding: 20px !important;
@@ -3046,7 +3046,7 @@ document.addEventListener('DOMContentLoaded', function() {
 </div>
 
 <!-- ======== SUPPLY BOARD — RECEIVE DELIVERY MODAL ======== -->
-<div id="sb-receive-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.72);align-items:flex-start;justify-content:center;padding:20px 12px;overflow-y:auto">
+<div id="sb-delivery-scan-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.72);align-items:flex-start;justify-content:center;padding:20px 12px;overflow-y:auto">
   <div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;width:min(660px,98vw);box-shadow:0 20px 60px rgba(0,0,0,0.5)">
     <!-- Header -->
     <div style="padding:18px 22px;border-bottom:1px solid var(--border);display:flex;align-items:flex-start;justify-content:space-between;gap:12px">
@@ -3395,7 +3395,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.5.34';
+const APP_VERSION      = '2.5.35';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -26062,7 +26062,7 @@ function sbRcvFileChosen(event) {
 }
 
 function sbRcvRun(imageBase64, mimeType) {
-  document.getElementById('sb-receive-modal').style.display = 'flex';
+  document.getElementById('sb-delivery-scan-modal').style.display = 'flex';
   document.getElementById('sb-rcv-loading').style.display = 'block';
   document.getElementById('sb-rcv-rows').style.display = 'none';
   document.getElementById('sb-rcv-subtitle').textContent = 'Analyzing invoice…';
@@ -26214,7 +26214,7 @@ function sbRcvApply() {
 }
 
 function sbRcvClose() {
-  document.getElementById('sb-receive-modal').style.display = 'none';
+  document.getElementById('sb-delivery-scan-modal').style.display = 'none';
   document.getElementById('sb-rcv-loading').style.display = 'none';
   document.getElementById('sb-rcv-rows').style.display = 'flex';
   document.getElementById('sb-rcv-rows').innerHTML = '';
@@ -28590,6 +28590,7 @@ function stationReset() {
 // ======== END STATION MODE ========
 
 const VERSION_NOTES = {
+  '2.5.35': ['🐛 Fix Receive Delivery modal ID collision — new invoice scan modal used the same id as the existing per-item receive modal (sb-receive-modal), causing the invoice scan modal to open instead of the item receive form; renamed to sb-delivery-scan-modal'],
   '2.5.34': ['📦 Receive Delivery — "📷 Receive Delivery" button on Supply Board header; take or upload a photo of any supplier invoice; Claude reads the line items and matches them to your ingredient list; review screen shows each matched item with qty received, unit, expiry date field, and optional price-update toggle; non-food items (gloves, cleaning) auto-skipped; Apply marks all checked items as in-stock in the supply board and optionally updates prices; reuses existing parseReceipt Firebase Function and plScanMatchEntry fuzzy matcher'],
   '2.5.33': ['📋 Recipe Active/Archived tabs — recipe list now has an Active and Archived tab at the top; active tab keeps the existing category filter pills; archived tab shows all inactive recipes sorted alphabetically; archive count badge shown on tab'],
   '2.5.32': ['🖨 Recipe printing — Print Book button in header prints all active recipes (or current category filter) sorted by category with a TOC cover page; 🖨 per-recipe print button on each card and modal footer prints a single-recipe one-pager with ingredients table, process stages grouped by day, preferments, and cost/unit; 📋 New Recipe as button + modal — replaced the always-visible inline form with a "+ New Recipe" button that opens a focused modal; 🔍 Recipe search bar — filter recipes by name or notes as you type; 💰 Cost badges on recipe cards — shows ingredient count and $/unit cost when ingredients and yield are defined'],
