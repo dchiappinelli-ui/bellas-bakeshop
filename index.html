@@ -3046,7 +3046,7 @@ document.addEventListener('DOMContentLoaded', function() {
 </div>
 
 <!-- ======== SUPPLY BOARD — RECEIVE DELIVERY MODAL ======== -->
-<div id="sb-delivery-scan-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.72);align-items:flex-start;justify-content:center;padding:20px 12px;overflow-y:auto">
+<div id="sb-delivery-scan-modal" style="display:none;position:fixed;top:0;left:0;right:0;height:100dvh;z-index:9999;background:rgba(0,0,0,0.72);align-items:flex-start;justify-content:center;padding:20px 12px;padding-bottom:max(20px,env(safe-area-inset-bottom));overflow-y:auto">
   <div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;width:min(660px,98vw);box-shadow:0 20px 60px rgba(0,0,0,0.5)">
     <!-- Header -->
     <div style="padding:18px 22px;border-bottom:1px solid var(--border);display:flex;align-items:flex-start;justify-content:space-between;gap:12px">
@@ -3395,7 +3395,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.5.36';
+const APP_VERSION      = '2.5.39';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -26088,6 +26088,77 @@ function sbRcvRun(imageBase64, mimeType) {
     });
 }
 
+function sbRcvItemTotalGrams(item) {
+  const { unitsPerCase, unitSize, unitSizeUnit } = item;
+  if (!unitsPerCase || !unitSize || !unitSizeUnit) return null;
+  const G_PER = { g: 1, kg: 1000, oz: 28.3495, lb: 453.592, gal: 3785.41, 'fl oz': 29.5735, ml: 1, l: 1000, liter: 1000 };
+  const factor = G_PER[unitSizeUnit] || G_PER[unitSizeUnit.replace(/s$/, '')] || null;
+  if (!factor) return null;
+  return unitsPerCase * unitSize * factor;
+}
+
+function sbRcvGuessCat(name) {
+  const n = name.toUpperCase();
+  if (/MILK|CREAM|BUTTER|YOGURT|CHEESE|DAIRY/.test(n)) return 'Dairy';
+  if (/FLOUR|WHEAT|RYE|SPELT|SEMOLINA/.test(n)) return 'Flour';
+  if (/SUGAR|HONEY|SYRUP|MOLASSES|TREACLE/.test(n)) return 'Sugar';
+  if (/OIL|LARD|SHORTENING|GHEE|MARGARINE/.test(n)) return 'Fat';
+  if (/CHOCOLATE|COCOA|CACAO/.test(n)) return 'Chocolate';
+  if (/YEAST|BAKING SODA|BAKING POWDER|LEAVENING/.test(n)) return 'Leavening';
+  if (/ALMOND|WALNUT|PECAN|HAZELNUT|PISTACHIO|SEED|NUT/.test(n)) return 'Nut/Seed';
+  if (/APPLE|BERRY|LEMON|ORANGE|CHERRY|FRUIT|RAISIN|BANANA|MANGO/.test(n)) return 'Fruit';
+  if (/SALT|PEPPER|SPICE|CINNAMON|VANILLA|CARDAMOM|NUTMEG|GINGER|CLOVE/.test(n)) return 'Spice';
+  if (/CHICKEN|BEEF|PORK|TURKEY|EGG|PROTEIN|MEAT|FISH|SALMON/.test(n)) return 'Protein';
+  if (/ARUGULA|LETTUCE|SPINACH|KALE|BASIL|HERB|VEGGIE|VEGETABLE/.test(n)) return 'Savory';
+  return 'Other';
+}
+
+function sbRcvShowAddForm(i) {
+  const m = _sbRcvMatches[i];
+  if (!m) return;
+  m.isAdding = true;
+  m.addingName = m.receiptItem.name.toUpperCase().trim();
+  m.addingCat = sbRcvGuessCat(m.addingName);
+  sbRcvRender();
+  setTimeout(() => { const el = document.getElementById('sbrcv-add-name-' + i); if (el) el.focus(); }, 60);
+}
+
+function sbRcvCancelAdd(i) {
+  _sbRcvMatches[i].isAdding = false;
+  sbRcvRender();
+}
+
+function sbRcvConfirmAdd(i) {
+  const m = _sbRcvMatches[i];
+  if (!m) return;
+  const nameEl = document.getElementById('sbrcv-add-name-' + i);
+  const catEl  = document.getElementById('sbrcv-add-cat-' + i);
+  const name = (nameEl ? nameEl.value.trim().toUpperCase() : m.addingName) || m.addingName;
+  const cat  = catEl ? catEl.value : m.addingCat;
+  if (!name) { if (nameEl) nameEl.focus(); return; }
+  const ri = m.receiptItem;
+  const ppg = sbRcvCalcPpg(ri);
+  const totalGrams = sbRcvItemTotalGrams(ri);
+  const newEntry = {
+    id: Date.now(),
+    name,
+    cat,
+    pricePerGram: ppg || null,
+    caseCost: ri.price || null,
+    caseWeightGrams: totalGrams ? Math.round(totalGrams) : null,
+    updatedAt: Date.now(),
+  };
+  const all = plGetAll();
+  all.push(newEntry);
+  plSave(all);
+  m.entry = newEntry;
+  m.included = true;
+  m.isAdding = false;
+  forceSaveKeys(['bk_price_lib']);
+  sbRcvRender();
+  renderPriceLib();
+}
+
 function sbRcvCalcPpg(item) {
   // Returns price-per-gram if we can derive it from pack size, else null
   if (item.price == null || item.price <= 0) return null;
@@ -26159,6 +26230,38 @@ function sbRcvRender() {
         </div>
         ${hasMatch && !m.isLikelyNonFood ? `<button onclick="sbRcvToggle(${i}, ${!m.included})" style="padding:3px 10px;border-radius:4px;border:1px solid var(--border);background:none;color:var(--muted);cursor:pointer;font-size:11px;white-space:nowrap">${m.included ? 'Skip' : 'Include'}</button>` : ''}
       </div>
+      ${!hasMatch && !m.isLikelyNonFood ? (!m.isAdding ? `
+      <div style="margin-top:7px;padding-left:27px">
+        <button onclick="sbRcvShowAddForm(${i})" style="font-size:11px;color:var(--accent);background:none;border:1px solid var(--accent);border-radius:4px;padding:3px 10px;cursor:pointer;white-space:nowrap">+ Add to ingredient list</button>
+      </div>` : `
+      <div style="margin-top:10px;padding:12px 14px;background:var(--surface2);border-radius:6px;border:1px solid var(--border)">
+        <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:8px;text-transform:uppercase;letter-spacing:.5px">New ingredient</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+          <label style="font-size:11px;color:var(--muted);display:flex;flex-direction:column;gap:4px;flex:1;min-width:140px">
+            Name
+            <input id="sbrcv-add-name-${i}" type="text" value="${m.addingName || ''}"
+              oninput="_sbRcvMatches[${i}].addingName=this.value"
+              style="padding:5px 8px;background:var(--surface);border:1px solid var(--border);border-radius:4px;color:var(--text);font-size:12px;text-transform:uppercase;width:100%;box-sizing:border-box">
+          </label>
+          <label style="font-size:11px;color:var(--muted);display:flex;flex-direction:column;gap:4px;min-width:110px">
+            Category
+            <select id="sbrcv-add-cat-${i}" onchange="_sbRcvMatches[${i}].addingCat=this.value"
+              style="padding:5px 8px;background:var(--surface);border:1px solid var(--border);border-radius:4px;color:var(--text);font-size:12px">
+              ${Object.keys(PL_CAT_COLORS).map(c => `<option value="${c}"${c === (m.addingCat||'Other') ? ' selected' : ''}>${c}</option>`).join('')}
+            </select>
+          </label>
+        </div>
+        ${(ri.price != null || sbRcvCalcPpg(ri) != null) ? `<div style="margin-top:8px;font-size:11px;color:var(--muted);display:flex;gap:12px;flex-wrap:wrap">
+          ${ri.price != null ? `<span>Case cost: <b style="color:var(--text)">$${ri.price.toFixed(2)}</b></span>` : ''}
+          ${ri.packSize ? `<span>Pack: <b style="color:var(--text)">${ri.packSize}</b></span>` : ''}
+          ${sbRcvCalcPpg(ri) != null ? `<span>$/gram: <b style="color:var(--accent)">$${sbRcvCalcPpg(ri).toFixed(4)}</b></span>` : ''}
+          ${sbRcvItemTotalGrams(ri) != null ? `<span>Total weight: <b style="color:var(--text)">${Math.round(sbRcvItemTotalGrams(ri))}g</b></span>` : ''}
+        </div>` : ''}
+        <div style="display:flex;gap:8px;margin-top:10px">
+          <button onclick="sbRcvConfirmAdd(${i})" style="padding:5px 14px;background:var(--accent);color:#1a1209;border:none;border-radius:4px;font-size:12px;font-weight:700;cursor:pointer">Save to Ingredient List</button>
+          <button onclick="sbRcvCancelAdd(${i})" style="padding:5px 10px;background:none;border:1px solid var(--border);color:var(--muted);border-radius:4px;font-size:12px;cursor:pointer">Cancel</button>
+        </div>
+      </div>`) : ''}
       ${hasMatch && !m.isLikelyNonFood ? `
       <div style="display:flex;gap:8px;margin-top:9px;flex-wrap:wrap;align-items:center;padding-left:27px">
         <label style="font-size:11px;color:var(--muted);display:inline-flex;align-items:center;gap:5px;flex-shrink:0">
@@ -26179,11 +26282,13 @@ function sbRcvRender() {
             onchange="_sbRcvMatches[${i}].expiry=this.value;sbRcvUpdateCount()"
             style="padding:4px 7px;background:var(--surface);border:1px solid var(--border);border-radius:4px;color:var(--text);font-size:12px">
         </label>
-        ${ri.price != null ? `<label style="font-size:11px;color:var(--muted);display:inline-flex;align-items:center;gap:5px;flex-shrink:0">
-          <input type="checkbox" ${m.updatePrice ? 'checked' : ''} onchange="_sbRcvMatches[${i}].updatePrice=this.checked" style="cursor:pointer;flex-shrink:0">
+      </div>
+      ${ri.price != null ? `<div style="margin-top:6px;padding-left:27px">
+        <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:11px;color:var(--muted)">
+          <input type="checkbox" ${m.updatePrice ? 'checked' : ''} onchange="_sbRcvMatches[${i}].updatePrice=this.checked" style="width:15px;height:15px;cursor:pointer;flex-shrink:0;margin:0">
           <span>Update price${ppg != null ? ' + $/g' : ''} (${priceLabel})</span>
-        </label>` : ''}
-      </div>` : ''}
+        </label>
+      </div>` : ''}` : ''}
     </div>`;
   }).join('');
 
@@ -28614,7 +28719,10 @@ function stationReset() {
 // ======== END STATION MODE ========
 
 const VERSION_NOTES = {
-  '2.5.36': ['✨ Receive Delivery improvements: (1) non-food items (gloves etc.) now shown as grayed "skipped" rows instead of silently dropped; (2) duplicate ingredient matches flagged with "same ingredient" badge; (3) pack size (6/64oz, 4/1gal…) shown per item; (4) cost-per-gram auto-calculated from pack size and displayed inline; (5) Update price now also writes derived $/g to price library; (6) Update price checkbox layout fixed on mobile; (7) Firebase function updated to extract all line items including non-food, with isIngredient flag, unitsPerCase, unitSize, unitSizeUnit for precise cost-per-gram'],
+  '2.5.39': ['✨ Receive Delivery — unmatched food items now show "+ Add to ingredient list" button; clicking it opens an inline form with editable name (pre-filled from receipt, uppercased), auto-guessed category, and shows case cost + pack size + $/gram + total weight derived from invoice data; "Save to Ingredient List" creates a full price library entry (not a placeholder) and immediately matches the row'],
+  '2.5.38': ['✨ Receive Delivery — unmatched food items show "+ Add to ingredient list" button (superseded by 2.5.39)'],
+  '2.5.37': ['🐛 Fix Mark Received button hidden by Chrome bottom toolbar on iPhone — modal now uses height:100dvh + env(safe-area-inset-bottom) padding; 🐛 Fix Update price checkbox layout on mobile — moved out of flex fields row into its own block-level container so it never stretches'],
+  '2.5.36': ['✨ Receive Delivery improvements: non-food items shown as grayed skipped rows; duplicate ingredient matches flagged; pack size shown per item; cost-per-gram auto-calculated from pack size; Firebase function now extracts all line items including non-food with isIngredient + unitsPerCase + unitSize + unitSizeUnit'],
   '2.5.35': ['🐛 Fix Receive Delivery modal ID collision — new invoice scan modal used the same id as the existing per-item receive modal (sb-receive-modal), causing the invoice scan modal to open instead of the item receive form; renamed to sb-delivery-scan-modal'],
   '2.5.34': ['📦 Receive Delivery — "📷 Receive Delivery" button on Supply Board header; take or upload a photo of any supplier invoice; Claude reads the line items and matches them to your ingredient list; review screen shows each matched item with qty received, unit, expiry date field, and optional price-update toggle; non-food items (gloves, cleaning) auto-skipped; Apply marks all checked items as in-stock in the supply board and optionally updates prices; reuses existing parseReceipt Firebase Function and plScanMatchEntry fuzzy matcher'],
   '2.5.33': ['📋 Recipe Active/Archived tabs — recipe list now has an Active and Archived tab at the top; active tab keeps the existing category filter pills; archived tab shows all inactive recipes sorted alphabetically; archive count badge shown on tab'],
