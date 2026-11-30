@@ -3395,7 +3395,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.5.39';
+const APP_VERSION      = '2.5.40';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -26117,8 +26117,9 @@ function sbRcvShowAddForm(i) {
   const m = _sbRcvMatches[i];
   if (!m) return;
   m.isAdding = true;
+  // For duplicates, pre-fill the receipt item's specific name (e.g. "MILK ALMOND ORIGINAL"), not the matched entry name
   m.addingName = m.receiptItem.name.toUpperCase().trim();
-  m.addingCat = sbRcvGuessCat(m.addingName);
+  m.addingCat = m.entry ? (m.entry.cat || 'Other') : sbRcvGuessCat(m.addingName);
   sbRcvRender();
   setTimeout(() => { const el = document.getElementById('sbrcv-add-name-' + i); if (el) el.focus(); }, 60);
 }
@@ -26174,16 +26175,22 @@ function sbRcvCalcPpg(item) {
 
 function sbRcvBuildMatches(items) {
   const SKIP_WORDS = /glove|nitrile|latex|mask|apron|sanitiz|soap|cleaner|deterg|towel|wrap|bag|box|container|lid|napkin|straw|foam|plastic|paper|tissue|rubber|band|clip|twist|tie|marker|pen|label|tape|film|foil|wax|parchment/i;
+  const claimedEntries = new Set();
   return items.map(item => {
     const isLikelyNonFood = item.isIngredient === false || SKIP_WORDS.test(item.name);
     const entry = isLikelyNonFood ? null : plScanMatchEntry(item.name);
+    // If a previous item already claimed this ingredient slot, mark as duplicate
+    const isDuplicateMatch = !!(entry && claimedEntries.has(entry.id));
+    if (entry && !isDuplicateMatch) claimedEntries.add(entry.id);
     const qty = item.quantity || 1;
     const unitStr = item.unit || 'cs';
     return {
       receiptItem: item,
       entry,
       isLikelyNonFood,
-      included: !!(entry) && !isLikelyNonFood,
+      isDuplicateMatch,
+      included: !!(entry) && !isLikelyNonFood && !isDuplicateMatch,
+      isAdding: false, addingName: '', addingCat: 'Other',
       qtyVal: String(qty),
       unitVal: unitStr,
       expiry: '',
@@ -26230,9 +26237,10 @@ function sbRcvRender() {
         </div>
         ${hasMatch && !m.isLikelyNonFood ? `<button onclick="sbRcvToggle(${i}, ${!m.included})" style="padding:3px 10px;border-radius:4px;border:1px solid var(--border);background:none;color:var(--muted);cursor:pointer;font-size:11px;white-space:nowrap">${m.included ? 'Skip' : 'Include'}</button>` : ''}
       </div>
-      ${!hasMatch && !m.isLikelyNonFood ? (!m.isAdding ? `
-      <div style="margin-top:7px;padding-left:27px">
-        <button onclick="sbRcvShowAddForm(${i})" style="font-size:11px;color:var(--accent);background:none;border:1px solid var(--accent);border-radius:4px;padding:3px 10px;cursor:pointer;white-space:nowrap">+ Add to ingredient list</button>
+      ${(!hasMatch || m.isDuplicateMatch) && !m.isLikelyNonFood ? (!m.isAdding ? `
+      <div style="margin-top:7px;padding-left:27px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <button onclick="sbRcvShowAddForm(${i})" style="font-size:11px;color:var(--accent);background:none;border:1px solid var(--accent);border-radius:4px;padding:3px 10px;cursor:pointer;white-space:nowrap">+ Add as new ingredient</button>
+        ${m.isDuplicateMatch ? `<span style="font-size:10px;color:var(--muted)">or use Skip/Include above to overwrite the matched entry</span>` : ''}
       </div>` : `
       <div style="margin-top:10px;padding:12px 14px;background:var(--surface2);border-radius:6px;border:1px solid var(--border)">
         <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:8px;text-transform:uppercase;letter-spacing:.5px">New ingredient</div>
@@ -28719,7 +28727,8 @@ function stationReset() {
 // ======== END STATION MODE ========
 
 const VERSION_NOTES = {
-  '2.5.39': ['✨ Receive Delivery — unmatched food items now show "+ Add to ingredient list" button; clicking it opens an inline form with editable name (pre-filled from receipt, uppercased), auto-guessed category, and shows case cost + pack size + $/gram + total weight derived from invoice data; "Save to Ingredient List" creates a full price library entry (not a placeholder) and immediately matches the row'],
+  '2.5.40': ['🐛 Receive Delivery — duplicate matched rows (e.g. all three milks matching MILK) now start unchecked by default; each shows "+ Add as new ingredient" button to create a separate entry (ALMOND MILK, OAT MILK etc.) pre-filled from receipt data; category inherits from matched entry; note shown to explain overwrite option'],
+  '2.5.39': ['✨ Receive Delivery — unmatched food items now show "+ Add to ingredient list" inline form with editable name, category, and all receipt-derived values (case cost, pack size, $/gram, total weight)'],
   '2.5.38': ['✨ Receive Delivery — unmatched food items show "+ Add to ingredient list" button (superseded by 2.5.39)'],
   '2.5.37': ['🐛 Fix Mark Received button hidden by Chrome bottom toolbar on iPhone — modal now uses height:100dvh + env(safe-area-inset-bottom) padding; 🐛 Fix Update price checkbox layout on mobile — moved out of flex fields row into its own block-level container so it never stretches'],
   '2.5.36': ['✨ Receive Delivery improvements: non-food items shown as grayed skipped rows; duplicate ingredient matches flagged; pack size shown per item; cost-per-gram auto-calculated from pack size; Firebase function now extracts all line items including non-food with isIngredient + unitsPerCase + unitSize + unitSizeUnit'],
