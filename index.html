@@ -3395,7 +3395,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.5.40';
+const APP_VERSION      = '2.5.42';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -25940,11 +25940,20 @@ function plScanMatchEntry(receiptName) {
   // 1. Exact
   let m = all.find(e => e.name === q);
   if (m) return m;
-  // 2. Contains
-  m = all.find(e => q.includes(e.name) || e.name.includes(q));
+  // 2. Contains — entry name ⊇ receipt (e.g. "CANE SUGAR" matches "SUGAR"), or receipt ⊇ entry
+  //    but only when the entry covers >50% of the receipt's tokens (prevents "MILK" matching "ALMOND MILK")
+  const qToksArr = q.split(/\s+/).filter(Boolean);
+  m = all.find(e => {
+    if (e.name.includes(q)) return true;
+    if (q.includes(e.name)) {
+      const eLen = e.name.split(/\s+/).filter(Boolean).length;
+      return eLen / qToksArr.length > 0.5;
+    }
+    return false;
+  });
   if (m) return m;
   // 3. Token overlap ≥ 60%
-  const qToks = new Set(q.split(/\s+/).filter(Boolean));
+  const qToks = new Set(qToksArr);
   let best = 0, bestEntry = null;
   all.forEach(e => {
     const eToks = e.name.split(/\s+/).filter(Boolean);
@@ -26270,7 +26279,7 @@ function sbRcvRender() {
           <button onclick="sbRcvCancelAdd(${i})" style="padding:5px 10px;background:none;border:1px solid var(--border);color:var(--muted);border-radius:4px;font-size:12px;cursor:pointer">Cancel</button>
         </div>
       </div>`) : ''}
-      ${hasMatch && !m.isLikelyNonFood ? `
+      ${hasMatch && !m.isLikelyNonFood && (!m.isDuplicateMatch || m.included) ? `
       <div style="display:flex;gap:8px;margin-top:9px;flex-wrap:wrap;align-items:center;padding-left:27px">
         <label style="font-size:11px;color:var(--muted);display:inline-flex;align-items:center;gap:5px;flex-shrink:0">
           Qty
@@ -28727,6 +28736,8 @@ function stationReset() {
 // ======== END STATION MODE ========
 
 const VERSION_NOTES = {
+  '2.5.42': ['🐛 Receive Delivery — smarter name matching: "ALMOND MILK", "OAT MILK", etc. no longer falsely match the generic "MILK" entry; a short entry name (e.g. MILK) now only matches a longer receipt name when it covers more than half the receipt\'s tokens, preventing qualifier words (ALMOND, OAT, WHOLE) from being silently ignored; they now show as No Match and prompt to add as separate entries'],
+  '2.5.41': ['🔄 Sync — version bump for index.html sync after hide-fields edit'],
   '2.5.40': ['🐛 Receive Delivery — duplicate matched rows (e.g. all three milks matching MILK) now start unchecked by default; each shows "+ Add as new ingredient" button to create a separate entry (ALMOND MILK, OAT MILK etc.) pre-filled from receipt data; category inherits from matched entry; note shown to explain overwrite option'],
   '2.5.39': ['✨ Receive Delivery — unmatched food items now show "+ Add to ingredient list" inline form with editable name, category, and all receipt-derived values (case cost, pack size, $/gram, total weight)'],
   '2.5.38': ['✨ Receive Delivery — unmatched food items show "+ Add to ingredient list" button (superseded by 2.5.39)'],
