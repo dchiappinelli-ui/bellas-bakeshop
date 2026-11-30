@@ -3395,7 +3395,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.5.42';
+const APP_VERSION      = '2.5.43';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -26125,17 +26125,83 @@ function sbRcvGuessCat(name) {
 function sbRcvShowAddForm(i) {
   const m = _sbRcvMatches[i];
   if (!m) return;
+  const proposedName = m.receiptItem.name.toUpperCase().trim();
+  // Guard: check if this exact name or itemCode already exists in the price library
+  const all = plGetAll();
+  const existing = all.find(e =>
+    e.name === proposedName ||
+    (m.receiptItem.itemCode && e.itemCode && e.itemCode === m.receiptItem.itemCode)
+  );
+  if (existing) {
+    m.dupWarning = existing;
+    m.isAdding = false;
+    sbRcvRender();
+    return;
+  }
+  m.dupWarning = null;
   m.isAdding = true;
-  // For duplicates, pre-fill the receipt item's specific name (e.g. "MILK ALMOND ORIGINAL"), not the matched entry name
-  m.addingName = m.receiptItem.name.toUpperCase().trim();
-  m.addingCat = m.entry ? (m.entry.cat || 'Other') : sbRcvGuessCat(m.addingName);
+  m.addingName = proposedName;
+  m.addingCat = m.entry ? (m.entry.cat || 'Other') : sbRcvGuessCat(proposedName);
   sbRcvRender();
   setTimeout(() => { const el = document.getElementById('sbrcv-add-name-' + i); if (el) el.focus(); }, 60);
+}
+
+function sbRcvDismissDup(i, useExisting) {
+  const m = _sbRcvMatches[i];
+  if (!m) return;
+  if (useExisting && m.dupWarning) {
+    m.entry = m.dupWarning;
+    m.included = true;
+  } else {
+    // Add anyway — open form without duplicate guard
+    m.isAdding = true;
+    m.addingName = m.receiptItem.name.toUpperCase().trim();
+    m.addingCat = m.dupWarning ? (m.dupWarning.cat || 'Other') : sbRcvGuessCat(m.addingName);
+  }
+  m.dupWarning = null;
+  sbRcvRender();
+  if (!useExisting) setTimeout(() => { const el = document.getElementById('sbrcv-add-name-' + i); if (el) el.focus(); }, 60);
 }
 
 function sbRcvCancelAdd(i) {
   _sbRcvMatches[i].isAdding = false;
   sbRcvRender();
+}
+
+function sbRcvEditEntry(i) {
+  const m = _sbRcvMatches[i];
+  if (!m || !m.entry) return;
+  m.isEditing = true;
+  m.editName = m.entry.name;
+  m.editCat = m.entry.cat || 'Other';
+  sbRcvRender();
+  setTimeout(() => { const el = document.getElementById('sbrcv-edit-name-' + i); if (el) { el.select(); } }, 60);
+}
+
+function sbRcvCancelEdit(i) {
+  _sbRcvMatches[i].isEditing = false;
+  sbRcvRender();
+}
+
+function sbRcvSaveEdit(i) {
+  const m = _sbRcvMatches[i];
+  if (!m || !m.entry) return;
+  const nameEl = document.getElementById('sbrcv-edit-name-' + i);
+  const catEl  = document.getElementById('sbrcv-edit-cat-' + i);
+  const name = (nameEl ? nameEl.value.trim().toUpperCase() : '') || m.entry.name;
+  const cat  = catEl ? catEl.value : m.entry.cat;
+  if (!name) { if (nameEl) nameEl.select(); return; }
+  const all = plGetAll();
+  const idx = all.findIndex(e => e.id === m.entry.id);
+  if (idx >= 0) {
+    all[idx] = { ...all[idx], name, cat, updatedAt: Date.now() };
+    plSave(all);
+    m.entry = all[idx];
+  }
+  m.isEditing = false;
+  forceSaveKeys(['bk_price_lib']);
+  sbRcvRender();
+  renderPriceLib();
 }
 
 function sbRcvConfirmAdd(i) {
@@ -26156,6 +26222,7 @@ function sbRcvConfirmAdd(i) {
     pricePerGram: ppg || null,
     caseCost: ri.price || null,
     caseWeightGrams: totalGrams ? Math.round(totalGrams) : null,
+    itemCode: ri.itemCode || null,
     updatedAt: Date.now(),
   };
   const all = plGetAll();
@@ -26184,26 +26251,27 @@ function sbRcvCalcPpg(item) {
 
 function sbRcvBuildMatches(items) {
   const SKIP_WORDS = /glove|nitrile|latex|mask|apron|sanitiz|soap|cleaner|deterg|towel|wrap|bag|box|container|lid|napkin|straw|foam|plastic|paper|tissue|rubber|band|clip|twist|tie|marker|pen|label|tape|film|foil|wax|parchment/i;
+  const all = plGetAll();
   const claimedEntries = new Set();
   return items.map(item => {
     const isLikelyNonFood = item.isIngredient === false || SKIP_WORDS.test(item.name);
-    const entry = isLikelyNonFood ? null : plScanMatchEntry(item.name);
-    // If a previous item already claimed this ingredient slot, mark as duplicate
+    let entry = null;
+    if (!isLikelyNonFood) {
+      // 1. Match by supplier item code (exact, most reliable)
+      if (item.itemCode) entry = all.find(e => e.itemCode && e.itemCode === item.itemCode) || null;
+      // 2. Fall back to fuzzy name matching
+      if (!entry) entry = plScanMatchEntry(item.name);
+    }
     const isDuplicateMatch = !!(entry && claimedEntries.has(entry.id));
     if (entry && !isDuplicateMatch) claimedEntries.add(entry.id);
     const qty = item.quantity || 1;
     const unitStr = item.unit || 'cs';
     return {
-      receiptItem: item,
-      entry,
-      isLikelyNonFood,
-      isDuplicateMatch,
+      receiptItem: item, entry, isLikelyNonFood, isDuplicateMatch,
       included: !!(entry) && !isLikelyNonFood && !isDuplicateMatch,
       isAdding: false, addingName: '', addingCat: 'Other',
-      qtyVal: String(qty),
-      unitVal: unitStr,
-      expiry: '',
-      updatePrice: false,
+      dupWarning: null, isEditing: false, editName: '', editCat: 'Other',
+      qtyVal: String(qty), unitVal: unitStr, expiry: '', updatePrice: false,
     };
   });
 }
@@ -26241,12 +26309,37 @@ function sbRcvRender() {
         ${hasMatch && !m.isLikelyNonFood ? `<input type="checkbox" ${m.included ? 'checked' : ''} style="width:17px;height:17px;cursor:pointer;flex-shrink:0;margin-top:2px"
           onchange="sbRcvToggle(${i}, this.checked)">` : `<div style="width:17px;flex-shrink:0"></div>`}
         <div style="flex:1;min-width:0">
-          <div style="font-size:13px;font-weight:700;color:${matchColor}">${matchLabel}${isDuplicate ? '&nbsp;<span style="font-size:10px;font-weight:500;color:#c87a4a;background:#c87a4a22;border-radius:3px;padding:1px 5px">same ingredient</span>' : ''}</div>
+          ${m.isEditing ? `
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:flex-end">
+            <input id="sbrcv-edit-name-${i}" type="text" value="${m.editName.replace(/"/g,'&quot;')}"
+              oninput="_sbRcvMatches[${i}].editName=this.value"
+              onkeydown="if(event.key==='Enter')sbRcvSaveEdit(${i});if(event.key==='Escape')sbRcvCancelEdit(${i})"
+              style="font-size:12px;font-weight:700;padding:3px 7px;background:var(--surface);border:1px solid var(--accent);border-radius:4px;color:var(--text);text-transform:uppercase;flex:1;min-width:120px">
+            <select id="sbrcv-edit-cat-${i}" onchange="_sbRcvMatches[${i}].editCat=this.value"
+              style="font-size:11px;padding:3px 6px;background:var(--surface);border:1px solid var(--border);border-radius:4px;color:var(--text)">
+              ${Object.keys(PL_CAT_COLORS).map(c => `<option value="${c}"${c===m.editCat?' selected':''}>${c}</option>`).join('')}
+            </select>
+            <button onclick="sbRcvSaveEdit(${i})" style="font-size:11px;padding:3px 10px;background:var(--accent);color:#1a1209;border:none;border-radius:4px;font-weight:700;cursor:pointer">Save</button>
+            <button onclick="sbRcvCancelEdit(${i})" style="font-size:11px;padding:3px 8px;background:none;border:1px solid var(--border);color:var(--muted);border-radius:4px;cursor:pointer">✕</button>
+          </div>` : `
+          <div style="display:flex;align-items:center;gap:6px">
+            <span style="font-size:13px;font-weight:700;color:${matchColor}">${matchLabel}</span>
+            ${isDuplicate ? '<span style="font-size:10px;font-weight:500;color:#c87a4a;background:#c87a4a22;border-radius:3px;padding:1px 5px">same ingredient</span>' : ''}
+            ${hasMatch && !m.isLikelyNonFood ? `<button onclick="sbRcvEditEntry(${i})" title="Edit ingredient" style="font-size:11px;color:var(--muted);background:none;border:none;cursor:pointer;padding:1px 4px;opacity:0.6">✏</button>` : ''}
+          </div>`}
           <div style="font-size:11px;color:var(--muted);margin-top:2px">${detailLine}</div>
         </div>
         ${hasMatch && !m.isLikelyNonFood ? `<button onclick="sbRcvToggle(${i}, ${!m.included})" style="padding:3px 10px;border-radius:4px;border:1px solid var(--border);background:none;color:var(--muted);cursor:pointer;font-size:11px;white-space:nowrap">${m.included ? 'Skip' : 'Include'}</button>` : ''}
       </div>
-      ${(!hasMatch || m.isDuplicateMatch) && !m.isLikelyNonFood ? (!m.isAdding ? `
+      ${m.dupWarning ? `
+      <div style="margin-top:8px;padding:10px 12px;background:var(--surface2);border:1px solid var(--accent);border-radius:6px;font-size:12px">
+        <div style="font-weight:700;color:var(--text);margin-bottom:6px">⚠ Already in your ingredient list as <span style="color:var(--accent)">${m.dupWarning.name}</span></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button onclick="sbRcvDismissDup(${i},true)" style="padding:4px 12px;background:var(--accent);color:#1a1209;border:none;border-radius:4px;font-size:11px;font-weight:700;cursor:pointer">Use Existing</button>
+          <button onclick="sbRcvDismissDup(${i},false)" style="padding:4px 10px;background:none;border:1px solid var(--border);color:var(--muted);border-radius:4px;font-size:11px;cursor:pointer">Add as Separate</button>
+        </div>
+      </div>` : ''}
+      ${(!hasMatch || m.isDuplicateMatch) && !m.isLikelyNonFood && !m.dupWarning ? (!m.isAdding ? `
       <div style="margin-top:7px;padding-left:27px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
         <button onclick="sbRcvShowAddForm(${i})" style="font-size:11px;color:var(--accent);background:none;border:1px solid var(--accent);border-radius:4px;padding:3px 10px;cursor:pointer;white-space:nowrap">+ Add as new ingredient</button>
         ${m.isDuplicateMatch ? `<span style="font-size:10px;color:var(--muted)">or use Skip/Include above to overwrite the matched entry</span>` : ''}
@@ -26258,6 +26351,7 @@ function sbRcvRender() {
             Name
             <input id="sbrcv-add-name-${i}" type="text" value="${m.addingName || ''}"
               oninput="_sbRcvMatches[${i}].addingName=this.value"
+              onkeydown="if(event.key==='Enter')sbRcvConfirmAdd(${i})"
               style="padding:5px 8px;background:var(--surface);border:1px solid var(--border);border-radius:4px;color:var(--text);font-size:12px;text-transform:uppercase;width:100%;box-sizing:border-box">
           </label>
           <label style="font-size:11px;color:var(--muted);display:flex;flex-direction:column;gap:4px;min-width:110px">
@@ -26347,6 +26441,11 @@ function sbRcvApply() {
       // Prefer pack-size-derived ppg (more precise); fall back to unit conversion
       const ppg = sbRcvCalcPpg(m.receiptItem) || plScanToPpg(m.receiptItem.price, m.receiptItem.unit, m.entry);
       if (ppg != null) { plUpdateField(m.entry.id, 'pricePerGram', ppg); priceUpdates++; }
+    }
+    // Backfill itemCode on existing entries that don't have one yet
+    if (m.receiptItem.itemCode && !m.entry.itemCode) {
+      plUpdateField(m.entry.id, 'itemCode', m.receiptItem.itemCode);
+      if (!m.updatePrice) priceUpdates++; // trigger price lib save even if price not updated
     }
   });
   sbSave(sb);
@@ -28736,6 +28835,7 @@ function stationReset() {
 // ======== END STATION MODE ========
 
 const VERSION_NOTES = {
+  '2.5.43': ['✨ Receive Delivery — item code matching: Firebase function now extracts supplier SKU/item code from invoice; sbRcvBuildMatches checks itemCode first (exact) before fuzzy name match; itemCode saved on new entries and backfilled on existing entries when "Update price" applied; duplicate guard in + Add form warns before creating a name/code collision; inline edit (✏) on matched rows to fix name/category without leaving modal; Enter key submits add + edit forms'],
   '2.5.42': ['🐛 Receive Delivery — smarter name matching: "ALMOND MILK", "OAT MILK", etc. no longer falsely match the generic "MILK" entry; a short entry name (e.g. MILK) now only matches a longer receipt name when it covers more than half the receipt\'s tokens, preventing qualifier words (ALMOND, OAT, WHOLE) from being silently ignored; they now show as No Match and prompt to add as separate entries'],
   '2.5.41': ['🔄 Sync — version bump for index.html sync after hide-fields edit'],
   '2.5.40': ['🐛 Receive Delivery — duplicate matched rows (e.g. all three milks matching MILK) now start unchecked by default; each shows "+ Add as new ingredient" button to create a separate entry (ALMOND MILK, OAT MILK etc.) pre-filled from receipt data; category inherits from matched entry; note shown to explain overwrite option'],
