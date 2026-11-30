@@ -3395,7 +3395,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.5.35';
+const APP_VERSION      = '2.5.36';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -26088,12 +26088,24 @@ function sbRcvRun(imageBase64, mimeType) {
     });
 }
 
+function sbRcvCalcPpg(item) {
+  // Returns price-per-gram if we can derive it from pack size, else null
+  if (item.price == null || item.price <= 0) return null;
+  const { unitsPerCase, unitSize, unitSizeUnit } = item;
+  if (!unitsPerCase || !unitSize || !unitSizeUnit) return null;
+  const G_PER = { g: 1, kg: 1000, oz: 28.3495, lb: 453.592, gal: 3785.41, 'fl oz': 29.5735, ml: 1, l: 1000, liter: 1000 };
+  const factor = G_PER[unitSizeUnit] || G_PER[unitSizeUnit.replace(/s$/, '')] || null;
+  if (!factor) return null;
+  const totalGrams = unitsPerCase * unitSize * factor;
+  if (totalGrams <= 0) return null;
+  return item.price / totalGrams; // $/g
+}
+
 function sbRcvBuildMatches(items) {
   const SKIP_WORDS = /glove|nitrile|latex|mask|apron|sanitiz|soap|cleaner|deterg|towel|wrap|bag|box|container|lid|napkin|straw|foam|plastic|paper|tissue|rubber|band|clip|twist|tie|marker|pen|label|tape|film|foil|wax|parchment/i;
   return items.map(item => {
-    const isLikelyNonFood = SKIP_WORDS.test(item.name);
+    const isLikelyNonFood = item.isIngredient === false || SKIP_WORDS.test(item.name);
     const entry = isLikelyNonFood ? null : plScanMatchEntry(item.name);
-    // Guess quantity display: prefer lineTotal/unitPrice if qty=1
     const qty = item.quantity || 1;
     const unitStr = item.unit || 'cs';
     return {
@@ -26110,55 +26122,66 @@ function sbRcvBuildMatches(items) {
 }
 
 function sbRcvRender() {
-  const matchedCt = _sbRcvMatches.filter(m => m.entry && m.included).length;
+  // Detect duplicate matched entries
+  const entryCount = {};
+  _sbRcvMatches.forEach(m => { if (m.entry) entryCount[m.entry.id] = (entryCount[m.entry.id] || 0) + 1; });
+
   const totalCt = _sbRcvMatches.length;
-  document.getElementById('sb-rcv-subtitle').textContent =
-    `${totalCt} line item${totalCt !== 1 ? 's' : ''} · ${matchedCt} matched to your ingredient list`;
+  const nonFoodCt = _sbRcvMatches.filter(m => m.isLikelyNonFood).length;
+  const matchedCt = _sbRcvMatches.filter(m => m.entry && m.included).length;
+  let subtitle = `${totalCt} line item${totalCt !== 1 ? 's' : ''} · ${matchedCt} matched to your ingredient list`;
+  if (nonFoodCt > 0) subtitle += ` · ${nonFoodCt} non-food skipped`;
+  document.getElementById('sb-rcv-subtitle').textContent = subtitle;
 
   document.getElementById('sb-rcv-rows').innerHTML = _sbRcvMatches.map((m, i) => {
     const ri = m.receiptItem;
     const hasMatch = !!m.entry;
     const priceLabel = ri.price != null ? `$${ri.price.toFixed(2)}${ri.unit ? '/' + ri.unit : ''}` : '';
     const bg = m.included ? 'var(--surface2)' : 'transparent';
-    const opacity = m.included ? '1' : '0.45';
-    const matchColor = hasMatch ? 'var(--text)' : '#c87a4a';
+    const opacity = m.included ? '1' : (m.isLikelyNonFood ? '0.38' : '0.55');
+    const matchColor = hasMatch ? 'var(--text)' : (m.isLikelyNonFood ? 'var(--muted)' : '#c87a4a');
     const matchLabel = hasMatch ? m.entry.name : (m.isLikelyNonFood ? '⛔ Non-food — skipped' : '⚠ No match in ingredient list');
+    const isDuplicate = hasMatch && entryCount[m.entry.id] > 1;
+
+    // Build detail line with pack size + cost-per-gram
+    const packStr = ri.packSize ? `<b>${ri.packSize}</b> · ` : '';
+    const ppg = sbRcvCalcPpg(ri);
+    const ppgStr = ppg != null ? ` · <span style="color:var(--accent);font-weight:600">$${ppg.toFixed(4)}/g</span>` : '';
+    const detailLine = `${packStr}${ri.name}${priceLabel ? ' · ' + priceLabel : ''}${ri.quantity && ri.quantity !== 1 ? ' · qty ' + ri.quantity : ''}${ppgStr}`;
 
     return `<div style="border-radius:7px;background:${bg};border:1px solid var(--border);padding:10px 12px;opacity:${opacity};transition:opacity .15s">
-      <!-- top row: check + name + receipt line -->
       <div style="display:flex;align-items:flex-start;gap:10px">
         ${hasMatch && !m.isLikelyNonFood ? `<input type="checkbox" ${m.included ? 'checked' : ''} style="width:17px;height:17px;cursor:pointer;flex-shrink:0;margin-top:2px"
           onchange="sbRcvToggle(${i}, this.checked)">` : `<div style="width:17px;flex-shrink:0"></div>`}
         <div style="flex:1;min-width:0">
-          <div style="font-size:13px;font-weight:700;color:${matchColor}">${matchLabel}</div>
-          <div style="font-size:11px;color:var(--muted);margin-top:2px">${ri.name}${priceLabel ? ' · ' + priceLabel : ''}${ri.quantity && ri.quantity !== 1 ? ' · qty ' + ri.quantity : ''}</div>
+          <div style="font-size:13px;font-weight:700;color:${matchColor}">${matchLabel}${isDuplicate ? '&nbsp;<span style="font-size:10px;font-weight:500;color:#c87a4a;background:#c87a4a22;border-radius:3px;padding:1px 5px">same ingredient</span>' : ''}</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:2px">${detailLine}</div>
         </div>
         ${hasMatch && !m.isLikelyNonFood ? `<button onclick="sbRcvToggle(${i}, ${!m.included})" style="padding:3px 10px;border-radius:4px;border:1px solid var(--border);background:none;color:var(--muted);cursor:pointer;font-size:11px;white-space:nowrap">${m.included ? 'Skip' : 'Include'}</button>` : ''}
       </div>
       ${hasMatch && !m.isLikelyNonFood ? `
-      <!-- fields row -->
       <div style="display:flex;gap:8px;margin-top:9px;flex-wrap:wrap;align-items:center;padding-left:27px">
-        <label style="font-size:11px;color:var(--muted);display:flex;align-items:center;gap:5px">
+        <label style="font-size:11px;color:var(--muted);display:inline-flex;align-items:center;gap:5px;flex-shrink:0">
           Qty
           <input type="number" value="${m.qtyVal}" min="0" step="any"
             onchange="_sbRcvMatches[${i}].qtyVal=this.value;sbRcvUpdateCount()"
             style="width:60px;padding:4px 7px;background:var(--surface);border:1px solid var(--border);border-radius:4px;color:var(--text);font-size:12px">
         </label>
-        <label style="font-size:11px;color:var(--muted);display:flex;align-items:center;gap:5px">
+        <label style="font-size:11px;color:var(--muted);display:inline-flex;align-items:center;gap:5px;flex-shrink:0">
           Unit
           <input type="text" value="${m.unitVal}"
             onchange="_sbRcvMatches[${i}].unitVal=this.value;sbRcvUpdateCount()"
             style="width:52px;padding:4px 7px;background:var(--surface);border:1px solid var(--border);border-radius:4px;color:var(--text);font-size:12px">
         </label>
-        <label style="font-size:11px;color:var(--muted);display:flex;align-items:center;gap:5px">
+        <label style="font-size:11px;color:var(--muted);display:inline-flex;align-items:center;gap:5px;flex-shrink:0">
           Expiry
           <input type="date" value="${m.expiry}"
             onchange="_sbRcvMatches[${i}].expiry=this.value;sbRcvUpdateCount()"
             style="padding:4px 7px;background:var(--surface);border:1px solid var(--border);border-radius:4px;color:var(--text);font-size:12px">
         </label>
-        ${ri.price != null ? `<label style="font-size:11px;color:var(--muted);display:flex;align-items:center;gap:5px;margin-left:4px">
-          <input type="checkbox" ${m.updatePrice ? 'checked' : ''} onchange="_sbRcvMatches[${i}].updatePrice=this.checked" style="cursor:pointer">
-          Update price (${priceLabel})
+        ${ri.price != null ? `<label style="font-size:11px;color:var(--muted);display:inline-flex;align-items:center;gap:5px;flex-shrink:0">
+          <input type="checkbox" ${m.updatePrice ? 'checked' : ''} onchange="_sbRcvMatches[${i}].updatePrice=this.checked" style="cursor:pointer;flex-shrink:0">
+          <span>Update price${ppg != null ? ' + $/g' : ''} (${priceLabel})</span>
         </label>` : ''}
       </div>` : ''}
     </div>`;
@@ -26199,7 +26222,8 @@ function sbRcvApply() {
     };
     received++;
     if (m.updatePrice && m.receiptItem.price != null) {
-      const ppg = plScanToPpg(m.receiptItem.price, m.receiptItem.unit, m.entry);
+      // Prefer pack-size-derived ppg (more precise); fall back to unit conversion
+      const ppg = sbRcvCalcPpg(m.receiptItem) || plScanToPpg(m.receiptItem.price, m.receiptItem.unit, m.entry);
       if (ppg != null) { plUpdateField(m.entry.id, 'pricePerGram', ppg); priceUpdates++; }
     }
   });
@@ -28590,6 +28614,7 @@ function stationReset() {
 // ======== END STATION MODE ========
 
 const VERSION_NOTES = {
+  '2.5.36': ['✨ Receive Delivery improvements: (1) non-food items (gloves etc.) now shown as grayed "skipped" rows instead of silently dropped; (2) duplicate ingredient matches flagged with "same ingredient" badge; (3) pack size (6/64oz, 4/1gal…) shown per item; (4) cost-per-gram auto-calculated from pack size and displayed inline; (5) Update price now also writes derived $/g to price library; (6) Update price checkbox layout fixed on mobile; (7) Firebase function updated to extract all line items including non-food, with isIngredient flag, unitsPerCase, unitSize, unitSizeUnit for precise cost-per-gram'],
   '2.5.35': ['🐛 Fix Receive Delivery modal ID collision — new invoice scan modal used the same id as the existing per-item receive modal (sb-receive-modal), causing the invoice scan modal to open instead of the item receive form; renamed to sb-delivery-scan-modal'],
   '2.5.34': ['📦 Receive Delivery — "📷 Receive Delivery" button on Supply Board header; take or upload a photo of any supplier invoice; Claude reads the line items and matches them to your ingredient list; review screen shows each matched item with qty received, unit, expiry date field, and optional price-update toggle; non-food items (gloves, cleaning) auto-skipped; Apply marks all checked items as in-stock in the supply board and optionally updates prices; reuses existing parseReceipt Firebase Function and plScanMatchEntry fuzzy matcher'],
   '2.5.33': ['📋 Recipe Active/Archived tabs — recipe list now has an Active and Archived tab at the top; active tab keeps the existing category filter pills; archived tab shows all inactive recipes sorted alphabetically; archive count badge shown on tab'],
