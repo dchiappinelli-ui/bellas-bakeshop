@@ -3210,11 +3210,22 @@ document.addEventListener('DOMContentLoaded', function() {
       <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--border)">Notes</div>
       <textarea id="pl-edit-notes" rows="2" placeholder="SKU, ordering notes, substitutions…"
         style="width:100%;box-sizing:border-box;padding:9px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:13px;resize:vertical;font-family:inherit"></textarea>
+      <!-- Merge panel -->
+      <div id="pl-edit-merge-panel" style="display:none;margin-top:18px;padding:14px;background:var(--surface2);border:1px solid var(--border);border-radius:8px">
+        <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:10px">Merge into another entry</div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:10px">This entry will be deleted. The entry you pick keeps its supply board connections and gains this entry's data as an alias.</div>
+        <input id="pl-merge-search" type="text" placeholder="Search entries…" oninput="plMergeSearch()"
+          style="width:100%;box-sizing:border-box;padding:8px 11px;background:var(--surface);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:13px;margin-bottom:8px">
+        <div id="pl-merge-results" style="max-height:160px;overflow-y:auto;border:1px solid var(--border);border-radius:6px;background:var(--surface)"></div>
+        <div id="pl-merge-preview" style="margin-top:10px;font-size:12px;color:var(--muted);line-height:1.6"></div>
+        <button id="pl-merge-confirm" onclick="plConfirmMerge()" style="display:none;margin-top:10px;width:100%;padding:9px;background:#c0392b;color:#fff;border:none;border-radius:6px;font-size:13px;font-weight:700;cursor:pointer">⚠ Confirm Merge &amp; Delete This Entry</button>
+      </div>
     </div>
     <!-- Footer -->
     <div style="padding:14px 22px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:var(--surface2);border-radius:0 0 10px 10px;flex-shrink:0">
       <div style="display:flex;align-items:center;gap:10px">
         <button onclick="plDeleteFromEdit()" style="background:none;border:1px solid var(--danger);color:var(--danger);border-radius:6px;padding:8px 14px;font-size:13px;cursor:pointer">🗑 Delete</button>
+        <button onclick="plShowMergePicker()" style="background:none;border:1px solid var(--border);color:var(--muted);border-radius:6px;padding:8px 14px;font-size:13px;cursor:pointer">🔀 Merge</button>
         <span id="pl-edit-updated" style="font-size:11px;color:var(--muted)"></span>
       </div>
       <div style="display:flex;gap:8px">
@@ -3444,7 +3455,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.5.45';
+const APP_VERSION      = '2.5.46';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -27164,6 +27175,84 @@ function plDeleteFromEdit() {
   plCloseEdit();
   renderPriceLib();
 }
+let _plMergeTargetId = null;
+
+function plShowMergePicker() {
+  const panel = document.getElementById('pl-edit-merge-panel');
+  if (!panel) return;
+  if (panel.style.display === 'none') {
+    panel.style.display = '';
+    document.getElementById('pl-merge-search').value = '';
+    document.getElementById('pl-merge-preview').innerHTML = '';
+    document.getElementById('pl-merge-confirm').style.display = 'none';
+    _plMergeTargetId = null;
+    plMergeSearch();
+    document.getElementById('pl-merge-search').focus();
+  } else {
+    panel.style.display = 'none';
+  }
+}
+
+function plMergeSearch() {
+  const q = (document.getElementById('pl-merge-search').value || '').toUpperCase().trim();
+  const all = plGetIngredients().filter(e => e.id !== _plEditId);
+  const matches = q
+    ? all.filter(e => e.name.includes(q) || (e.aliases || []).some(a => a.includes(q)))
+    : all;
+  document.getElementById('pl-merge-results').innerHTML = matches.slice(0, 10).map(e =>
+    `<div onclick="plSelectMergeTarget(${e.id})" id="pl-merge-opt-${e.id}"
+       style="padding:8px 10px;cursor:pointer;border-radius:4px;display:flex;justify-content:space-between;align-items:center"
+       onmouseover="this.style.background='var(--surface2)'" onmouseout="if(${e.id}!==_plMergeTargetId)this.style.background=''">
+       <span style="font-size:13px;font-weight:600">${e.name}</span>
+       <span style="font-size:11px;color:var(--muted)">${e.cat||''}${e.pricePerGram?' · $'+(e.pricePerGram*100).toFixed(4)+'/100g':''}</span>
+     </div>`
+  ).join('') || '<div style="padding:8px 10px;color:var(--muted);font-size:12px">No matches</div>';
+  _plMergeTargetId = null;
+  document.getElementById('pl-merge-confirm').style.display = 'none';
+}
+
+function plSelectMergeTarget(id) {
+  _plMergeTargetId = id;
+  const all = plGetAll();
+  const target = all.find(e => e.id === id);
+  const source = all.find(e => e.id === _plEditId);
+  if (!target || !source) return;
+  document.querySelectorAll('[id^="pl-merge-opt-"]').forEach(el => el.style.background = '');
+  const sel = document.getElementById('pl-merge-opt-' + id);
+  if (sel) sel.style.background = 'rgba(232,160,69,0.2)';
+  const lines = [];
+  if (!target.pricePerGram && source.pricePerGram)
+    lines.push(`Price $${(source.pricePerGram*100).toFixed(4)}/100g will be copied to "${target.name}"`);
+  if (!target.itemCode && source.itemCode)
+    lines.push(`Item code "${source.itemCode}" will be copied`);
+  lines.push(`"${source.name}" added as alias on "${target.name}"`);
+  if ((source.aliases||[]).length) lines.push(`${source.aliases.length} existing alias(es) also merged`);
+  lines.push(`This entry ("${source.name}") will be deleted`);
+  document.getElementById('pl-merge-preview').innerHTML = lines.map(l => `<div>• ${l}</div>`).join('');
+  document.getElementById('pl-merge-confirm').style.display = '';
+}
+
+function plConfirmMerge() {
+  if (!_plMergeTargetId || !_plEditId) return;
+  if (!confirm('Merge entries? This cannot be undone.')) return;
+  const all = plGetAll();
+  const source = all.find(e => e.id === _plEditId);
+  const target = all.find(e => e.id === _plMergeTargetId);
+  if (!source || !target) return;
+  if (!target.pricePerGram && source.pricePerGram) target.pricePerGram = source.pricePerGram;
+  if (!target.caseCost && source.caseCost) target.caseCost = source.caseCost;
+  if (!target.caseWeightGrams && source.caseWeightGrams) target.caseWeightGrams = source.caseWeightGrams;
+  if (!target.itemCode && source.itemCode) target.itemCode = source.itemCode;
+  const srcAliases = [source.name, ...(source.aliases || [])];
+  const tgtAliases = new Set([...(target.aliases || [])]);
+  srcAliases.forEach(a => { if (a !== target.name) tgtAliases.add(a); });
+  target.aliases = [...tgtAliases];
+  target.updatedAt = Date.now();
+  plSave(all.filter(e => e.id !== _plEditId));
+  forceSaveKeys(['bk_price_lib']);
+  plCloseEdit();
+  renderPriceLib();
+}
 // ── End edit modal ────────────────────────────────────────────
 
 // ============ END PRICE LIBRARY ============
@@ -29169,6 +29258,7 @@ function stationReset() {
 // ======== END STATION MODE ========
 
 const VERSION_NOTES = {
+  '2.5.46': ['✨ Supply List edit modal — Merge feature: absorb a duplicate entry into an existing one; copies price/itemCode from duplicate if target is missing them; source name and aliases added to target; source entry deleted; use to fix accidental duplicates created by scan'],
   '2.5.45': ['✨ Alias matching system — invoice name variants auto-saved on every confirmed receive, Use Existing, or new entry; re-scanned items match by saved alias before fuzzy logic; fuzzy matches show "suggested" badge and are unchecked by default; alias matches show "alias" badge; alias count shown in Supply List name cells'],
   '2.5.44': ['✨ Supply List — renamed from "Ingredients List"; Ingredients/Overhead tabs; overhead entries track order history with purchase frequency anomaly detection; scan modal non-food items now match against overhead entries instead of being skipped; "just ordered" warning shown when reordering within 60% of usual cycle; overhead order history saved on Mark Received; + Add as overhead supply inline form in scan modal'],
   '2.5.43': ['✨ Receive Delivery — item code matching: Firebase function now extracts supplier SKU/item code from invoice; sbRcvBuildMatches checks itemCode first (exact) before fuzzy name match; itemCode saved on new entries and backfilled on existing entries when "Update price" applied; duplicate guard in + Add form warns before creating a name/code collision; inline edit (✏) on matched rows to fix name/category without leaving modal; Enter key submits add + edit forms'],
