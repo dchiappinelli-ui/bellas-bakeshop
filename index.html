@@ -3444,7 +3444,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.5.44';
+const APP_VERSION      = '2.5.45';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -25983,14 +25983,16 @@ function plScanToPpg(price, unit, entry) {
   return null;
 }
 
-function plScanMatchEntry(receiptName) {
-  const all = plGetAll();
+function plScanMatchEntryWithConfidence(receiptName) {
+  const all = plGetIngredients();
   const q = receiptName.toUpperCase().trim();
-  // 1. Exact
+  // 1. Exact name
   let m = all.find(e => e.name === q);
-  if (m) return m;
-  // 2. Contains — entry name ⊇ receipt (e.g. "CANE SUGAR" matches "SUGAR"), or receipt ⊇ entry
-  //    but only when the entry covers >50% of the receipt's tokens (prevents "MILK" matching "ALMOND MILK")
+  if (m) return { entry: m, confidence: 'exact' };
+  // 2. Alias exact
+  m = all.find(e => Array.isArray(e.aliases) && e.aliases.includes(q));
+  if (m) return { entry: m, confidence: 'alias' };
+  // 3. Contains — entry name ⊇ receipt, or receipt ⊇ entry but only when entry covers >50% of receipt tokens
   const qToksArr = q.split(/\s+/).filter(Boolean);
   m = all.find(e => {
     if (e.name.includes(q)) return true;
@@ -26000,8 +26002,8 @@ function plScanMatchEntry(receiptName) {
     }
     return false;
   });
-  if (m) return m;
-  // 3. Token overlap ≥ 60%
+  if (m) return { entry: m, confidence: 'contains' };
+  // 4. Token overlap ≥ 60%
   const qToks = new Set(qToksArr);
   let best = 0, bestEntry = null;
   all.forEach(e => {
@@ -26010,7 +26012,12 @@ function plScanMatchEntry(receiptName) {
     const score = hits / Math.max(eToks.length, qToks.size);
     if (score > best && score >= 0.6) { best = score; bestEntry = e; }
   });
-  return bestEntry;
+  if (bestEntry) return { entry: bestEntry, confidence: 'fuzzy' };
+  return { entry: null, confidence: null };
+}
+
+function plScanMatchEntry(receiptName) {
+  return plScanMatchEntryWithConfidence(receiptName).entry;
 }
 
 function plScanBuildMatches(items) {
@@ -26199,6 +26206,7 @@ function sbRcvDismissDup(i, useExisting) {
   const m = _sbRcvMatches[i];
   if (!m) return;
   if (useExisting && m.dupWarning) {
+    plAddAlias(m.dupWarning.id, m.receiptItem.name);
     m.entry = m.dupWarning;
     m.included = true;
   } else {
@@ -26280,6 +26288,7 @@ function sbRcvConfirmAdd(i) {
   m.entry = newEntry;
   m.included = true;
   m.isAdding = false;
+  plAddAlias(newEntry.id, ri.name);
   forceSaveKeys(['bk_price_lib']);
   sbRcvRender();
   renderPriceLib();
@@ -26305,14 +26314,20 @@ function sbRcvBuildMatches(items) {
   const claimedOhEntries = new Set();
   return items.map(item => {
     const isLikelyNonFood = item.isIngredient === false || SKIP_WORDS.test(item.name);
-    let entry = null;
-    let ohEntry = null;
+    let entry = null, matchConfidence = null;
+    let ohEntry = null, ohMatchConfidence = null;
     if (!isLikelyNonFood) {
-      if (item.itemCode) entry = all.find(e => e.type !== 'overhead' && e.itemCode && e.itemCode === item.itemCode) || null;
-      if (!entry) entry = plScanMatchEntry(item.name);
+      if (item.itemCode) {
+        const codeMatch = all.find(e => e.type !== 'overhead' && e.itemCode && e.itemCode === item.itemCode);
+        if (codeMatch) { entry = codeMatch; matchConfidence = 'code'; }
+      }
+      if (!entry) { const r = plScanMatchEntryWithConfidence(item.name); entry = r.entry; matchConfidence = r.confidence; }
     } else {
-      if (item.itemCode) ohEntry = all.find(e => e.type === 'overhead' && e.itemCode && e.itemCode === item.itemCode) || null;
-      if (!ohEntry) ohEntry = ohMatchEntry(item.name);
+      if (item.itemCode) {
+        const codeMatch = all.find(e => e.type === 'overhead' && e.itemCode && e.itemCode === item.itemCode);
+        if (codeMatch) { ohEntry = codeMatch; ohMatchConfidence = 'code'; }
+      }
+      if (!ohEntry) { const r = ohMatchEntryWithConfidence(item.name); ohEntry = r.entry; ohMatchConfidence = r.confidence; }
     }
     const isDuplicateMatch = !!(entry && claimedEntries.has(entry.id));
     if (entry && !isDuplicateMatch) claimedEntries.add(entry.id);
@@ -26321,7 +26336,8 @@ function sbRcvBuildMatches(items) {
     const unitStr = item.unit || 'cs';
     return {
       receiptItem: item, entry, ohEntry, isLikelyNonFood, isDuplicateMatch,
-      included: !!(entry) && !isLikelyNonFood && !isDuplicateMatch,
+      matchConfidence, ohMatchConfidence,
+      included: !!(entry) && !isLikelyNonFood && !isDuplicateMatch && matchConfidence !== 'fuzzy',
       isAdding: false, addingName: '', addingCat: 'Other',
       isOhAdding: false, ohAddingName: '', ohAddingCat: 'Kitchen',
       dupWarning: null, isEditing: false, editName: '', editCat: 'Other',
@@ -26386,6 +26402,8 @@ function sbRcvRender() {
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
             <span style="font-size:13px;font-weight:700;color:${matchColor}">${matchLabel}</span>
             ${isDuplicate ? '<span style="font-size:10px;font-weight:500;color:#c87a4a;background:#c87a4a22;border-radius:3px;padding:1px 5px">same ingredient</span>' : ''}
+            ${(m.matchConfidence === 'fuzzy' || m.ohMatchConfidence === 'fuzzy') ? '<span style="font-size:10px;font-weight:500;color:#a07a3a;background:#a07a3a22;border-radius:3px;padding:1px 5px" title="Fuzzy match — confirm to save as alias">suggested</span>' : ''}
+            ${(m.matchConfidence === 'alias' || m.ohMatchConfidence === 'alias') ? '<span style="font-size:10px;font-weight:500;color:#4a9a6a;background:#4a9a6a22;border-radius:3px;padding:1px 5px" title="Matched via saved alias">alias</span>' : ''}
             ${hasMatch && !m.isLikelyNonFood ? `<button onclick="sbRcvEditEntry(${i})" title="Edit ingredient" style="font-size:11px;color:var(--muted);background:none;border:none;cursor:pointer;padding:1px 4px;opacity:0.6">✏</button>` : ''}
             ${m.isLikelyNonFood && !hasOhMatch ? '<span style="font-size:10px;color:var(--muted);background:var(--surface2);border-radius:3px;padding:1px 6px;border:1px solid var(--border)">overhead</span>' : ''}
             ${hasOhMatch && m.ohEntry.ohCat ? `<span style="font-size:10px;color:#8a7a6a;background:#8a7a6a18;border-radius:3px;padding:1px 6px;border:1px solid #8a7a6a44">${m.ohEntry.ohCat}</span>` : ''}
@@ -26539,6 +26557,7 @@ function sbRcvApply() {
         plUpdateField(m.entry.id, 'itemCode', m.receiptItem.itemCode);
         if (!m.updatePrice) priceUpdates++;
       }
+      plAddAlias(m.entry.id, m.receiptItem.name);
     }
     if (m.ohEntry) {
       const now = Date.now();
@@ -26550,6 +26569,7 @@ function sbRcvApply() {
         all[idx] = { ...all[idx], lastOrdered: now, orderHistory: history, updatedAt: now };
         if (m.receiptItem.itemCode && !all[idx].itemCode) all[idx].itemCode = m.receiptItem.itemCode;
         if (m.receiptItem.price != null) all[idx].caseCost = m.receiptItem.price;
+        plAddAlias(all[idx].id, m.receiptItem.name);
         plSave(all);
         priceUpdates++;
       }
@@ -26662,6 +26682,7 @@ function renderPriceLib() {
     return `<tr style="border-bottom:1px solid var(--border)" id="pl-row-${e.id}">
       <td style="padding:8px 10px">
         <div style="font-size:13px;font-weight:700;color:var(--text)">${(e.name||'').replace(/&/g,'&amp;')}</div>
+        ${e.aliases && e.aliases.length ? `<div style="font-size:10px;color:var(--muted);margin-top:1px">${e.aliases.length} alias${e.aliases.length !== 1 ? 'es' : ''}</div>` : ''}
         ${e.notes ? `<div style="font-size:11px;color:var(--muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px" title="${(e.notes||'').replace(/"/g,'&quot;')}">${(e.notes||'').replace(/&/g,'&amp;')}</div>` : ''}
       </td>
       <td style="padding:8px 8px;white-space:nowrap">
@@ -26731,6 +26752,7 @@ function renderOverheadList() {
     return `<tr style="border-bottom:1px solid var(--border)">
       <td style="padding:8px 10px">
         <div style="font-size:13px;font-weight:700;color:var(--text)">${(e.name||'').replace(/&/g,'&amp;')}</div>
+        ${e.aliases && e.aliases.length ? `<div style="font-size:10px;color:var(--muted);margin-top:1px">${e.aliases.length} alias${e.aliases.length !== 1 ? 'es' : ''}</div>` : ''}
         ${e.supplier ? `<div style="font-size:11px;color:var(--muted)">${e.supplier}</div>` : ''}
       </td>
       <td style="padding:8px 8px"><span style="display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700;background:#8a7a6a22;color:#8a7a6a;border:1px solid #8a7a6a55">${e.ohCat||'Kitchen'}</span></td>
@@ -26807,6 +26829,7 @@ function sbRcvConfirmOhAdd(i) {
   m.ohEntry = newEntry;
   m.included = true;
   m.isOhAdding = false;
+  plAddAlias(newEntry.id, ri.name);
   forceSaveKeys(['bk_price_lib']);
   sbRcvRender();
   if (_plTab === 'overhead') renderOverheadList();
@@ -26826,6 +26849,20 @@ function plUpdateField(id, field, val) {
     const cellLb = document.getElementById(`pl-lb-${id}`);
     if (cellLb) cellLb.textContent = '$' + (ppg * 453.592).toFixed(2);
   }
+}
+
+function plAddAlias(id, receiptName) {
+  const q = (receiptName || '').toUpperCase().trim();
+  if (!q) return;
+  const all = plGetAll();
+  const item = all.find(e => e.id === id);
+  if (!item) return;
+  if (item.name === q) return;
+  if (!Array.isArray(item.aliases)) item.aliases = [];
+  if (item.aliases.includes(q)) return;
+  item.aliases.push(q);
+  item.updatedAt = Date.now();
+  plSave(all);
 }
 
 // ── Supply List helpers ──────────────────────────────────────
@@ -26855,11 +26892,13 @@ function ohDaysSince(entry) {
   return Math.round((Date.now() - entry.lastOrdered) / 86400000);
 }
 
-function ohMatchEntry(receiptName) {
+function ohMatchEntryWithConfidence(receiptName) {
   const all = plGetOverhead();
   const q = receiptName.toUpperCase().trim();
   let m = all.find(e => e.name === q);
-  if (m) return m;
+  if (m) return { entry: m, confidence: 'exact' };
+  m = all.find(e => Array.isArray(e.aliases) && e.aliases.includes(q));
+  if (m) return { entry: m, confidence: 'alias' };
   const qToksArr = q.split(/\s+/).filter(Boolean);
   m = all.find(e => {
     if (e.name.includes(q)) return true;
@@ -26868,7 +26907,7 @@ function ohMatchEntry(receiptName) {
     }
     return false;
   });
-  if (m) return m;
+  if (m) return { entry: m, confidence: 'contains' };
   const qToks = new Set(qToksArr);
   let best = 0, bestEntry = null;
   all.forEach(e => {
@@ -26877,7 +26916,12 @@ function ohMatchEntry(receiptName) {
     const score = hits / Math.max(eToks.length, qToks.size);
     if (score > best && score >= 0.6) { best = score; bestEntry = e; }
   });
-  return bestEntry;
+  if (bestEntry) return { entry: bestEntry, confidence: 'fuzzy' };
+  return { entry: null, confidence: null };
+}
+
+function ohMatchEntry(receiptName) {
+  return ohMatchEntryWithConfidence(receiptName).entry;
 }
 
 let _plTab = 'ingredients';
@@ -29125,6 +29169,7 @@ function stationReset() {
 // ======== END STATION MODE ========
 
 const VERSION_NOTES = {
+  '2.5.45': ['✨ Alias matching system — invoice name variants auto-saved on every confirmed receive, Use Existing, or new entry; re-scanned items match by saved alias before fuzzy logic; fuzzy matches show "suggested" badge and are unchecked by default; alias matches show "alias" badge; alias count shown in Supply List name cells'],
   '2.5.44': ['✨ Supply List — renamed from "Ingredients List"; Ingredients/Overhead tabs; overhead entries track order history with purchase frequency anomaly detection; scan modal non-food items now match against overhead entries instead of being skipped; "just ordered" warning shown when reordering within 60% of usual cycle; overhead order history saved on Mark Received; + Add as overhead supply inline form in scan modal'],
   '2.5.43': ['✨ Receive Delivery — item code matching: Firebase function now extracts supplier SKU/item code from invoice; sbRcvBuildMatches checks itemCode first (exact) before fuzzy name match; itemCode saved on new entries and backfilled on existing entries when "Update price" applied; duplicate guard in + Add form warns before creating a name/code collision; inline edit (✏) on matched rows to fix name/category without leaving modal; Enter key submits add + edit forms'],
   '2.5.42': ['🐛 Receive Delivery — smarter name matching: "ALMOND MILK", "OAT MILK", etc. no longer falsely match the generic "MILK" entry; a short entry name (e.g. MILK) now only matches a longer receipt name when it covers more than half the receipt\'s tokens, preventing qualifier words (ALMOND, OAT, WHOLE) from being silently ignored; they now show as No Match and prompt to add as separate entries'],
