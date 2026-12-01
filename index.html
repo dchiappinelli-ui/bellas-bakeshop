@@ -1233,6 +1233,24 @@ document.addEventListener('DOMContentLoaded', function() {
       </div>
       <button onclick="sbReceiveDelivery()" style="background:#2a4d7a;color:#fff;border:none;border-radius:4px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer" title="Scan a supplier invoice to mark items as received">📷 Receive Delivery</button>
       <input type="file" id="sb-receive-input" accept="image/*" capture="environment" style="display:none" onchange="sbRcvFileChosen(event)">
+      <!-- Photo staging modal for multi-shot receipt scans -->
+      <div id="sb-photo-stage" style="display:none;position:fixed;inset:0;z-index:9995;background:rgba(0,0,0,0.75);align-items:center;justify-content:center">
+        <div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;width:min(380px,94vw);padding:20px;box-shadow:0 20px 60px rgba(0,0,0,0.5)">
+          <div style="font-family:'Playfair Display',serif;font-size:16px;font-weight:700;margin-bottom:3px">📷 Receipt Photos</div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:16px">Add up to 4 photos for a long receipt. Photos are stitched together and read as one.</div>
+          <div id="sb-stage-thumbs" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;min-height:72px;align-items:flex-start"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;align-items:center">
+            <div style="display:flex;gap:8px">
+              <button onclick="sbStageAddPhoto()" id="sb-stage-add-btn"
+                style="background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:9px 14px;font-size:13px;font-weight:700;cursor:pointer">+ Add Photo</button>
+              <button onclick="sbStageCancel()"
+                style="background:none;border:1px solid var(--border);color:var(--muted);border-radius:6px;padding:9px 14px;font-size:13px;cursor:pointer">Cancel</button>
+            </div>
+            <button id="sb-stage-scan-btn" onclick="sbStageScan()" disabled
+              style="background:#2a4d7a;color:#fff;border:none;border-radius:6px;padding:9px 18px;font-size:13px;font-weight:700;cursor:pointer;opacity:0.4">Scan →</button>
+          </div>
+        </div>
+      </div>
       <button onclick="sbPrintReport()" style="background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:4px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer">🖨 Report</button>
       <button onclick="sbResetBoard()" style="background:var(--surface2);border:1px solid var(--border);color:var(--muted);border-radius:4px;padding:8px 14px;font-size:13px;cursor:pointer">↺ Reset</button>
       <button onclick="sbTogglePriceManager()" style="background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:4px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer">📋 Supply List ▸</button>
@@ -3102,6 +3120,10 @@ document.addEventListener('DOMContentLoaded', function() {
       <div>
         <div style="font-family:'Playfair Display',serif;font-size:18px;font-weight:700">📦 Receive Delivery</div>
         <div id="sb-rcv-subtitle" style="font-size:12px;color:var(--muted);margin-top:3px"></div>
+        <div id="sb-rcv-supplier-badge" style="display:none;margin-top:5px;display:none;align-items:center;gap:5px">
+          <span style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em">From</span>
+          <span id="sb-rcv-supplier-name" style="font-size:12px;font-weight:700;color:var(--text);padding:2px 8px;background:var(--surface2);border:1px solid var(--border);border-radius:4px"></span>
+        </div>
       </div>
       <button onclick="sbRcvClose()" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:22px;line-height:1;flex-shrink:0">✕</button>
     </div>
@@ -3455,7 +3477,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.5.46';
+const APP_VERSION      = '2.5.48';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -26123,9 +26145,32 @@ function plScanCloseModal() {
 }
 // ── Delivery Receive (Supply Board) ───────────────────────────
 let _sbRcvMatches = []; // [{receiptItem, entry, included, qtyVal, unitVal, expiry, updatePrice}]
+let _sbRcvSupplier = '';
+
+function sbRcvShowSupplier(name) {
+  _sbRcvSupplier = name || '';
+  const badge = document.getElementById('sb-rcv-supplier-badge');
+  const nameEl = document.getElementById('sb-rcv-supplier-name');
+  if (!badge || !nameEl) return;
+  if (_sbRcvSupplier) {
+    nameEl.textContent = _sbRcvSupplier;
+    badge.style.display = 'flex';
+  } else {
+    badge.style.display = 'none';
+  }
+}
+
+let _sbStagedPhotos = []; // [{base64, mimeType, thumb}]
 
 function sbReceiveDelivery() {
   if (!_fbFunctions) { alert('Cloud sync isn\'t connected — can\'t reach the scan service.'); return; }
+  _sbStagedPhotos = [];
+  sbStageRender();
+  document.getElementById('sb-photo-stage').style.display = 'flex';
+}
+
+function sbStageAddPhoto() {
+  if (_sbStagedPhotos.length >= 4) { alert('Maximum 4 photos per scan.'); return; }
   document.getElementById('sb-receive-input').click();
 }
 
@@ -26134,7 +26179,84 @@ function sbRcvFileChosen(event) {
   event.target.value = '';
   if (!file) return;
   const mimeType = file.type || 'image/jpeg';
-  freezerScanDownscale(file).then(base64 => sbRcvRun(base64, mimeType)).catch(e => alert('Could not read photo: ' + e.message));
+  freezerScanDownscale(file).then(base64 => {
+    _sbStagedPhotos.push({ base64, mimeType, thumb: 'data:' + mimeType + ';base64,' + base64 });
+    sbStageRender();
+  }).catch(e => alert('Could not read photo: ' + e.message));
+}
+
+function sbStageRender() {
+  const thumbsEl = document.getElementById('sb-stage-thumbs');
+  const scanBtn  = document.getElementById('sb-stage-scan-btn');
+  const addBtn   = document.getElementById('sb-stage-add-btn');
+  if (!thumbsEl) return;
+  if (_sbStagedPhotos.length === 0) {
+    thumbsEl.innerHTML = '<div style="color:var(--muted);font-size:12px;padding:4px">Tap "+ Add Photo" to start</div>';
+  } else {
+    thumbsEl.innerHTML = _sbStagedPhotos.map((p, i) =>
+      `<div style="position:relative">
+        <img src="${p.thumb}" style="width:70px;height:70px;object-fit:cover;border-radius:6px;border:1px solid var(--border)">
+        <button onclick="sbStageRemove(${i})" style="position:absolute;top:-5px;right:-5px;width:18px;height:18px;border-radius:50%;background:#cc3333;color:#fff;border:none;cursor:pointer;font-size:11px;line-height:1;padding:0">✕</button>
+      </div>`
+    ).join('');
+  }
+  const hasPhotos = _sbStagedPhotos.length > 0;
+  const maxed = _sbStagedPhotos.length >= 4;
+  scanBtn.disabled = !hasPhotos;
+  scanBtn.style.opacity = hasPhotos ? '1' : '0.4';
+  scanBtn.textContent = hasPhotos ? `Scan ${_sbStagedPhotos.length} Photo${_sbStagedPhotos.length > 1 ? 's' : ''} →` : 'Scan →';
+  addBtn.style.opacity = maxed ? '0.4' : '1';
+}
+
+function sbStageRemove(i) {
+  _sbStagedPhotos.splice(i, 1);
+  sbStageRender();
+}
+
+function sbStageCancel() {
+  _sbStagedPhotos = [];
+  document.getElementById('sb-photo-stage').style.display = 'none';
+}
+
+function sbStageScan() {
+  if (!_sbStagedPhotos.length) return;
+  document.getElementById('sb-photo-stage').style.display = 'none';
+  if (_sbStagedPhotos.length === 1) {
+    sbRcvRun(_sbStagedPhotos[0].base64, _sbStagedPhotos[0].mimeType);
+  } else {
+    sbRcvRunMulti(_sbStagedPhotos);
+  }
+  _sbStagedPhotos = [];
+}
+
+function sbRcvRunMulti(photos) {
+  document.getElementById('sb-delivery-scan-modal').style.display = 'flex';
+  document.getElementById('sb-rcv-loading').style.display = 'block';
+  document.getElementById('sb-rcv-rows').style.display = 'none';
+  document.getElementById('sb-rcv-subtitle').textContent = `Analyzing ${photos.length} receipt photos…`;
+  sbRcvShowSupplier('');
+  _fbFunctions.httpsCallable('parseReceipt')({ images: photos.map(p => ({ imageBase64: p.base64, mimeType: p.mimeType })) })
+    .then(sbRcvHandleResult).catch(sbRcvHandleError);
+}
+
+function sbRcvHandleResult(res) {
+  document.getElementById('sb-rcv-loading').style.display = 'none';
+  document.getElementById('sb-rcv-rows').style.display = 'flex';
+  const items = (res.data && res.data.items) || [];
+  sbRcvShowSupplier(res.data && res.data.supplier);
+  if (!items.length) {
+    document.getElementById('sb-rcv-subtitle').textContent = 'No line items found on that invoice.';
+    return;
+  }
+  _sbRcvMatches = sbRcvBuildMatches(items);
+  sbRcvRender();
+}
+
+function sbRcvHandleError(e) {
+  document.getElementById('sb-rcv-loading').style.display = 'none';
+  document.getElementById('sb-rcv-rows').style.display = 'flex';
+  document.getElementById('sb-rcv-subtitle').textContent = 'Error reading invoice.';
+  document.getElementById('sb-rcv-rows').innerHTML = `<div style="color:var(--danger);font-size:13px;padding:8px">${e.message || 'Unknown error'}</div>`;
 }
 
 function sbRcvRun(imageBase64, mimeType) {
@@ -26142,26 +26264,9 @@ function sbRcvRun(imageBase64, mimeType) {
   document.getElementById('sb-rcv-loading').style.display = 'block';
   document.getElementById('sb-rcv-rows').style.display = 'none';
   document.getElementById('sb-rcv-subtitle').textContent = 'Analyzing invoice…';
-
-  const fn = _fbFunctions.httpsCallable('parseReceipt');
-  fn({ imageBase64, mimeType })
-    .then(res => {
-      document.getElementById('sb-rcv-loading').style.display = 'none';
-      document.getElementById('sb-rcv-rows').style.display = 'flex';
-      const items = (res.data && res.data.items) || [];
-      if (!items.length) {
-        document.getElementById('sb-rcv-subtitle').textContent = 'No line items found on that invoice.';
-        return;
-      }
-      _sbRcvMatches = sbRcvBuildMatches(items);
-      sbRcvRender();
-    })
-    .catch(e => {
-      document.getElementById('sb-rcv-loading').style.display = 'none';
-      document.getElementById('sb-rcv-rows').style.display = 'flex';
-      document.getElementById('sb-rcv-subtitle').textContent = 'Error reading invoice.';
-      document.getElementById('sb-rcv-rows').innerHTML = `<div style="color:var(--danger);font-size:13px;padding:8px">${e.message || 'Unknown error'}</div>`;
-    });
+  sbRcvShowSupplier('');
+  _fbFunctions.httpsCallable('parseReceipt')({ imageBase64, mimeType })
+    .then(sbRcvHandleResult).catch(sbRcvHandleError);
 }
 
 function sbRcvItemTotalGrams(item) {
@@ -26209,6 +26314,7 @@ function sbRcvShowAddForm(i) {
   m.isAdding = true;
   m.addingName = proposedName;
   m.addingCat = m.entry ? (m.entry.cat || 'Other') : sbRcvGuessCat(proposedName);
+  m.addingSupplier = _sbRcvSupplier;
   sbRcvRender();
   setTimeout(() => { const el = document.getElementById('sbrcv-add-name-' + i); if (el) el.focus(); }, 60);
 }
@@ -26280,6 +26386,8 @@ function sbRcvConfirmAdd(i) {
   const name = (nameEl ? nameEl.value.trim().toUpperCase() : m.addingName) || m.addingName;
   const cat  = catEl ? catEl.value : m.addingCat;
   if (!name) { if (nameEl) nameEl.focus(); return; }
+  const suppEl = document.getElementById('sbrcv-add-supp-' + i);
+  const supplier = suppEl ? suppEl.value : (m.addingSupplier || '');
   const ri = m.receiptItem;
   const ppg = sbRcvCalcPpg(ri);
   const totalGrams = sbRcvItemTotalGrams(ri);
@@ -26287,6 +26395,7 @@ function sbRcvConfirmAdd(i) {
     id: Date.now(),
     name,
     cat,
+    supplier: supplier || '',
     pricePerGram: ppg || null,
     caseCost: ri.price || null,
     caseWeightGrams: totalGrams ? Math.round(totalGrams) : null,
@@ -26457,6 +26566,14 @@ function sbRcvRender() {
               ${Object.keys(PL_CAT_COLORS).map(c => `<option value="${c}"${c === (m.addingCat||'Other') ? ' selected' : ''}>${c}</option>`).join('')}
             </select>
           </label>
+          <label style="font-size:11px;color:var(--muted);display:flex;flex-direction:column;gap:4px;min-width:120px">
+            Supplier
+            <select id="sbrcv-add-supp-${i}" onchange="_sbRcvMatches[${i}].addingSupplier=this.value"
+              style="padding:5px 8px;background:var(--surface);border:1px solid var(--border);border-radius:4px;color:var(--text);font-size:12px">
+              <option value="">— None —</option>
+              ${plGetSuppliers().map(s => `<option value="${s.name}"${s.name===(m.addingSupplier||'') ? ' selected' : ''}>${s.name}</option>`).join('')}
+            </select>
+          </label>
         </div>
         ${(ri.price != null || sbRcvCalcPpg(ri) != null) ? `<div style="margin-top:8px;font-size:11px;color:var(--muted);display:flex;gap:12px;flex-wrap:wrap">
           ${ri.price != null ? `<span>Case cost: <b style="color:var(--text)">$${ri.price.toFixed(2)}</b></span>` : ''}
@@ -26603,6 +26720,7 @@ function sbRcvClose() {
   document.getElementById('sb-rcv-rows').style.display = 'flex';
   document.getElementById('sb-rcv-rows').innerHTML = '';
   _sbRcvMatches = [];
+  sbRcvShowSupplier('');
 }
 // ── End Delivery Receive ───────────────────────────────────────
 
@@ -29258,6 +29376,8 @@ function stationReset() {
 // ======== END STATION MODE ========
 
 const VERSION_NOTES = {
+  '2.5.48': ['✨ Receive Delivery — supplier extraction: Claude now reads the vendor name from invoice header and displays it in the scan modal; supplier field pre-fills automatically when adding new ingredients/overhead items from a scan'],
+  '2.5.47': ['✨ Receive Delivery — multi-shot receipt scanning: tap "Receive Delivery" to open photo staging panel, add 1–4 photos of a long receipt, all sent together for Claude to read as one receipt; Sonnet fallback when Haiku returns empty; max_tokens increased to 4096 for dense receipts'],
   '2.5.46': ['✨ Supply List edit modal — Merge feature: absorb a duplicate entry into an existing one; copies price/itemCode from duplicate if target is missing them; source name and aliases added to target; source entry deleted; use to fix accidental duplicates created by scan'],
   '2.5.45': ['✨ Alias matching system — invoice name variants auto-saved on every confirmed receive, Use Existing, or new entry; re-scanned items match by saved alias before fuzzy logic; fuzzy matches show "suggested" badge and are unchecked by default; alias matches show "alias" badge; alias count shown in Supply List name cells'],
   '2.5.44': ['✨ Supply List — renamed from "Ingredients List"; Ingredients/Overhead tabs; overhead entries track order history with purchase frequency anomaly detection; scan modal non-food items now match against overhead entries instead of being skipped; "just ordered" warning shown when reordering within 60% of usual cycle; overhead order history saved on Mark Received; + Add as overhead supply inline form in scan modal'],
