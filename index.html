@@ -3477,7 +3477,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.5.48';
+const APP_VERSION      = '2.5.49';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -26342,6 +26342,56 @@ function sbRcvCancelAdd(i) {
   sbRcvRender();
 }
 
+function sbRcvShowManualMatch(i) {
+  _sbRcvMatches[i].isManualMatching = true;
+  _sbRcvMatches[i].isAdding = false;
+  sbRcvRender();
+  setTimeout(() => {
+    const el = document.getElementById('sbrcv-match-q-' + i);
+    if (el) { el.focus(); sbRcvManualSearch(i); }
+  }, 60);
+}
+
+function sbRcvCancelManualMatch(i) {
+  _sbRcvMatches[i].isManualMatching = false;
+  sbRcvRender();
+}
+
+function sbRcvManualSearch(i) {
+  const q = (document.getElementById('sbrcv-match-q-' + i)?.value || '').toUpperCase().trim();
+  const all = plGetIngredients();
+  const results = q
+    ? all.filter(e => e.name.includes(q) || (e.aliases || []).some(a => a.includes(q)))
+    : all.slice(0, 40);
+  const resEl = document.getElementById('sbrcv-match-results-' + i);
+  if (!resEl) return;
+  resEl.innerHTML = results.slice(0, 12).map(e =>
+    `<div onclick="sbRcvPickManualMatch(${i},${e.id})"
+       style="padding:8px 10px;cursor:pointer;border-radius:4px;display:flex;justify-content:space-between;align-items:center"
+       onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background=''">
+       <span style="font-size:13px;font-weight:600">${e.name}</span>
+       <span style="font-size:11px;color:var(--muted)">${e.cat||''}${e.supplier ? ' · '+e.supplier : ''}</span>
+     </div>`
+  ).join('') || '<div style="padding:8px 10px;color:var(--muted);font-size:12px">No matches</div>';
+}
+
+function sbRcvPickManualMatch(i, entryId) {
+  const m = _sbRcvMatches[i];
+  if (!m) return;
+  const entry = plGetIngredients().find(e => e.id === entryId);
+  if (!entry) return;
+  m.entry = entry;
+  m.included = true;
+  m.matchConfidence = 'manual';
+  m.isManualMatching = false;
+  plAddAlias(entry.id, m.receiptItem.name);
+  if (m.receiptItem.itemCode && !entry.itemCode) {
+    plUpdateField(entry.id, 'itemCode', m.receiptItem.itemCode);
+  }
+  forceSaveKeys(['bk_price_lib']);
+  sbRcvRender();
+}
+
 function sbRcvEditEntry(i) {
   const m = _sbRcvMatches[i];
   if (!m || !m.entry) return;
@@ -26458,7 +26508,8 @@ function sbRcvBuildMatches(items) {
       receiptItem: item, entry, ohEntry, isLikelyNonFood, isDuplicateMatch,
       matchConfidence, ohMatchConfidence,
       included: !!(entry) && !isLikelyNonFood && !isDuplicateMatch && matchConfidence !== 'fuzzy',
-      isAdding: false, addingName: '', addingCat: 'Other',
+      isAdding: false, addingName: '', addingCat: 'Other', addingSupplier: '',
+      isManualMatching: false,
       isOhAdding: false, ohAddingName: '', ohAddingCat: 'Kitchen',
       dupWarning: null, isEditing: false, editName: '', editCat: 'Other',
       qtyVal: String(qty), unitVal: unitStr, expiry: '', updatePrice: false,
@@ -26524,6 +26575,7 @@ function sbRcvRender() {
             ${isDuplicate ? '<span style="font-size:10px;font-weight:500;color:#c87a4a;background:#c87a4a22;border-radius:3px;padding:1px 5px">same ingredient</span>' : ''}
             ${(m.matchConfidence === 'fuzzy' || m.ohMatchConfidence === 'fuzzy') ? '<span style="font-size:10px;font-weight:500;color:#a07a3a;background:#a07a3a22;border-radius:3px;padding:1px 5px" title="Fuzzy match — confirm to save as alias">suggested</span>' : ''}
             ${(m.matchConfidence === 'alias' || m.ohMatchConfidence === 'alias') ? '<span style="font-size:10px;font-weight:500;color:#4a9a6a;background:#4a9a6a22;border-radius:3px;padding:1px 5px" title="Matched via saved alias">alias</span>' : ''}
+            ${m.matchConfidence === 'manual' ? '<span style="font-size:10px;font-weight:500;color:#3a7bd5;background:#3a7bd522;border-radius:3px;padding:1px 5px" title="Manually matched — alias saved">matched</span>' : ''}
             ${hasMatch && !m.isLikelyNonFood ? `<button onclick="sbRcvEditEntry(${i})" title="Edit ingredient" style="font-size:11px;color:var(--muted);background:none;border:none;cursor:pointer;padding:1px 4px;opacity:0.6">✏</button>` : ''}
             ${m.isLikelyNonFood && !hasOhMatch ? '<span style="font-size:10px;color:var(--muted);background:var(--surface2);border-radius:3px;padding:1px 6px;border:1px solid var(--border)">overhead</span>' : ''}
             ${hasOhMatch && m.ohEntry.ohCat ? `<span style="font-size:10px;color:#8a7a6a;background:#8a7a6a18;border-radius:3px;padding:1px 6px;border:1px solid #8a7a6a44">${m.ohEntry.ohCat}</span>` : ''}
@@ -26544,10 +26596,18 @@ function sbRcvRender() {
           <button onclick="sbRcvDismissDup(${i},false)" style="padding:4px 10px;background:none;border:1px solid var(--border);color:var(--muted);border-radius:4px;font-size:11px;cursor:pointer">Add as Separate</button>
         </div>
       </div>` : ''}
-      ${(!hasMatch || m.isDuplicateMatch) && !m.isLikelyNonFood && !m.dupWarning ? (!m.isAdding ? `
+      ${(!hasMatch || m.isDuplicateMatch) && !m.isLikelyNonFood && !m.dupWarning ? (!m.isAdding && !m.isManualMatching ? `
       <div style="margin-top:7px;padding-left:27px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-        <button onclick="sbRcvShowAddForm(${i})" style="font-size:11px;color:var(--accent);background:none;border:1px solid var(--accent);border-radius:4px;padding:3px 10px;cursor:pointer;white-space:nowrap">+ Add as new ingredient</button>
+        <button onclick="sbRcvShowManualMatch(${i})" style="font-size:11px;color:#3a7bd5;background:none;border:1px solid #3a7bd5;border-radius:4px;padding:3px 10px;cursor:pointer;white-space:nowrap">🔍 Match to existing</button>
+        <button onclick="sbRcvShowAddForm(${i})" style="font-size:11px;color:var(--accent);background:none;border:1px solid var(--accent);border-radius:4px;padding:3px 10px;cursor:pointer;white-space:nowrap">+ Add as new</button>
         ${m.isDuplicateMatch ? `<span style="font-size:10px;color:var(--muted)">or use Skip/Include above to overwrite the matched entry</span>` : ''}
+      </div>` : m.isManualMatching ? `
+      <div style="margin-top:10px;padding:12px 14px;background:var(--surface2);border-radius:6px;border:1px solid #3a7bd5">
+        <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:8px;text-transform:uppercase;letter-spacing:.5px">Match to existing ingredient</div>
+        <input id="sbrcv-match-q-${i}" type="text" placeholder="Type to search…" oninput="sbRcvManualSearch(${i})"
+          style="width:100%;box-sizing:border-box;padding:7px 10px;background:var(--surface);border:1px solid var(--border);border-radius:5px;color:var(--text);font-size:13px;margin-bottom:6px">
+        <div id="sbrcv-match-results-${i}" style="max-height:160px;overflow-y:auto;border:1px solid var(--border);border-radius:5px;background:var(--surface)"></div>
+        <button onclick="sbRcvCancelManualMatch(${i})" style="margin-top:8px;padding:4px 12px;background:none;border:1px solid var(--border);color:var(--muted);border-radius:4px;font-size:12px;cursor:pointer">Cancel</button>
       </div>` : `
       <div style="margin-top:10px;padding:12px 14px;background:var(--surface2);border-radius:6px;border:1px solid var(--border)">
         <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:8px;text-transform:uppercase;letter-spacing:.5px">New ingredient</div>
@@ -29376,6 +29436,7 @@ function stationReset() {
 // ======== END STATION MODE ========
 
 const VERSION_NOTES = {
+  '2.5.49': ['✨ Receive Delivery — manual match: "🔍 Match to existing" button on every no-match row opens an inline ingredient search; pick any existing entry to link it, alias auto-saved permanently; backfills itemCode if known; shows blue "matched" badge; next scan auto-matches'],
   '2.5.48': ['✨ Receive Delivery — supplier extraction: Claude now reads the vendor name from invoice header and displays it in the scan modal; supplier field pre-fills automatically when adding new ingredients/overhead items from a scan'],
   '2.5.47': ['✨ Receive Delivery — multi-shot receipt scanning: tap "Receive Delivery" to open photo staging panel, add 1–4 photos of a long receipt, all sent together for Claude to read as one receipt; Sonnet fallback when Haiku returns empty; max_tokens increased to 4096 for dense receipts'],
   '2.5.46': ['✨ Supply List edit modal — Merge feature: absorb a duplicate entry into an existing one; copies price/itemCode from duplicate if target is missing them; source name and aliases added to target; source entry deleted; use to fix accidental duplicates created by scan'],
