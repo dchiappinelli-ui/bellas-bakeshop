@@ -3518,7 +3518,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.5.53';
+const APP_VERSION      = '2.5.55';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -11416,10 +11416,15 @@ function renderChannelsPage() {
                   </td>
                   ${ALL_DAYS.map(d => {
                     const dayActive = ch.activeDays.includes(d);
+                    const actual = (ch.id === 'ch1' && _sqActuals) ? (_sqActuals[line.product] || {})[d] : undefined;
+                    const actualHtml = actual !== undefined
+                      ? `<div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--muted);text-align:center;margin-top:1px;font-style:italic">~${actual}</div>`
+                      : '';
                     return `<td style="padding:3px${dayActive?'':';opacity:0.3'}">
                       <input type="number" min="0" value="${line.days[d]||0}"
                         data-ch="${ch.id}" data-line="${line.id}" data-day="${d}" class="order-qty-input"
                         style="width:48px;text-align:center;padding:3px;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:3px;font-size:11px;font-family:'DM Mono',monospace">
+                      ${actualHtml}
                     </td>`;
                   }).join('')}
                   <td id="wku-${ch.id.replace(/[^a-z0-9]/gi,'_')}-${String(line.id).replace(/[^a-z0-9]/gi,'_')}" style="padding:5px;text-align:center">
@@ -11453,6 +11458,8 @@ function renderChannelsPage() {
               <input type="checkbox" ${isActive?'checked':''} data-ch="${ch.id}" class="week-toggle"
                 style="accent-color:var(--success);width:16px;height:16px"> Active this week
             </label>` : `<span style="font-size:11px;color:var(--success)">✓ Standing order</span>`}
+          ${ch.id === 'ch1' ? `<button onclick="chLoadSquareActuals(this)"
+            style="background:none;border:1px solid var(--border);color:var(--muted);cursor:pointer;font-size:12px;padding:3px 8px;border-radius:4px" title="Load 14-day avg daily sales from Square">📊 ${_sqActuals ? 'Refresh Actuals' : 'Load Actuals'}</button>` : ''}
           <button onclick="chImportOpen('${ch.id}')"
             style="background:none;border:1px solid var(--border);color:var(--muted);cursor:pointer;font-size:12px;padding:3px 8px;border-radius:4px" title="Import pars from Excel paste">📥 Import</button>
           <button data-ch="${ch.id}" class="edit-ch-btn"
@@ -16617,64 +16624,100 @@ function freezerGenerateReport(freezerId) {
     groups[cat].push(name);
   });
 
-  let rows = '';
+  // Build flat segment list for splitting into two columns
+  const segments = [];
   groupOrder.forEach(cat => {
-    rows += `<tr class="cat-row"><td colspan="7">${cat}</td></tr>`;
+    segments.push({ type: 'cat', name: cat });
     groups[cat].forEach(name => {
       const entry = data[freezerKey(freezer.id, name)] || {};
       const count = entry.count !== undefined && entry.count !== null ? entry.count : '—';
       const cls   = entry.count == null ? '' : entry.count === 0 ? 'empty' : entry.count <= 3 ? 'low' : '';
-      rows += `<tr>
-        <td class="item-name">${name}</td>
-        <td class="count-cell ${cls}">${count}</td>
-        <td class="writein prod"></td>
-        <td class="writein bake"></td>
-        <td class="writein bake"></td>
-        <td class="writein bake"></td>
-        <td class="notes"></td>
-      </tr>`;
+      segments.push({ type: 'item', name, count, cls });
     });
   });
+
+  // Split at ~half of items (don't cut mid-category — advance to next category boundary)
+  const totalItems = segments.filter(s => s.type === 'item').length;
+  const target = Math.ceil(totalItems / 2);
+  let col1 = [], col2 = [], itemCount = 0, splitDone = false;
+  for (let i = 0; i < segments.length; i++) {
+    const seg = segments[i];
+    if (!splitDone) {
+      col1.push(seg);
+      if (seg.type === 'item') {
+        itemCount++;
+        // Split after this item if we've hit the target AND the next segment is a cat header (or end)
+        if (itemCount >= target) {
+          const next = segments[i + 1];
+          if (!next || next.type === 'cat') splitDone = true;
+        }
+      }
+    } else {
+      col2.push(seg);
+    }
+  }
+
+  const THEAD = `<thead><tr>
+    <th class="item-h">Item</th>
+    <th class="bod-h">BOD</th>
+    <th class="prod-h">+ Prod</th>
+    <th class="bake-h">− Bake 1</th>
+    <th class="bake-h">− Bake 2</th>
+    <th class="bake-h">− Bake 3</th>
+  </tr></thead>`;
+
+  function segsToRows(segs) {
+    return segs.map(seg => {
+      if (seg.type === 'cat') return `<tr class="cat-row"><td colspan="6">${seg.name}</td></tr>`;
+      return `<tr>
+        <td class="item-name">${seg.name}</td>
+        <td class="count-cell ${seg.cls}">${seg.count}</td>
+        <td class="writein prod"></td>
+        <td class="writein bake bake1"></td>
+        <td class="writein bake"></td>
+        <td class="writein bake"></td>
+      </tr>`;
+    }).join('');
+  }
 
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
   <title>BOD Inventory — ${freezer.name} — Bella's Bake Shop</title>
   <style>
-    @page { size: letter landscape; margin: 0.4in; }
+    @page { size: letter landscape; margin: 0.3in; }
     * { box-sizing: border-box; }
-    body { font-family: Arial, Helvetica, sans-serif; color: #111; font-size: 12px; }
-    .header { display:flex; justify-content:space-between; align-items:flex-end; border-bottom:3px solid #111; padding-bottom:8px; margin-bottom:12px; }
-    .header h1 { margin:0 0 1px; font-size:20px; font-weight:900; letter-spacing:-0.3px; text-transform:uppercase; }
-    .header h2 { margin:0; font-size:13px; font-weight:700; color:#333; }
-    .header .meta { font-size:11px; color:#555; text-align:right; line-height:1.9; }
-    .col-legend { display:flex; gap:18px; margin-bottom:10px; font-size:10px; color:#555; }
+    body { font-family: Arial, Helvetica, sans-serif; color: #111; font-size: 11px; }
+    .header { display:flex; justify-content:space-between; align-items:flex-end; border-bottom:3px solid #111; padding-bottom:6px; margin-bottom:8px; }
+    .header h1 { margin:0 0 1px; font-size:18px; font-weight:900; letter-spacing:-0.3px; text-transform:uppercase; }
+    .header h2 { margin:0; font-size:12px; font-weight:700; color:#333; }
+    .header .meta { font-size:10px; color:#555; text-align:right; line-height:1.8; }
+    .col-legend { display:flex; gap:16px; margin-bottom:8px; font-size:9px; color:#555; }
     .col-legend span { display:flex; align-items:center; gap:4px; }
-    .col-legend .dot { width:10px; height:10px; border-radius:50%; display:inline-block; }
+    .col-legend .dot { width:9px; height:9px; border-radius:50%; display:inline-block; }
     .dot-bod { background:#2a5a8a; }
     .dot-prod { background:#2a7d4f; }
     .dot-bake { background:#8a3a2a; }
+    .cols { display:grid; grid-template-columns:1fr 1fr; gap:18px; align-items:start; }
     table { width:100%; border-collapse:collapse; }
-    thead th { font-size:9px; font-weight:700; text-transform:uppercase; letter-spacing:0.7px;
-               color:#fff; padding:5px 8px 6px; border-bottom:2px solid #111; text-align:center; }
+    thead th { font-size:8px; font-weight:700; text-transform:uppercase; letter-spacing:0.6px;
+               color:#fff; padding:4px 6px 5px; border-bottom:2px solid #111; text-align:center; }
     thead th.item-h { text-align:left; background:#222; }
-    thead th.bod-h  { background:#2a5a8a; width:62px; }
-    thead th.prod-h { background:#2a7d4f; width:76px; }
-    thead th.bake-h { background:#8a3a2a; width:76px; }
-    thead th.notes-h { background:#555; width:110px; text-align:left; }
-    tr { height:38px; }
+    thead th.bod-h  { background:#2a5a8a; width:52px; }
+    thead th.prod-h { background:#2a7d4f; width:62px; }
+    thead th.bake-h { background:#8a3a2a; width:62px; }
+    tr { height:30px; }
     tr.cat-row { height:auto; }
-    tr.cat-row td { background:#f0f0f0; font-size:9px; font-weight:700; text-transform:uppercase;
-                    letter-spacing:0.8px; color:#666; padding:4px 8px; border-top:5px solid #fff; }
-    td { padding:0 6px; border-bottom:1px solid #ddd; vertical-align:bottom; }
-    td.item-name { font-size:12px; font-weight:600; padding-bottom:6px; }
-    td.count-cell { text-align:center; font-size:19px; font-weight:900; border-left:2px solid #2a5a8a; padding-bottom:3px; }
+    tr.cat-row td { background:#f0f0f0; font-size:8px; font-weight:700; text-transform:uppercase;
+                    letter-spacing:0.8px; color:#666; padding:3px 6px; border-top:4px solid #fff; }
+    td { padding:0 5px; border-bottom:1px solid #ddd; vertical-align:bottom; }
+    td.item-name { font-size:11px; font-weight:600; padding-bottom:4px; }
+    td.count-cell { text-align:center; font-size:17px; font-weight:900; border-left:2px solid #2a5a8a; padding-bottom:2px; }
     td.count-cell.empty { color:#cc2200; }
     td.count-cell.low   { color:#b87000; }
     td.writein { border-left:1px solid #e0e0e0; }
     td.prod     { border-left:2px solid #2a7d4f; }
-    td.bake:first-of-type { border-left:2px solid #8a3a2a; }
-    td.notes    { border-left:1px solid #e0e0e0; }
-    .footer { margin-top:14px; font-size:9px; color:#aaa; text-align:center;
-              border-top:1px solid #eee; padding-top:6px; }
+    td.bake1    { border-left:2px solid #8a3a2a; }
+    .footer { margin-top:10px; font-size:8px; color:#aaa; text-align:center;
+              border-top:1px solid #eee; padding-top:5px; }
     @media print { body { -webkit-print-color-adjust:exact; print-color-adjust:exact; } }
   </style>
   </head><body>
@@ -16693,20 +16736,10 @@ function freezerGenerateReport(freezerId) {
     <span><span class="dot dot-prod"></span> + Production = items added from baking today</span>
     <span><span class="dot dot-bake"></span> − Bake = items used per bake run (up to 3)</span>
   </div>
-  <table>
-    <thead>
-      <tr>
-        <th class="item-h">Item</th>
-        <th class="bod-h">BOD Count</th>
-        <th class="prod-h">+ Production</th>
-        <th class="bake-h">− Bake 1</th>
-        <th class="bake-h">− Bake 2</th>
-        <th class="bake-h">− Bake 3</th>
-        <th class="notes-h">Notes</th>
-      </tr>
-    </thead>
-    <tbody>${rows}</tbody>
-  </table>
+  <div class="cols">
+    <table>${THEAD}<tbody>${segsToRows(col1)}</tbody></table>
+    <table>${THEAD}<tbody>${segsToRows(col2)}</tbody></table>
+  </div>
   <div class="footer">Bella's Bake Shop &nbsp;·&nbsp; ${freezer.name} &nbsp;·&nbsp; ${now} &nbsp;·&nbsp; Scan this sheet at end of day to update inventory</div>
   <script>window.onload=()=>window.print()<\/script>
   </body></html>`;
@@ -24270,6 +24303,7 @@ const FB_SYNC_KEYS = new Set(["bk_staff","bk_recipes","bk_standing_tasks","bk_ro
 const _ls = { set: localStorage.setItem.bind(localStorage), get: localStorage.getItem.bind(localStorage) };
 let _fbDb = null, _fbFunctions = null, _fbLastSync = null;
 let _squareSyncLog = null; // last Square push result loaded from Firestore
+let _sqActuals = null;    // { PRODUCT: { Mon: avg, ... } } — loaded from Firebase, cached 24h
 const secureBases = {}, secureStops = [];
 const secureHeld = {};
 let secureQueue = {}, secureBusy = false, secureReady = false, secureQueueKey = null;
@@ -24288,6 +24322,36 @@ function fbSetSyncStatus(status) {
   if (button) { button.style.display = pending ? '' : 'none'; button.textContent = 'Review / save drafts'; }
 }
 async function secureCall(name, data = {}) { return (await _fbFunctions.httpsCallable(name)(data)).data; }
+
+// Load Square actuals for Bella's channel (cached 24h in localStorage)
+async function chLoadSquareActuals(btn) {
+  const CACHE_KEY = 'bk_sq_actuals_cache';
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Loading…'; }
+  try {
+    const res = await secureCall('squareSalesHistory', {});
+    _sqActuals = res.actuals || {};
+    _ls.set(CACHE_KEY, JSON.stringify({ actuals: _sqActuals, fetchedAt: res.fetchedAt }));
+    renderChannelsPage();
+    showToast('Sales actuals loaded (14-day avg)');
+  } catch (e) {
+    showToast('Could not load Square actuals: ' + (e.message || e), 'error');
+    if (btn) { btn.disabled = false; btn.textContent = '📊 Load Actuals'; }
+  }
+}
+
+// Restore cached actuals on startup (if less than 24h old)
+(function restoreSqActualsCache() {
+  const CACHE_KEY = 'bk_sq_actuals_cache';
+  try {
+    const raw = _ls.get(CACHE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !parsed.fetchedAt) return;
+    const ageMs = Date.now() - new Date(parsed.fetchedAt).getTime();
+    if (ageMs < 24 * 60 * 60 * 1000) _sqActuals = parsed.actuals || null;
+  } catch (e) { /* ignore */ }
+})();
+
 function securePersist() { if (secureQueueKey) _ls.set(secureQueueKey, JSON.stringify(secureQueue)); }
 function secureRefresh(key) {
   // Refresh cached models as well as the visible page so a later save cannot revive stale data.
@@ -29589,6 +29653,8 @@ function stationReset() {
 // ======== END STATION MODE ========
 
 const VERSION_NOTES = {
+  '2.5.55': ['🖨️ Freezer print sheet — two-column one-pager: items auto-split into left/right tables at category boundary nearest the midpoint; reduced row height (30px), tighter margins, removed Notes column; always fits on one landscape page for a stable-sized freezer'],
+  '2.5.54': ['📊 Channels — Square sales actuals: "📊 Load Actuals" button on Bella\'s channel calls Square Orders API (last 14 days), averages daily unit sales per product per day-of-week, displays ~avg in grey italic below each day\'s par input; cached 24h in localStorage; Firebase function squareSalesHistory handles pagination and Eastern-time date grouping'],
   '2.5.53': ['📱 Freezer — mobile-friendly layout: on phones (≤640px) the item table switches to a card layout with a large 26px count input, status chips (OK / Low / Short / tonight pull), and big +Add button; Print and Scan buttons stack full-width; "All" print button hidden on mobile; resize listener switches layouts on orientation change'],
   '2.5.52': ['🗑 Freezer — removed Count & Confirm, Overnight Pull, and Pull from Freezer buttons; inventory is now updated via the Print BOD → fill manually → Scan Activity Sheet workflow'],
   '2.5.51': ['🔧 Version changelog — each release now shows a build date (📅 YYYY-MM-DD) in the What\'s New modal; VERSION_DATES object tracks all future versions; backfilled to 2.5.50'],
@@ -30051,6 +30117,8 @@ const VERSION_NOTES = {
 };
 
 const VERSION_DATES = {
+  '2.5.55': '2026-12-03',
+  '2.5.54': '2026-12-03',
   '2.5.53': '2026-12-02',
   '2.5.52': '2026-12-02',
   '2.5.51': '2026-12-02',
