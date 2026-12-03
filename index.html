@@ -1014,8 +1014,8 @@ document.addEventListener('DOMContentLoaded', function() {
   <!-- All staff tabs -->
   <button class="nav-btn" onclick="showPage('doughtimer')">Dough Timer</button>
   <button class="nav-btn" onclick="showPage('weekplan')">Bake Board</button>
-  <button class="nav-btn" onclick="showPage('freezer')">Freezer</button>
-  <button class="nav-btn" onclick="showPage('station')">Station</button>
+  <button class="nav-btn" onclick="showPage('freezer')">Inventory</button>
+
   <button class="nav-btn" onclick="showPage('staffboard')">Hub</button>
   <button class="nav-btn" onclick="showPage('doughplan')">Dough Plan</button>
   <button class="nav-btn" onclick="showPage('opening')">Checklists</button>
@@ -1255,7 +1255,7 @@ document.addEventListener('DOMContentLoaded', function() {
         <div id="sq-status-badge"></div>
       </div>
       <button onclick="sbReceiveDelivery()" style="background:#2a4d7a;color:#fff;border:none;border-radius:4px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer" title="Scan a supplier invoice to mark items as received">📷 Receive Delivery</button>
-      <input type="file" id="sb-receive-input" accept="image/*" capture="environment" style="display:none" onchange="sbRcvFileChosen(event)">
+      <input type="file" id="sb-receive-input" accept="image/*" style="display:none" onchange="sbRcvFileChosen(event)">
       <!-- Photo staging modal for multi-shot receipt scans -->
       <div id="sb-photo-stage" style="display:none;position:fixed;inset:0;z-index:9995;background:rgba(0,0,0,0.75);align-items:center;justify-content:center">
         <div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;width:min(380px,94vw);padding:20px;box-shadow:0 20px 60px rgba(0,0,0,0.5)">
@@ -2751,7 +2751,7 @@ document.addEventListener('DOMContentLoaded', function() {
         title="Upload end-of-day activity sheet — AI calculates new counts"
         style="background:var(--accent);color:#1a1209;border:none;border-radius:6px;
                padding:13px 20px;font-size:14px;font-weight:800;cursor:pointer;white-space:nowrap">📷 SCAN ACTIVITY SHEET</button>
-      <input id="freezer-scan-input" type="file" accept="image/*" capture="environment" style="display:none" onchange="freezerScanFileChosen(event)">
+      <input id="freezer-scan-input" type="file" accept="image/*" style="display:none" onchange="freezerScanFileChosen(event)">
       <button class="fz-btn-save" onclick="forceSaveKeys(['bk_freezer','bk_freezer_pars','bk_freezer_defs','bk_freezer_last_submit','bk_freezer_last_scan'])"
         style="background:#2a7d4f;color:#fff;border:none;border-radius:6px;
                padding:13px 18px;font-size:14px;font-weight:700;cursor:pointer" title="Save to cloud now">☁ Save</button>
@@ -3518,7 +3518,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.5.55';
+const APP_VERSION      = '2.5.58';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -29653,6 +29653,9 @@ function stationReset() {
 // ======== END STATION MODE ========
 
 const VERSION_NOTES = {
+  '2.5.58': ['🗑 Nav — removed Station tab (Proofer Setup Workflow obsoleted by Print BOD → fill manually → Scan workflow); code retained, page hidden'],
+  '2.5.57': ['🏷️ Nav — renamed "Freezer" tab to "Inventory"'],
+  '2.5.56': ['📱 Receipt scanner + Freezer sheet scanner — removed capture="environment" from both file inputs; iOS/Android now shows "Take Photo or Choose from Library" instead of forcing the camera; existing photos can be uploaded from the camera roll'],
   '2.5.55': ['🖨️ Freezer print sheet — two-column one-pager: items auto-split into left/right tables at category boundary nearest the midpoint; reduced row height (30px), tighter margins, removed Notes column; always fits on one landscape page for a stable-sized freezer'],
   '2.5.54': ['📊 Channels — Square sales actuals: "📊 Load Actuals" button on Bella\'s channel calls Square Orders API (last 14 days), averages daily unit sales per product per day-of-week, displays ~avg in grey italic below each day\'s par input; cached 24h in localStorage; Firebase function squareSalesHistory handles pagination and Eastern-time date grouping'],
   '2.5.53': ['📱 Freezer — mobile-friendly layout: on phones (≤640px) the item table switches to a card layout with a large 26px count input, status chips (OK / Low / Short / tonight pull), and big +Add button; Print and Scan buttons stack full-width; "All" print button hidden on mobile; resize listener switches layouts on orientation change'],
@@ -30117,6 +30120,9 @@ const VERSION_NOTES = {
 };
 
 const VERSION_DATES = {
+  '2.5.58': '2026-12-03',
+  '2.5.57': '2026-12-03',
+  '2.5.56': '2026-12-03',
   '2.5.55': '2026-12-03',
   '2.5.54': '2026-12-03',
   '2.5.53': '2026-12-02',
