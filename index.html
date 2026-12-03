@@ -683,6 +683,29 @@ document.addEventListener('DOMContentLoaded', function() {
   .planner-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
   @media (max-width: 700px) { .planner-grid { grid-template-columns: 1fr; } }
 
+  /* Freezer mobile layout */
+  #freezer-actions {
+    display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+  }
+  #freezer-actions .fz-btn-print,
+  #freezer-actions .fz-btn-scan {
+    flex-shrink: 0;
+  }
+  @media (max-width: 640px) {
+    #freezer-actions {
+      flex-direction: column; align-items: stretch; gap: 10px;
+    }
+    #freezer-actions .fz-btn-print,
+    #freezer-actions .fz-btn-scan {
+      width: 100%; font-size: 15px; padding: 16px 12px; justify-content: center;
+      display: flex; align-items: center; gap: 6px;
+    }
+    #freezer-actions .fz-btn-all   { display: none; }
+    #freezer-actions .fz-btn-save  { align-self: flex-end; }
+    #freezer-auth-badge             { display: none !important; }
+    #freezer-autosave-ind           { font-size: 11px; }
+  }
+
   .recipe-selector-item {
     display: flex;
     align-items: center;
@@ -2712,24 +2735,24 @@ document.addEventListener('DOMContentLoaded', function() {
       <h2 style="margin:0;font-family:'Playfair Display',serif;font-size:22px">❄️ Freezer Stock</h2>
       <div id="freezer-subtitle" style="font-size:12px;color:var(--muted);margin-top:2px"></div>
     </div>
-    <div style="display:flex;gap:8px;align-items:center">
+    <div id="freezer-actions">
       <div id="freezer-auth-badge" style="display:none;font-size:11px;color:var(--muted);background:var(--surface2);
            border:1px solid var(--border);border-radius:4px;padding:3px 10px"></div>
       <div id="freezer-autosave-ind" style="font-size:12px;color:var(--muted);opacity:0;transition:opacity 0.4s">✓ Saved</div>
-      <button onclick="freezerGenerateReport()"
+      <button class="fz-btn-print" onclick="freezerGenerateReport()"
         title="Print beginning of day inventory sheet for today"
         style="background:#2a5a8a;color:#fff;border:none;border-radius:6px;
                padding:13px 20px;font-size:14px;font-weight:800;cursor:pointer;letter-spacing:-0.2px;white-space:nowrap">🖨️ PRINT BEGINNING OF DAY INVENTORY</button>
-      <button onclick="freezerPrintAll()"
+      <button class="fz-btn-all" onclick="freezerPrintAll()"
         title="Print a sheet for every freezer"
         style="background:var(--surface2);color:var(--muted);border:1px solid var(--border);border-radius:6px;
-               padding:13px 10px;font-size:13px;cursor:pointer" title="Print all freezers">All</button>
-      <button id="freezer-scan-btn" onclick="freezerScanSheet()"
+               padding:13px 10px;font-size:13px;cursor:pointer">All</button>
+      <button id="freezer-scan-btn" class="fz-btn-scan" onclick="freezerScanSheet()"
         title="Upload end-of-day activity sheet — AI calculates new counts"
         style="background:var(--accent);color:#1a1209;border:none;border-radius:6px;
                padding:13px 20px;font-size:14px;font-weight:800;cursor:pointer;white-space:nowrap">📷 SCAN ACTIVITY SHEET</button>
       <input id="freezer-scan-input" type="file" accept="image/*" capture="environment" style="display:none" onchange="freezerScanFileChosen(event)">
-      <button onclick="forceSaveKeys(['bk_freezer','bk_freezer_pars','bk_freezer_defs','bk_freezer_last_submit','bk_freezer_last_scan'])"
+      <button class="fz-btn-save" onclick="forceSaveKeys(['bk_freezer','bk_freezer_pars','bk_freezer_defs','bk_freezer_last_submit','bk_freezer_last_scan'])"
         style="background:#2a7d4f;color:#fff;border:none;border-radius:6px;
                padding:13px 18px;font-size:14px;font-weight:700;cursor:pointer" title="Save to cloud now">☁ Save</button>
     </div>
@@ -3495,7 +3518,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.5.50';
+const APP_VERSION      = '2.5.53';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -15519,60 +15542,56 @@ function freezerRenderItems(canEdit) {
     groups[cat].push(name);
   });
 
-  let tableRows = '';
-  groupOrder.forEach(cat => {
-    if (cat) {
-      tableRows += `<tr><td colspan="8" style="padding:12px 10px 4px;background:var(--surface2)"><span style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted)">${cat}</span></td></tr>`;
-    }
-    groups[cat].forEach(name => {
-      tableRows += freezerTableRow(freezer.id, name, data, todayPulls[name] || 0, nextPulls[name] || 0, canEdit, links);
-    });
-  });
-
-  const todayName = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][new Date().getDay()];
-
-  const pullBtn = canEdit && totalPulls > 0
-    ? `<button onclick="freezerPullFromFreezer('${freezer.id}')"
-        style="background:#2a3a72;color:#fff;border:none;border-radius:5px;padding:8px 16px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap">
-        🧊 Pull from Freezer</button>`
-    : '';
-
   const tomorrowIdx2 = (new Date().getDay() + 1) % 7;
   const tomorrowShort = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][tomorrowIdx2];
+  const isMobile = window.innerWidth <= 640;
 
-  const confirmBtn = canEdit
-    ? `<button onclick="freezerShowConfirmSheet('${freezer.id}')"
-        style="background:var(--accent);color:#fff;border:none;border-radius:5px;padding:8px 16px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap">
-        📋 Count &amp; Confirm</button>`
-    : '';
-
-  const overnightBtn = canEdit && totalNextPulls > 0
-    ? `<button onclick="freezerOvernightPull('${freezer.id}')"
-        style="background:#4a3a7a;color:#fff;border:none;border-radius:5px;padding:8px 16px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap">
-        🌙 Overnight Pull (${tomorrowShort})</button>`
-    : '';
-
-  document.getElementById('freezer-items-list').innerHTML = `
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px">
-      <div style="font-size:12px;color:var(--muted)">Tap a count to edit · or use Count &amp; Confirm to review all at once</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">${confirmBtn}${overnightBtn}${pullBtn}</div>
-    </div>
-    <div style="overflow-x:auto;-webkit-overflow-scrolling:touch">
-      <table style="width:100%;border-collapse:collapse;font-size:13px;min-width:560px">
-        <thead>
-          <tr style="border-bottom:2px solid var(--border)">
-            <th style="text-align:left;padding:8px 10px;color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px">Item</th>
-            <th style="text-align:center;padding:8px 10px;color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;min-width:64px">Stock</th>
-            <th style="text-align:center;padding:8px 10px;color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;min-width:64px">Min Stock</th>
-            <th style="text-align:center;padding:8px 10px;color:#4a3a7a;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;min-width:70px">🌙 ${tomorrowShort}</th>
-            <th style="text-align:center;padding:8px 10px;color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;min-width:64px">Net</th>
-            <th style="text-align:left;padding:8px 10px;color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px">Updated</th>
-            <th style="padding:8px 10px;min-width:110px"></th>
-          </tr>
-        </thead>
-        <tbody>${tableRows}</tbody>
-      </table>
-    </div>`;
+  if (isMobile) {
+    // Mobile: card-per-item layout
+    let cards = '';
+    groupOrder.forEach(cat => {
+      if (cat) {
+        cards += `<div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:1px;
+          color:var(--muted);padding:14px 2px 6px;border-top:1px solid var(--border)">${cat}</div>`;
+      }
+      groups[cat].forEach(name => {
+        cards += freezerMobileCard(freezer.id, name, data, todayPulls[name]||0, nextPulls[name]||0, canEdit, links);
+      });
+    });
+    document.getElementById('freezer-items-list').innerHTML =
+      `<div style="font-size:12px;color:var(--muted);margin-bottom:10px">Tap a count to edit</div><div>${cards}</div>`;
+  } else {
+    // Desktop: full table
+    let tableRows = '';
+    groupOrder.forEach(cat => {
+      if (cat) {
+        tableRows += `<tr><td colspan="8" style="padding:12px 10px 4px;background:var(--surface2)"><span style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted)">${cat}</span></td></tr>`;
+      }
+      groups[cat].forEach(name => {
+        tableRows += freezerTableRow(freezer.id, name, data, todayPulls[name]||0, nextPulls[name]||0, canEdit, links);
+      });
+    });
+    document.getElementById('freezer-items-list').innerHTML = `
+      <div style="margin-bottom:12px">
+        <div style="font-size:12px;color:var(--muted)">Tap a count to edit</div>
+      </div>
+      <div style="overflow-x:auto;-webkit-overflow-scrolling:touch">
+        <table style="width:100%;border-collapse:collapse;font-size:13px;min-width:560px">
+          <thead>
+            <tr style="border-bottom:2px solid var(--border)">
+              <th style="text-align:left;padding:8px 10px;color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px">Item</th>
+              <th style="text-align:center;padding:8px 10px;color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;min-width:64px">Stock</th>
+              <th style="text-align:center;padding:8px 10px;color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;min-width:64px">Min Stock</th>
+              <th style="text-align:center;padding:8px 10px;color:#4a3a7a;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;min-width:70px">🌙 ${tomorrowShort}</th>
+              <th style="text-align:center;padding:8px 10px;color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;min-width:64px">Net</th>
+              <th style="text-align:left;padding:8px 10px;color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px">Updated</th>
+              <th style="padding:8px 10px;min-width:110px"></th>
+            </tr>
+          </thead>
+          <tbody>${tableRows}</tbody>
+        </table>
+      </div>`;
+  }
 }
 
 function freezerTableRow(freezerId, name, data, pull, nextPull, canEdit, itemLinks) {
@@ -15654,6 +15673,77 @@ function freezerTableRow(freezerId, name, data, pull, nextPull, canEdit, itemLin
     <td style="padding:10px">${updatedStr}</td>
     <td style="padding:10px;text-align:right;white-space:nowrap">${addBtn}${removeBtn}</td>
   </tr>`;
+}
+
+function freezerMobileCard(freezerId, name, data, pull, nextPull, canEdit, itemLinks) {
+  const key   = freezerKey(freezerId, name);
+  const entry = data[key] || {};
+  const count = (entry.count !== null && entry.count !== undefined) ? entry.count : null;
+  const par   = freezerGetPar(freezerId, name);
+  const net   = count !== null ? count - pull : null;
+
+  // Status
+  let statusColor = '', statusLabel = '';
+  if (count !== null) {
+    if (pull > 0 && count < pull) { statusColor = '#cc3333'; statusLabel = '🔴 Short'; }
+    else if (par > 0 && net !== null && net < par) { statusColor = '#c87a00'; statusLabel = '⚠ Low'; }
+    else if (count > 0) { statusColor = '#4a9c6e'; statusLabel = '✓ OK'; }
+  }
+
+  const eName = name.replace(/'/g,"\\'");
+  const hasCount = count !== null;
+  const borderColor = !hasCount ? 'var(--accent)' : statusColor || 'var(--border)';
+
+  const countInput = canEdit
+    ? `<input type="number" min="0" inputmode="numeric" value="${hasCount ? count : ''}" placeholder="—"
+        style="width:72px;padding:8px 4px;text-align:center;font-size:26px;font-weight:800;
+               color:var(--text);background:transparent;border:none;
+               border-bottom:3px solid ${borderColor};border-radius:0;outline:none;
+               -moz-appearance:textfield;appearance:textfield;touch-action:manipulation"
+        onfocus="this.style.borderBottomColor='var(--accent)';this.select()"
+        onblur="this.style.borderBottomColor='${borderColor}';freezerSetVal('${freezerId}','${eName}',this.value);renderFreezerPage()"
+        onkeydown="if(event.key==='Enter'){this.blur()}"
+        onclick="event.stopPropagation()">`
+    : `<span style="font-size:26px;font-weight:800;color:var(--text)">${hasCount ? count : '—'}</span>`;
+
+  const addBtn = canEdit
+    ? `<button onclick="freezerShowAdd('${freezerId}','${eName}',${count !== null ? count : 0})"
+        style="background:var(--surface2);border:1px solid var(--border);color:var(--text);
+               border-radius:6px;padding:9px 16px;font-size:13px;font-weight:700;cursor:pointer;
+               touch-action:manipulation;white-space:nowrap">+ Add</button>`
+    : '';
+
+  const removeBtn = canEdit
+    ? `<button onclick="freezerRemoveItem('${freezerId}','${eName}')"
+        style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:18px;
+               padding:8px;touch-action:manipulation" title="Remove">✕</button>`
+    : '';
+
+  const statusChip = statusLabel
+    ? `<span style="font-size:11px;font-weight:700;color:${statusColor}">${statusLabel}</span>`
+    : '';
+  const nextChip = nextPull > 0
+    ? `<span style="font-size:11px;color:#4a3a7a;font-weight:600">🌙${nextPull} tonight</span>`
+    : '';
+  const parChip = par > 0
+    ? `<span style="font-size:11px;color:var(--muted)">min ${par}</span>`
+    : '';
+
+  const chips = [statusChip, nextChip, parChip].filter(Boolean).join('<span style="color:var(--border);margin:0 4px">·</span>');
+
+  return `<div style="display:flex;align-items:center;justify-content:space-between;
+                      padding:12px 2px;border-bottom:1px solid var(--border)">
+    <div style="flex:1;min-width:0">
+      <div style="font-size:15px;font-weight:700;color:var(--text);white-space:nowrap;
+                  overflow:hidden;text-overflow:ellipsis">${name}</div>
+      ${chips ? `<div style="margin-top:3px;display:flex;flex-wrap:wrap;gap:4px;align-items:center">${chips}</div>` : ''}
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;margin-left:12px;flex-shrink:0">
+      ${countInput}
+      ${addBtn}
+      ${removeBtn}
+    </div>
+  </div>`;
 }
 
 function freezerAdjust(freezerId, name, delta) {
@@ -28498,6 +28588,21 @@ function sbApplyMobileLayout() {
   });
 })();
 
+// Re-render freezer items on resize (switches between card and table layout at 640px)
+(function() {
+  var _fzResizeTimer = null;
+  window.addEventListener('resize', function() {
+    clearTimeout(_fzResizeTimer);
+    _fzResizeTimer = setTimeout(function() {
+      if (document.getElementById('page-freezer') &&
+          document.getElementById('page-freezer').classList.contains('active')) {
+        var canEdit = freezerCanEdit(_activeFreezer);
+        freezerRenderItems(canEdit);
+      }
+    }, 200);
+  });
+})();
+
 function sbRenderStockCard(item) {
   var cc       = (PL_CAT_COLORS && PL_CAT_COLORS[item.cat]) || '#888';
   var tags     = sbGetTags(item);
@@ -29484,6 +29589,9 @@ function stationReset() {
 // ======== END STATION MODE ========
 
 const VERSION_NOTES = {
+  '2.5.53': ['📱 Freezer — mobile-friendly layout: on phones (≤640px) the item table switches to a card layout with a large 26px count input, status chips (OK / Low / Short / tonight pull), and big +Add button; Print and Scan buttons stack full-width; "All" print button hidden on mobile; resize listener switches layouts on orientation change'],
+  '2.5.52': ['🗑 Freezer — removed Count & Confirm, Overnight Pull, and Pull from Freezer buttons; inventory is now updated via the Print BOD → fill manually → Scan Activity Sheet workflow'],
+  '2.5.51': ['🔧 Version changelog — each release now shows a build date (📅 YYYY-MM-DD) in the What\'s New modal; VERSION_DATES object tracks all future versions; backfilled to 2.5.50'],
   '2.5.50': ['✨ Freezer — Beginning of Day Inventory workflow: "PRINT BEGINNING OF DAY INVENTORY" button prints landscape sheet with BOD (pre-filled) | + Production | − Bake 1 | − Bake 2 | − Bake 3 columns; at end of day, "SCAN ACTIVITY SHEET" uploads photo → AI reads all columns, calculates new_count = BOD + production − bakes, shows full breakdown preview; manager reviews/edits each count then clicks "✓ Update Freezer"'],
   '2.5.49': ['✨ Receive Delivery — manual match: "🔍 Match to existing" button on every no-match row opens an inline ingredient search; pick any existing entry to link it, alias auto-saved permanently; backfills itemCode if known; shows blue "matched" badge; next scan auto-matches'],
   '2.5.48': ['✨ Receive Delivery — supplier extraction: Claude now reads the vendor name from invoice header and displays it in the scan modal; supplier field pre-fills automatically when adding new ingredients/overhead items from a scan'],
@@ -29942,12 +30050,21 @@ const VERSION_NOTES = {
   ],
 };
 
+const VERSION_DATES = {
+  '2.5.53': '2026-12-02',
+  '2.5.52': '2026-12-02',
+  '2.5.51': '2026-12-02',
+  '2.5.50': '2026-12-02',
+};
+
 let _versionCallback = null;
 function versionShow(callback) {
   _versionCallback = callback;
   document.getElementById('version-number').textContent = 'v' + APP_VERSION;
   const notes = VERSION_NOTES[APP_VERSION] || [];
-  document.getElementById('version-notes').innerHTML = notes.map(n => `<div style="margin-bottom:4px">${n}</div>`).join('') || '<div>Bug fixes and improvements.</div>';
+  const date  = VERSION_DATES[APP_VERSION] || '';
+  const dateLine = date ? `<div style="font-size:11px;color:var(--muted);margin-bottom:8px">📅 ${date}</div>` : '';
+  document.getElementById('version-notes').innerHTML = dateLine + (notes.map(n => `<div style="margin-bottom:4px">${n}</div>`).join('') || '<div>Bug fixes and improvements.</div>');
   const modal = document.getElementById('version-modal');
   modal.style.display = 'flex';
 }
