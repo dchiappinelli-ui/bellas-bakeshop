@@ -3107,18 +3107,7 @@ document.addEventListener('DOMContentLoaded', function() {
       </div>
       <button onclick="freezerScanCloseModal()" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:20px;padding:4px 8px">✕</button>
     </div>
-    <!-- Column header -->
-    <div style="padding:10px 24px 0;display:grid;grid-template-columns:1fr 56px 64px 56px 56px 56px 72px;
-                gap:4px;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:var(--muted)">
-      <div>Item</div>
-      <div style="text-align:center;color:#4a8cbf">BOD</div>
-      <div style="text-align:center;color:#2a7d4f">+Prod</div>
-      <div style="text-align:center;color:#c0392b">−Bake1</div>
-      <div style="text-align:center;color:#c0392b">−Bake2</div>
-      <div style="text-align:center;color:#c0392b">−Bake3</div>
-      <div style="text-align:center;color:var(--text)">New Count</div>
-    </div>
-    <div id="freezer-scan-modal-rows" style="padding:8px 24px 16px;display:flex;flex-direction:column;gap:4px"></div>
+    <div id="freezer-scan-modal-rows" style="padding:8px 24px 16px;display:flex;flex-direction:column;gap:6px"></div>
     <div style="padding:16px 24px;border-top:1px solid var(--border);display:flex;gap:10px;align-items:center;justify-content:space-between">
       <div id="freezer-scan-modal-summary" style="font-size:12px;color:var(--muted)"></div>
       <div style="display:flex;gap:10px">
@@ -3518,7 +3507,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.5.59';
+const APP_VERSION      = '2.5.60';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -16850,42 +16839,89 @@ function freezerApplyScanResults(freezerId, results) {
 function freezerScanOpenReviewModal(freezerId, results) {
   _freezerScanFlagged = results.map(r => ({ ...r, freezerId }));
   const rows = document.getElementById('freezer-scan-modal-rows');
-  const readableCount = _freezerScanFlagged.filter(r => r.newCount !== null).length;
-  const unreadCount   = _freezerScanFlagged.filter(r => r.newCount === null).length;
 
-  rows.innerHTML = _freezerScanFlagged.map((r, i) => {
-    const isLow     = r.confidence === 'low';
-    const hasCount  = r.newCount !== null;
-    const rowBg     = isLow ? 'background:rgba(255,180,0,0.07);border:1px solid rgba(255,180,0,0.3);border-radius:4px;' : '';
-    const bodStr    = r.bod !== null && r.bod !== undefined ? r.bod : '?';
-    const prodStr   = r.production || 0;
-    const b1Str     = r.bake1 || 0;
-    const b2Str     = r.bake2 || 0;
-    const b3Str     = r.bake3 || 0;
-    return `<div style="display:grid;grid-template-columns:1fr 56px 64px 56px 56px 56px 72px;gap:4px;align-items:center;padding:4px 0;${rowBg}">
-      <div style="min-width:0">
-        <div style="font-size:13px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${r.name}</div>
-        ${(isLow && r.note) ? `<div style="font-size:10px;color:#c0392b;margin-top:1px">${r.note}</div>` : ''}
+  const changed    = _freezerScanFlagged.filter(r => r.newCount !== null && (r.production || r.bake1 || r.bake2 || r.bake3));
+  const unchanged  = _freezerScanFlagged.filter(r => r.newCount !== null && !r.production && !r.bake1 && !r.bake2 && !r.bake3);
+  const unreadable = _freezerScanFlagged.filter(r => r.newCount === null);
+
+  function activityLine(r) {
+    const parts = [];
+    if (r.bod !== null && r.bod !== undefined) parts.push(`<span style="color:#4a8cbf">BOD ${r.bod}</span>`);
+    if (r.production) parts.push(`<span style="color:#2a7d4f">+${r.production}</span>`);
+    if (r.bake1) parts.push(`<span style="color:#c0392b">−${r.bake1}</span>`);
+    if (r.bake2) parts.push(`<span style="color:#c0392b">−${r.bake2}</span>`);
+    if (r.bake3) parts.push(`<span style="color:#c0392b">−${r.bake3}</span>`);
+    return parts.join('<span style="color:var(--muted);margin:0 3px">·</span>');
+  }
+
+  let html = '';
+
+  if (changed.length === 0 && unreadable.length === 0) {
+    html = `<div style="text-align:center;padding:24px 0;color:var(--muted);font-size:14px">
+      ✓ No activity recorded — all counts unchanged
+    </div>`;
+  }
+
+  // Changed items
+  changed.forEach((r, ci) => {
+    const globalIdx = _freezerScanFlagged.indexOf(r);
+    html += `<div style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:10px 14px;display:flex;align-items:center;gap:10px">
+      <div style="flex:1;min-width:0">
+        <div style="font-size:14px;font-weight:700;color:var(--text)">${r.name}</div>
+        <div style="font-size:11px;margin-top:3px">${activityLine(r)}</div>
+        ${r.confidence === 'low' && r.note ? `<div style="font-size:10px;color:#b87000;margin-top:2px">⚠ ${r.note}</div>` : ''}
       </div>
-      <div style="text-align:center;font-size:14px;color:#4a8cbf;font-weight:700">${bodStr}</div>
-      <div style="text-align:center;font-size:13px;color:#2a7d4f;font-weight:600">+${prodStr}</div>
-      <div style="text-align:center;font-size:13px;color:#c0392b">−${b1Str}</div>
-      <div style="text-align:center;font-size:13px;color:#c0392b">−${b2Str}</div>
-      <div style="text-align:center;font-size:13px;color:#c0392b">−${b3Str}</div>
-      <div style="text-align:center">
-        <input type="number" min="0" id="fz-scan-review-${i}"
-          value="${hasCount ? r.newCount : ''}" placeholder="—"
-          style="width:62px;padding:7px 4px;text-align:center;background:var(--surface2);
-                 border:1px solid ${isLow ? '#c0392b' : 'var(--border)'};border-radius:4px;
-                 color:var(--text);font-size:14px;font-weight:700">
+      <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+        <span style="font-size:11px;color:var(--muted)">New:</span>
+        <input type="number" min="0" id="fz-scan-review-${globalIdx}"
+          value="${r.newCount}" inputmode="numeric"
+          style="width:58px;padding:7px 4px;text-align:center;background:var(--surface);
+                 border:2px solid #2a7d4f;border-radius:5px;color:var(--text);font-size:16px;font-weight:800">
       </div>
     </div>`;
-  }).join('');
+  });
+
+  // Unchanged count pill
+  if (unchanged.length > 0) {
+    html += `<div style="text-align:center;padding:6px 0;font-size:12px;color:var(--muted)">
+      ✓ ${unchanged.length} item${unchanged.length !== 1 ? 's' : ''} unchanged — no update needed
+    </div>`;
+  }
+
+  // Unreadable items
+  if (unreadable.length > 0) {
+    html += `<div style="margin-top:4px;border-top:1px solid var(--border);padding-top:10px">
+      <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:#c0392b;margin-bottom:6px">
+        ⚠ Could not read — enter manually
+      </div>`;
+    unreadable.forEach(r => {
+      const globalIdx = _freezerScanFlagged.indexOf(r);
+      html += `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)">
+        <div style="flex:1;min-width:0">
+          <div style="font-size:13px;font-weight:600;color:var(--text)">${r.name}</div>
+          ${r.note ? `<div style="font-size:10px;color:#c0392b;margin-top:1px">${r.note}</div>` : ''}
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+          <span style="font-size:11px;color:var(--muted)">New:</span>
+          <input type="number" min="0" id="fz-scan-review-${globalIdx}"
+            placeholder="—" inputmode="numeric"
+            style="width:58px;padding:7px 4px;text-align:center;background:var(--surface);
+                   border:2px solid #c0392b;border-radius:5px;color:var(--text);font-size:16px;font-weight:800">
+        </div>
+      </div>`;
+    });
+    html += `</div>`;
+  }
+
+  rows.innerHTML = html;
 
   const summary = document.getElementById('freezer-scan-modal-summary');
   if (summary) {
-    summary.textContent = `${readableCount} item${readableCount !== 1 ? 's' : ''} read` +
-      (unreadCount ? ` · ${unreadCount} unreadable (enter manually)` : '');
+    const parts = [];
+    if (changed.length) parts.push(`${changed.length} updated`);
+    if (unchanged.length) parts.push(`${unchanged.length} unchanged`);
+    if (unreadable.length) parts.push(`${unreadable.length} unreadable`);
+    summary.textContent = parts.join(' · ');
   }
   document.getElementById('freezer-scan-modal').style.display = 'flex';
 }
@@ -29658,6 +29694,7 @@ function stationReset() {
 // ======== END STATION MODE ========
 
 const VERSION_NOTES = {
+  '2.5.60': ['📊 EOD scan review modal — redesigned for mobile: shows product name prominently; only lists items with changes (production or bakes > 0); unchanged items shown as a count pill ("N unchanged — no update needed"); unreadable items in a red ⚠ section at the bottom; removed wide 7-column grid that collapsed name column to zero on phones'],
   '2.5.59': ['🖨️ Freezer print sheet — fixed two-page overflow: added white-space:nowrap+ellipsis on item names (long names were wrapping and expanding row height), table-layout:fixed, row height 26px, margins tightened to 0.25in, font 10px; guaranteed single landscape page'],
   '2.5.58': ['🗑 Nav — removed Station tab (Proofer Setup Workflow obsoleted by Print BOD → fill manually → Scan workflow); code retained, page hidden'],
   '2.5.57': ['🏷️ Nav — renamed "Freezer" tab to "Inventory"'],
@@ -30126,6 +30163,7 @@ const VERSION_NOTES = {
 };
 
 const VERSION_DATES = {
+  '2.5.60': '2026-12-04',
   '2.5.59': '2026-12-04',
   '2.5.58': '2026-12-03',
   '2.5.57': '2026-12-03',
