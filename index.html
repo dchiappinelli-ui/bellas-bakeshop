@@ -3278,6 +3278,7 @@ document.addEventListener('DOMContentLoaded', function() {
       <div style="display:flex;align-items:center;gap:10px">
         <button onclick="plDeleteFromEdit()" style="background:none;border:1px solid var(--danger);color:var(--danger);border-radius:6px;padding:8px 14px;font-size:13px;cursor:pointer">🗑 Delete</button>
         <button onclick="plShowMergePicker()" style="background:none;border:1px solid var(--border);color:var(--muted);border-radius:6px;padding:8px 14px;font-size:13px;cursor:pointer">🔀 Merge</button>
+        <button onclick="plMoveToOverhead()" style="background:none;border:1px solid var(--border);color:var(--muted);border-radius:6px;padding:8px 14px;font-size:13px;cursor:pointer" title="Move to Overhead tab">→ Overhead</button>
         <span id="pl-edit-updated" style="font-size:11px;color:var(--muted)"></span>
       </div>
       <div style="display:flex;gap:8px">
@@ -3507,7 +3508,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.5.60';
+const APP_VERSION      = '2.5.61';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -27587,6 +27588,21 @@ function plCloseEdit() {
   document.getElementById('pl-edit-modal').style.display = 'none';
 }
 
+function plMoveToOverhead() {
+  if (!_plEditId) return;
+  const all  = plGetAll();
+  const item = all.find(e => e.id === _plEditId);
+  if (!item) return;
+  if (!confirm(`Move "${item.name}" to Overhead supplies?`)) return;
+  item.type = 'overhead';
+  if (!item.ohCat) item.ohCat = 'Other';
+  item.updatedAt = Date.now();
+  plSave(all);
+  plCloseEdit();
+  plSetTab('overhead');
+  showToast(`"${item.name}" moved to Overhead`);
+}
+
 function plDeleteFromEdit() {
   if (!_plEditId) return;
   const all  = plGetAll();
@@ -29694,6 +29710,7 @@ function stationReset() {
 // ======== END STATION MODE ========
 
 const VERSION_NOTES = {
+  '2.5.61': ['🔀 Supply List — "→ Overhead" button in ingredient edit modal moves the item to the Overhead tab (sets type:overhead, defaults ohCat to Other, switches tab automatically)'],
   '2.5.60': ['📊 EOD scan review modal — redesigned for mobile: shows product name prominently; only lists items with changes (production or bakes > 0); unchanged items shown as a count pill ("N unchanged — no update needed"); unreadable items in a red ⚠ section at the bottom; removed wide 7-column grid that collapsed name column to zero on phones'],
   '2.5.59': ['🖨️ Freezer print sheet — fixed two-page overflow: added white-space:nowrap+ellipsis on item names (long names were wrapping and expanding row height), table-layout:fixed, row height 26px, margins tightened to 0.25in, font 10px; guaranteed single landscape page'],
   '2.5.58': ['🗑 Nav — removed Station tab (Proofer Setup Workflow obsoleted by Print BOD → fill manually → Scan workflow); code retained, page hidden'],
@@ -30163,6 +30180,7 @@ const VERSION_NOTES = {
 };
 
 const VERSION_DATES = {
+  '2.5.61': '2026-12-04',
   '2.5.60': '2026-12-04',
   '2.5.59': '2026-12-04',
   '2.5.58': '2026-12-03',
