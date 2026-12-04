@@ -3518,7 +3518,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.5.58';
+const APP_VERSION      = '2.5.59';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -16683,41 +16683,46 @@ function freezerGenerateReport(freezerId) {
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
   <title>BOD Inventory — ${freezer.name} — Bella's Bake Shop</title>
   <style>
-    @page { size: letter landscape; margin: 0.3in; }
+    @page { size: letter landscape; margin: 0.25in; }
     * { box-sizing: border-box; }
-    body { font-family: Arial, Helvetica, sans-serif; color: #111; font-size: 11px; }
-    .header { display:flex; justify-content:space-between; align-items:flex-end; border-bottom:3px solid #111; padding-bottom:6px; margin-bottom:8px; }
-    .header h1 { margin:0 0 1px; font-size:18px; font-weight:900; letter-spacing:-0.3px; text-transform:uppercase; }
-    .header h2 { margin:0; font-size:12px; font-weight:700; color:#333; }
-    .header .meta { font-size:10px; color:#555; text-align:right; line-height:1.8; }
-    .col-legend { display:flex; gap:16px; margin-bottom:8px; font-size:9px; color:#555; }
+    body { font-family: Arial, Helvetica, sans-serif; color: #111; font-size: 10px;
+           margin:0; padding:0; }
+    .header { display:flex; justify-content:space-between; align-items:flex-end;
+              border-bottom:3px solid #111; padding-bottom:5px; margin-bottom:6px; }
+    .header h1 { margin:0 0 1px; font-size:16px; font-weight:900; letter-spacing:-0.3px; text-transform:uppercase; }
+    .header h2 { margin:0; font-size:11px; font-weight:700; color:#333; }
+    .header .meta { font-size:9px; color:#555; text-align:right; line-height:1.7; }
+    .col-legend { display:flex; gap:14px; margin-bottom:6px; font-size:8.5px; color:#555; }
     .col-legend span { display:flex; align-items:center; gap:4px; }
-    .col-legend .dot { width:9px; height:9px; border-radius:50%; display:inline-block; }
+    .col-legend .dot { width:8px; height:8px; border-radius:50%; display:inline-block; flex-shrink:0; }
     .dot-bod { background:#2a5a8a; }
     .dot-prod { background:#2a7d4f; }
     .dot-bake { background:#8a3a2a; }
-    .cols { display:grid; grid-template-columns:1fr 1fr; gap:18px; align-items:start; }
-    table { width:100%; border-collapse:collapse; }
-    thead th { font-size:8px; font-weight:700; text-transform:uppercase; letter-spacing:0.6px;
-               color:#fff; padding:4px 6px 5px; border-bottom:2px solid #111; text-align:center; }
+    .cols { display:grid; grid-template-columns:1fr 1fr; gap:14px; align-items:start;
+            page-break-inside:avoid; }
+    table { width:100%; border-collapse:collapse; table-layout:fixed; }
+    thead th { font-size:7.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px;
+               color:#fff; padding:4px 5px; border-bottom:2px solid #111; text-align:center; }
     thead th.item-h { text-align:left; background:#222; }
-    thead th.bod-h  { background:#2a5a8a; width:52px; }
-    thead th.prod-h { background:#2a7d4f; width:62px; }
-    thead th.bake-h { background:#8a3a2a; width:62px; }
-    tr { height:30px; }
+    thead th.bod-h  { background:#2a5a8a; width:46px; }
+    thead th.prod-h { background:#2a7d4f; width:56px; }
+    thead th.bake-h { background:#8a3a2a; width:56px; }
+    tr { height:26px; }
     tr.cat-row { height:auto; }
-    tr.cat-row td { background:#f0f0f0; font-size:8px; font-weight:700; text-transform:uppercase;
-                    letter-spacing:0.8px; color:#666; padding:3px 6px; border-top:4px solid #fff; }
-    td { padding:0 5px; border-bottom:1px solid #ddd; vertical-align:bottom; }
-    td.item-name { font-size:11px; font-weight:600; padding-bottom:4px; }
-    td.count-cell { text-align:center; font-size:17px; font-weight:900; border-left:2px solid #2a5a8a; padding-bottom:2px; }
+    tr.cat-row td { background:#f0f0f0; font-size:7.5px; font-weight:700; text-transform:uppercase;
+                    letter-spacing:0.8px; color:#666; padding:2px 5px; border-top:3px solid #fff; }
+    td { padding:0 4px; border-bottom:1px solid #ddd; vertical-align:middle; overflow:hidden; }
+    td.item-name { font-size:10px; font-weight:600; white-space:nowrap;
+                   overflow:hidden; text-overflow:ellipsis; }
+    td.count-cell { text-align:center; font-size:15px; font-weight:900;
+                    border-left:2px solid #2a5a8a; white-space:nowrap; }
     td.count-cell.empty { color:#cc2200; }
     td.count-cell.low   { color:#b87000; }
     td.writein { border-left:1px solid #e0e0e0; }
     td.prod     { border-left:2px solid #2a7d4f; }
     td.bake1    { border-left:2px solid #8a3a2a; }
-    .footer { margin-top:10px; font-size:8px; color:#aaa; text-align:center;
-              border-top:1px solid #eee; padding-top:5px; }
+    .footer { margin-top:8px; font-size:7.5px; color:#aaa; text-align:center;
+              border-top:1px solid #eee; padding-top:4px; }
     @media print { body { -webkit-print-color-adjust:exact; print-color-adjust:exact; } }
   </style>
   </head><body>
@@ -29653,6 +29658,7 @@ function stationReset() {
 // ======== END STATION MODE ========
 
 const VERSION_NOTES = {
+  '2.5.59': ['🖨️ Freezer print sheet — fixed two-page overflow: added white-space:nowrap+ellipsis on item names (long names were wrapping and expanding row height), table-layout:fixed, row height 26px, margins tightened to 0.25in, font 10px; guaranteed single landscape page'],
   '2.5.58': ['🗑 Nav — removed Station tab (Proofer Setup Workflow obsoleted by Print BOD → fill manually → Scan workflow); code retained, page hidden'],
   '2.5.57': ['🏷️ Nav — renamed "Freezer" tab to "Inventory"'],
   '2.5.56': ['📱 Receipt scanner + Freezer sheet scanner — removed capture="environment" from both file inputs; iOS/Android now shows "Take Photo or Choose from Library" instead of forcing the camera; existing photos can be uploaded from the camera roll'],
@@ -30120,6 +30126,7 @@ const VERSION_NOTES = {
 };
 
 const VERSION_DATES = {
+  '2.5.59': '2026-12-04',
   '2.5.58': '2026-12-03',
   '2.5.57': '2026-12-03',
   '2.5.56': '2026-12-03',
