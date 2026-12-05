@@ -3262,6 +3262,13 @@ document.addEventListener('DOMContentLoaded', function() {
       <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--border)">Notes</div>
       <textarea id="pl-edit-notes" rows="2" placeholder="SKU, ordering notes, substitutions…"
         style="width:100%;box-sizing:border-box;padding:9px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:13px;resize:vertical;font-family:inherit"></textarea>
+      <!-- Tracking flags -->
+      <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border)">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;color:var(--text)">
+          <input type="checkbox" id="pl-edit-track-expiry" style="width:16px;height:16px;cursor:pointer;flex-shrink:0">
+          <span>Require expiry on receipt <span style="font-size:11px;color:var(--muted)">(flags expiry as required when scanning deliveries)</span></span>
+        </label>
+      </div>
       <!-- Merge panel -->
       <div id="pl-edit-merge-panel" style="display:none;margin-top:18px;padding:14px;background:var(--surface2);border:1px solid var(--border);border-radius:8px">
         <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:10px">Merge into another entry</div>
@@ -3508,7 +3515,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.5.61';
+const APP_VERSION      = '2.5.62';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -26931,12 +26938,18 @@ function sbRcvRender() {
             onchange="_sbRcvMatches[${i}].unitVal=this.value;sbRcvUpdateCount()"
             style="width:52px;padding:4px 7px;background:var(--surface);border:1px solid var(--border);border-radius:4px;color:var(--text);font-size:12px">
         </label>
-        ${!m.isLikelyNonFood ? `<label style="font-size:11px;color:var(--muted);display:inline-flex;align-items:center;gap:5px;flex-shrink:0">
-          Expiry
-          <input type="date" value="${m.expiry}"
-            onchange="_sbRcvMatches[${i}].expiry=this.value;sbRcvUpdateCount()"
-            style="padding:4px 7px;background:var(--surface);border:1px solid var(--border);border-radius:4px;color:var(--text);font-size:12px">
+        ${!m.isLikelyNonFood && ri.unitsPerCase ? `<label style="font-size:11px;color:var(--muted);display:inline-flex;align-items:center;gap:5px;flex-shrink:0" title="Units per case — edit to correct AI reading">
+          ×/case
+          <input type="number" value="${ri.unitsPerCase}" min="1" step="1"
+            onchange="var v=parseInt(this.value)||1;_sbRcvMatches[${i}].receiptItem.unitsPerCase=v;_sbRcvMatches[${i}]._packEdited=true;sbRcvRender()"
+            style="width:46px;padding:4px 7px;background:var(--surface);border:1px solid ${m._packEdited ? 'var(--accent)' : 'var(--border)'};border-radius:4px;color:var(--text);font-size:12px">
         </label>` : ''}
+        ${!m.isLikelyNonFood ? (() => { const needsExpiry = m.entry && m.entry.trackExpiry; const missingExpiry = needsExpiry && !m.expiry; return `<label style="font-size:11px;color:${missingExpiry ? '#c87a4a' : 'var(--muted)'};display:inline-flex;align-items:center;gap:5px;flex-shrink:0">
+          Expiry${needsExpiry ? ' <span style="color:#c87a4a;font-weight:700" title="Required">*</span>' : ''}
+          <input type="date" value="${m.expiry}"
+            onchange="_sbRcvMatches[${i}].expiry=this.value;sbRcvRender()"
+            style="padding:4px 7px;background:var(--surface);border:1px solid ${missingExpiry ? '#c87a4a' : 'var(--border)'};border-radius:4px;color:var(--text);font-size:12px">
+        </label>`; })() : ''}
       </div>
       ${ri.price != null && !m.isLikelyNonFood ? `<div style="margin-top:6px;padding-left:27px">
         <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:11px;color:var(--muted)">
@@ -26964,6 +26977,13 @@ function sbRcvUpdateCount() {
 }
 
 function sbRcvApply() {
+  // Validate required expiry dates
+  const missingExpiry = _sbRcvMatches.filter(m => m.included && m.entry && !m.isLikelyNonFood && m.entry.trackExpiry && !m.expiry);
+  if (missingExpiry.length) {
+    alert('Expiry date required for: ' + missingExpiry.map(m => m.entry.name).join(', ') + '\n\nPlease fill in the expiry date before saving.');
+    return;
+  }
+
   const sb = sbLoad();
   let received = 0, priceUpdates = 0;
   _sbRcvMatches.forEach(m => {
@@ -26981,6 +27001,13 @@ function sbRcvApply() {
         returnAt: Date.now(),
       };
       received++;
+      // Save corrected pack size back to ingredient
+      if (m._packEdited && m.receiptItem.unitsPerCase) {
+        plUpdateField(m.entry.id, 'unitsPerCase', m.receiptItem.unitsPerCase);
+        if (m.receiptItem.unitSize) plUpdateField(m.entry.id, 'unitSize', m.receiptItem.unitSize);
+        if (m.receiptItem.unitSizeUnit) plUpdateField(m.entry.id, 'unitSizeUnit', m.receiptItem.unitSizeUnit);
+        priceUpdates++;
+      }
       if (m.updatePrice && m.receiptItem.price != null) {
         const ppg = sbRcvCalcPpg(m.receiptItem) || plScanToPpg(m.receiptItem.price, m.receiptItem.unit, m.entry);
         if (ppg != null) { plUpdateField(m.entry.id, 'pricePerGram', ppg); priceUpdates++; }
@@ -27508,6 +27535,9 @@ function plOpenEdit(id) {
   // Last updated
   document.getElementById('pl-edit-updated').textContent = item.updatedAt ? 'Last updated ' + plFmtAge(item.updatedAt) : '';
 
+  // Tracking flags
+  document.getElementById('pl-edit-track-expiry').checked = !!item.trackExpiry;
+
   plUpdateEditPreview();
   document.getElementById('pl-edit-modal').style.display = 'flex';
 }
@@ -27576,6 +27606,7 @@ function plSaveEdit() {
   item.caseCost       = parseFloat(document.getElementById('pl-edit-case')?.value) || 0;
   item.caseWeightGrams = parseFloat(document.getElementById('pl-edit-casewt')?.value) || 0;
   item.notes          = (document.getElementById('pl-edit-notes')?.value || '').trim();
+  item.trackExpiry    = document.getElementById('pl-edit-track-expiry')?.checked || false;
   item.updatedAt      = Date.now();
 
   plSave(all);
@@ -29710,6 +29741,7 @@ function stationReset() {
 // ======== END STATION MODE ========
 
 const VERSION_NOTES = {
+  '2.5.62': ['📦 Receive Delivery review — (1) editable ×/case field lets you correct AI-read case count before saving (corrected value saved back to ingredient); (2) "Require expiry on receipt" flag on ingredient edit modal; flagged items show expiry as required (amber highlight + *) in the review and block Apply until filled'],
   '2.5.61': ['🔀 Supply List — "→ Overhead" button in ingredient edit modal moves the item to the Overhead tab (sets type:overhead, defaults ohCat to Other, switches tab automatically)'],
   '2.5.60': ['📊 EOD scan review modal — redesigned for mobile: shows product name prominently; only lists items with changes (production or bakes > 0); unchanged items shown as a count pill ("N unchanged — no update needed"); unreadable items in a red ⚠ section at the bottom; removed wide 7-column grid that collapsed name column to zero on phones'],
   '2.5.59': ['🖨️ Freezer print sheet — fixed two-page overflow: added white-space:nowrap+ellipsis on item names (long names were wrapping and expanding row height), table-layout:fixed, row height 26px, margins tightened to 0.25in, font 10px; guaranteed single landscape page'],
@@ -30180,6 +30212,7 @@ const VERSION_NOTES = {
 };
 
 const VERSION_DATES = {
+  '2.5.62': '2026-12-04',
   '2.5.61': '2026-12-04',
   '2.5.60': '2026-12-04',
   '2.5.59': '2026-12-04',
