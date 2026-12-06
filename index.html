@@ -177,6 +177,32 @@ document.addEventListener('DOMContentLoaded', function() {
 
   .subtitle { color: var(--muted); font-size: 13px; margin-bottom: 28px; }
 
+  /* Channels spreadsheet grid */
+  .ch-grid { border-collapse: collapse; width: 100%; min-width: 540px; }
+  .ch-grid thead tr { border-bottom: 2px solid var(--border); }
+  .ch-grid tbody tr { border-bottom: 1px solid var(--border)44; transition: background .08s; }
+  .ch-grid tbody tr:hover { background: var(--surface2); }
+  .ch-grid th { padding: 5px 4px; font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+  .ch-grid td { padding: 1px 2px; }
+  .ch-grid td.ch-day-cell { width: 48px; }
+  .ch-grid td.ch-day-cell.inactive { background: var(--surface2)44; }
+  .ch-cell-input {
+    width: 44px; height: 32px; text-align: center; padding: 0 2px;
+    background: transparent; border: 2px solid transparent;
+    color: var(--text); border-radius: 4px;
+    font-size: 13px; font-family: 'DM Mono', monospace;
+    cursor: default; transition: border-color .1s, background .1s;
+    -moz-appearance: textfield;
+  }
+  .ch-cell-input::-webkit-inner-spin-button,
+  .ch-cell-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  .ch-cell-input:hover { background: var(--surface2); }
+  .ch-cell-input:focus {
+    outline: none; border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    cursor: text;
+  }
+
   /* Cards */
   .card {
     background: var(--surface);
@@ -2747,10 +2773,13 @@ document.addEventListener('DOMContentLoaded', function() {
         title="Print a sheet for every freezer"
         style="background:var(--surface2);color:var(--muted);border:1px solid var(--border);border-radius:6px;
                padding:13px 10px;font-size:13px;cursor:pointer">All</button>
-      <button id="freezer-scan-btn" class="fz-btn-scan" onclick="freezerScanSheet()"
-        title="Upload end-of-day activity sheet — AI calculates new counts"
-        style="background:var(--accent);color:#1a1209;border:none;border-radius:6px;
-               padding:13px 20px;font-size:14px;font-weight:800;cursor:pointer;white-space:nowrap">📷 SCAN ACTIVITY SHEET</button>
+      <div style="display:flex;flex-direction:column;align-items:flex-start;gap:4px">
+        <button id="freezer-scan-btn" class="fz-btn-scan" onclick="freezerScanSheet()"
+          title="Upload end-of-day activity sheet — AI calculates new counts"
+          style="background:var(--accent);color:#1a1209;border:none;border-radius:6px;
+                 padding:13px 20px;font-size:14px;font-weight:800;cursor:pointer;white-space:nowrap">📷 SCAN ACTIVITY SHEET</button>
+        <div id="freezer-scan-warning" style="display:none;font-size:11px;font-weight:600;color:#c87a4a;padding:2px 4px;line-height:1.4"></div>
+      </div>
       <input id="freezer-scan-input" type="file" accept="image/*" style="display:none" onchange="freezerScanFileChosen(event)">
       <button class="fz-btn-save" onclick="forceSaveKeys(['bk_freezer','bk_freezer_pars','bk_freezer_defs','bk_freezer_last_submit','bk_freezer_last_scan'])"
         style="background:#2a7d4f;color:#fff;border:none;border-radius:6px;
@@ -3262,6 +3291,11 @@ document.addEventListener('DOMContentLoaded', function() {
       <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--border)">Notes</div>
       <textarea id="pl-edit-notes" rows="2" placeholder="SKU, ordering notes, substitutions…"
         style="width:100%;box-sizing:border-box;padding:9px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:13px;resize:vertical;font-family:inherit"></textarea>
+      <!-- Pack Sizes by Supplier -->
+      <div style="margin-top:18px">
+        <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid var(--border)">Pack Sizes by Supplier</div>
+        <div id="pl-edit-pack-sizes-list" style="display:flex;flex-direction:column;gap:5px"></div>
+      </div>
       <!-- Tracking flags -->
       <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border)">
         <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;color:var(--text)">
@@ -3515,7 +3549,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.5.62';
+const APP_VERSION      = '2.5.65';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -10590,6 +10624,55 @@ function chRemoveSuspension(chId, dateStr) {
   renderChannelsPage();
 }
 
+function chCellKeyNav(e, inp) {
+  const cells = Array.from(document.querySelectorAll('.ch-cell-input'));
+  const idx = cells.indexOf(inp);
+  if (idx < 0) return;
+
+  const chId = inp.dataset.ch;
+  const day  = inp.dataset.day;
+
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    // Tab moves across the row (same line, next/prev active day)
+    const rowCells = cells.filter(c => c.dataset.ch === chId && c.dataset.line === inp.dataset.line);
+    const ri = rowCells.indexOf(inp);
+    const target = e.shiftKey ? rowCells[ri - 1] : rowCells[ri + 1];
+    if (target) { target.focus(); target.select(); }
+    else {
+      // wrap to first/last cell of next/prev row
+      const colCells = cells.filter(c => c.dataset.ch === chId && c.dataset.day === day);
+      const ci = colCells.indexOf(inp);
+      const wrap = e.shiftKey ? colCells[ci - 1] : colCells[ci + 1];
+      if (wrap) { wrap.focus(); wrap.select(); }
+    }
+  } else if (e.key === 'Enter' || e.key === 'ArrowDown') {
+    e.preventDefault();
+    const colCells = cells.filter(c => c.dataset.ch === chId && c.dataset.day === day);
+    const ci = colCells.indexOf(inp);
+    const next = colCells[ci + 1];
+    if (next) { next.focus(); next.select(); }
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    const colCells = cells.filter(c => c.dataset.ch === chId && c.dataset.day === day);
+    const ci = colCells.indexOf(inp);
+    const prev = colCells[ci - 1];
+    if (prev) { prev.focus(); prev.select(); }
+  } else if (e.key === 'ArrowRight') {
+    e.preventDefault();
+    const rowCells = cells.filter(c => c.dataset.ch === chId && c.dataset.line === inp.dataset.line);
+    const ri = rowCells.indexOf(inp);
+    if (rowCells[ri + 1]) { rowCells[ri + 1].focus(); rowCells[ri + 1].select(); }
+  } else if (e.key === 'ArrowLeft') {
+    e.preventDefault();
+    const rowCells = cells.filter(c => c.dataset.ch === chId && c.dataset.line === inp.dataset.line);
+    const ri = rowCells.indexOf(inp);
+    if (rowCells[ri - 1]) { rowCells[ri - 1].focus(); rowCells[ri - 1].select(); }
+  } else if (e.key === 'Escape') {
+    inp.blur();
+  }
+}
+
 function updateOrderQty(chId, lineId, day, val) {
   const ch = channels.find(c => c.id === chId);
   if (!ch) return;
@@ -11358,20 +11441,33 @@ function renderChannelsPage() {
     const orderLines = ch.orderLines || [];
 
     const ALL_DAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+    // Current week dates for column headers
+    const _today = new Date();
+    const _dow = _today.getDay();
+    const _mondayMs = _today.getTime() - ((_dow === 0 ? 6 : _dow - 1) * 86400000);
+    const _dayDates = ALL_DAYS.map((_, i) => {
+      const dt = new Date(_mondayMs + i * 86400000);
+      return `${dt.getMonth()+1}/${dt.getDate()}`;
+    });
     const orderGrid = orderLines.length > 0 ? `
       <div style="overflow-x:auto;margin-top:14px">
-        <table style="width:100%;border-collapse:collapse;font-size:12px;min-width:500px">
+        <table class="ch-grid">
           <thead>
-            <tr style="border-bottom:1px solid var(--border)">
-              <th style="text-align:left;padding:5px 8px;color:var(--muted);font-size:10px;min-width:180px">Product / Variation</th>
-              ${ALL_DAYS.map(d => `<th style="padding:5px;text-align:center;font-size:10px;color:${ch.activeDays.includes(d)?'var(--muted)':'var(--border)'}">${d}</th>`).join('')}
-              <th style="padding:5px;text-align:center;color:var(--accent);font-size:10px">Wk Units</th>
-              <th style="width:24px"></th>
+            <tr>
+              <th style="text-align:left;padding:6px 8px;min-width:170px;position:sticky;left:0;background:var(--surface);z-index:2">Product</th>
+              ${ALL_DAYS.map((d, di) => {
+                const active = ch.activeDays.includes(d);
+                return `<th style="text-align:center;width:48px;${active?'':'color:var(--border)'}">
+                  <div>${d}</div>
+                  <div style="font-size:9px;font-weight:400;color:var(--border);margin-top:1px">${_dayDates[di]}</div>
+                </th>`;
+              }).join('')}
+              <th style="text-align:center;color:var(--accent);white-space:nowrap;padding:6px 8px">Wk</th>
+              <th style="width:52px"></th>
             </tr>
           </thead>
           <tbody>
             ${(()=>{
-              // Sort lines by category order only — within-category order follows the array (user-draggable)
               const catOrder = recipeCategories.map(c => c.name);
               const sorted = [...orderLines].sort((a, b) => {
                 const ca = catOrder.indexOf(getProductCategory(a.product));
@@ -11390,7 +11486,7 @@ function renderChannelsPage() {
                 let catHeader = '';
                 if (lineCat !== lastCat) {
                   lastCat = lineCat;
-                  catHeader = `<tr><td colspan="${ALL_DAYS.length+3}" style="padding:6px 8px 2px;border-bottom:1px solid ${catMeta.color}44">
+                  catHeader = `<tr><td colspan="${ALL_DAYS.length+3}" style="padding:8px 8px 3px;border-top:2px solid ${catMeta.color}44;background:var(--surface)">
                     <span style="font-size:9px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:${catMeta.color}">${catMeta.name}</span>
                   </td></tr>`;
                 }
@@ -11400,39 +11496,44 @@ function renderChannelsPage() {
                   ondragover="chLineDragOver(event,this)"
                   ondragleave="chLineDragLeave(this)"
                   ondrop="chLineDrop(event,'${escapedChId}','${escapedLineId}')"
-                  style="border-bottom:1px solid var(--border);cursor:grab">
-                  <td style="padding:5px 8px;font-size:12px;border-left:2px solid ${catMeta.color}66">
+                  style="cursor:grab">
+                  <td style="padding:5px 8px;border-left:2px solid ${catMeta.color}66;position:sticky;left:0;background:inherit;z-index:1">
                     <div style="display:flex;align-items:center;gap:5px">
-                      <span style="color:var(--muted);font-size:13px;line-height:1;user-select:none;flex-shrink:0" title="Drag to reorder within category">⠿</span>
-                      <div>
-                        <div style="font-weight:500">${line.product}</div>
-                        <div style="font-size:10px;color:var(--muted);margin-top:1px">${line.variation} &times;${line.unitsEach}${meta.deliveryLead>0?' &middot; bake day before':''}${lineRecipe?` &middot; <span style="color:#4a9c6e" title="Linked recipe: ${lineRecipe.name}">🔗 ${lineRecipe.name}</span>`:' &middot; <span style="color:#cc8844" title="Click ✏ to link a recipe">⚠ no recipe</span>'}</div>
-                        ${line.notes ? `<div style="font-size:10px;color:var(--accent);margin-top:2px;font-style:italic">${line.notes}</div>` : ''}
+                      <span style="color:var(--muted);font-size:12px;line-height:1;user-select:none;flex-shrink:0;opacity:0.5" title="Drag to reorder">⠿</span>
+                      <div style="min-width:0">
+                        <div style="font-weight:600;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${line.product}</div>
+                        <div style="font-size:10px;color:var(--muted);margin-top:1px;white-space:nowrap">${line.variation} ×${line.unitsEach}${meta.deliveryLead>0?' · bake−1':''}${lineRecipe?'':' · <span style="color:#cc8844">⚠ no recipe</span>'}</div>
                       </div>
                     </div>
                   </td>
                   ${ALL_DAYS.map(d => {
                     const dayActive = ch.activeDays.includes(d);
                     const actual = (ch.id === 'ch1' && _sqActuals) ? (_sqActuals[line.product] || {})[d] : undefined;
-                    const actualHtml = actual !== undefined
-                      ? `<div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--muted);text-align:center;margin-top:1px;font-style:italic">~${actual}</div>`
+                    if (!dayActive) {
+                      return `<td class="ch-day-cell inactive" style="text-align:center">
+                        <span style="font-size:12px;color:var(--border);font-family:'DM Mono',monospace">—</span>
+                      </td>`;
+                    }
+                    const avgHtml = actual !== undefined
+                      ? `<div style="font-size:9px;color:var(--muted);text-align:center;margin-top:1px;font-family:'DM Mono',monospace">~${actual}</div>`
                       : '';
-                    return `<td style="padding:3px${dayActive?'':';opacity:0.3'}">
+                    return `<td class="ch-day-cell" style="text-align:center">
                       <input type="number" min="0" value="${line.days[d]||0}"
-                        data-ch="${ch.id}" data-line="${line.id}" data-day="${d}" class="order-qty-input"
-                        style="width:48px;text-align:center;padding:3px;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:3px;font-size:11px;font-family:'DM Mono',monospace">
-                      ${actualHtml}
+                        data-ch="${ch.id}" data-line="${line.id}" data-day="${d}" class="order-qty-input ch-cell-input"
+                        onkeydown="chCellKeyNav(event,this)"
+                        onfocus="this.select()">
+                      ${avgHtml}
                     </td>`;
                   }).join('')}
-                  <td id="wku-${ch.id.replace(/[^a-z0-9]/gi,'_')}-${String(line.id).replace(/[^a-z0-9]/gi,'_')}" style="padding:5px;text-align:center">
-                    <div style="font-family:'DM Mono',monospace;font-size:12px;color:var(--accent);font-weight:700">${wkUnits}</div>
-                    ${line.unitsEach>1?`<div style="font-size:10px;color:var(--muted)">${wkOrdered} ordered</div>`:''}
+                  <td id="wku-${ch.id.replace(/[^a-z0-9]/gi,'_')}-${String(line.id).replace(/[^a-z0-9]/gi,'_')}" style="padding:4px 8px;text-align:center;white-space:nowrap">
+                    <div style="font-family:'DM Mono',monospace;font-size:13px;color:var(--accent);font-weight:700">${wkUnits}</div>
+                    ${line.unitsEach>1?`<div style="font-size:10px;color:var(--muted)">${wkOrdered}×</div>`:''}
                   </td>
-                  <td style="padding:3px;text-align:center;white-space:nowrap">
+                  <td style="padding:2px 4px;text-align:center;white-space:nowrap">
                     <button data-ch="${ch.id}" data-line="${line.id}" class="edit-line-btn"
-                      style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:12px;padding:2px 4px" title="Edit line">✏</button>
+                      style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:12px;padding:2px 4px;opacity:0.6" title="Edit">✏</button>
                     <button data-ch="${ch.id}" data-line="${line.id}" class="rm-order-btn"
-                      style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:12px;padding:2px 4px">✕</button>
+                      style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:12px;padding:2px 4px;opacity:0.6">✕</button>
                   </td>
                 </tr>`;
               }).join('');
@@ -15499,6 +15600,7 @@ function renderFreezerPage() {
   freezerPopulateCatSelect();
   if (canEdit) freezerSetAddTab(_fzAddTab);
   if (canEdit) freezerLinkBannerCheck();
+  freezerRenderScanWarning(_activeFreezer);
 
   // Last submit / last scan
   const last = localStorage.getItem('bk_freezer_last_submit');
@@ -16598,6 +16700,7 @@ function freezerRemoveItem(freezerId, name) {
   if (freezer.itemCategories) delete freezer.itemCategories[name];
   freezerSaveDefs(defs);
   freezerRenderItems(authCanAccess('Baker'));
+  freezerRenderScanWarning(freezerId);
 }
 
 function freezerGenerateReport(freezerId) {
@@ -16746,12 +16849,44 @@ function freezerGenerateReport(freezerId) {
   <script>window.onload=()=>window.print()<\/script>
   </body></html>`;
 
+  // Stamp last-printed snapshot so scan button can warn if items changed
+  const defs2 = freezerGetDefs();
+  const fi2 = defs2.findIndex(f => f.id === fid);
+  if (fi2 >= 0) {
+    defs2[fi2].lastPrintedItems = JSON.stringify(freezer.items);
+    defs2[fi2].lastPrintedAt = Date.now();
+    freezerSaveDefs(defs2);
+  }
+
   const w = window.open('', '_blank');
   if (w) { w.document.write(html); w.document.close(); }
+
+  // Refresh UI so scan button staleness badge updates
+  setTimeout(() => freezerRenderScanWarning(fid), 100);
 }
 
 function freezerPrintAll() {
   freezerGetDefs().forEach(f => freezerGenerateReport(f.id));
+}
+
+function freezerRenderScanWarning(freezerId) {
+  const fid = freezerId || _activeFreezer;
+  const defs = freezerGetDefs();
+  const freezer = defs.find(f => f.id === fid);
+  const el = document.getElementById('freezer-scan-warning');
+  if (!el || !freezer) return;
+  if (!freezer.lastPrintedItems) { el.style.display = 'none'; return; }
+  const stale = freezer.lastPrintedItems !== JSON.stringify(freezer.items);
+  if (stale) {
+    el.style.display = '';
+    const ago = freezer.lastPrintedAt ? (() => {
+      const mins = Math.round((Date.now() - freezer.lastPrintedAt) / 60000);
+      return mins < 60 ? `${mins}m ago` : `${Math.round(mins/60)}h ago`;
+    })() : '';
+    el.textContent = `⚠ Item list changed since last print${ago ? ' (' + ago + ')' : ''} — reprint before scanning`;
+  } else {
+    el.style.display = 'none';
+  }
 }
 
 function freezerSubmit() {
@@ -26755,6 +26890,17 @@ function sbRcvBuildMatches(items) {
     if (ohEntry && !claimedOhEntries.has(ohEntry.id)) claimedOhEntries.add(ohEntry.id);
     const qty = item.quantity || 1;
     const unitStr = item.unit || 'cs';
+    // Apply saved per-supplier pack size if available
+    let packSource = item.unitsPerCase ? 'receipt' : null;
+    if (entry && _sbRcvSupplier && entry.packSizes && entry.packSizes[_sbRcvSupplier]) {
+      const saved = entry.packSizes[_sbRcvSupplier];
+      if (saved.unitsPerCase) {
+        item.unitsPerCase = saved.unitsPerCase;
+        if (saved.unitSize) item.unitSize = saved.unitSize;
+        if (saved.unitSizeUnit) item.unitSizeUnit = saved.unitSizeUnit;
+        packSource = 'saved';
+      }
+    }
     return {
       receiptItem: item, entry, ohEntry, isLikelyNonFood, isDuplicateMatch,
       matchConfidence, ohMatchConfidence,
@@ -26764,6 +26910,7 @@ function sbRcvBuildMatches(items) {
       isOhAdding: false, ohAddingName: '', ohAddingCat: 'Kitchen',
       dupWarning: null, isEditing: false, editName: '', editCat: 'Other',
       qtyVal: String(qty), unitVal: unitStr, expiry: '', updatePrice: false,
+      _packSource: packSource, _packEdited: false,
     };
   });
 }
@@ -26938,12 +27085,17 @@ function sbRcvRender() {
             onchange="_sbRcvMatches[${i}].unitVal=this.value;sbRcvUpdateCount()"
             style="width:52px;padding:4px 7px;background:var(--surface);border:1px solid var(--border);border-radius:4px;color:var(--text);font-size:12px">
         </label>
-        ${!m.isLikelyNonFood && ri.unitsPerCase ? `<label style="font-size:11px;color:var(--muted);display:inline-flex;align-items:center;gap:5px;flex-shrink:0" title="Units per case — edit to correct AI reading">
-          ×/case
-          <input type="number" value="${ri.unitsPerCase}" min="1" step="1"
-            onchange="var v=parseInt(this.value)||1;_sbRcvMatches[${i}].receiptItem.unitsPerCase=v;_sbRcvMatches[${i}]._packEdited=true;sbRcvRender()"
-            style="width:46px;padding:4px 7px;background:var(--surface);border:1px solid ${m._packEdited ? 'var(--accent)' : 'var(--border)'};border-radius:4px;color:var(--text);font-size:12px">
-        </label>` : ''}
+        ${!m.isLikelyNonFood && ri.unitsPerCase ? (() => {
+          const srcColor = m._packEdited ? 'var(--accent)' : (m._packSource === 'saved' ? '#4a9a6a' : 'var(--border)');
+          const srcBadge = m._packEdited ? '' : (m._packSource === 'saved' ? `<span style="font-size:10px;color:#4a9a6a;font-weight:600" title="Saved for ${_sbRcvSupplier}">✓saved</span>` : '');
+          return `<label style="font-size:11px;color:var(--muted);display:inline-flex;align-items:center;gap:4px;flex-shrink:0" title="Units per case — edit to correct">
+            ×/case
+            <input type="number" value="${ri.unitsPerCase}" min="1" step="1"
+              onchange="var v=parseInt(this.value)||1;_sbRcvMatches[${i}].receiptItem.unitsPerCase=v;_sbRcvMatches[${i}]._packEdited=true;sbRcvRender()"
+              style="width:46px;padding:4px 7px;background:var(--surface);border:1px solid ${srcColor};border-radius:4px;color:var(--text);font-size:12px">
+            ${srcBadge}
+          </label>`;
+        })() : ''}
         ${!m.isLikelyNonFood ? (() => { const needsExpiry = m.entry && m.entry.trackExpiry; const missingExpiry = needsExpiry && !m.expiry; return `<label style="font-size:11px;color:${missingExpiry ? '#c87a4a' : 'var(--muted)'};display:inline-flex;align-items:center;gap:5px;flex-shrink:0">
           Expiry${needsExpiry ? ' <span style="color:#c87a4a;font-weight:700" title="Required">*</span>' : ''}
           <input type="date" value="${m.expiry}"
@@ -27001,11 +27153,26 @@ function sbRcvApply() {
         returnAt: Date.now(),
       };
       received++;
-      // Save corrected pack size back to ingredient
-      if (m._packEdited && m.receiptItem.unitsPerCase) {
-        plUpdateField(m.entry.id, 'unitsPerCase', m.receiptItem.unitsPerCase);
-        if (m.receiptItem.unitSize) plUpdateField(m.entry.id, 'unitSize', m.receiptItem.unitSize);
-        if (m.receiptItem.unitSizeUnit) plUpdateField(m.entry.id, 'unitSizeUnit', m.receiptItem.unitSizeUnit);
+      // Save pack size — per-supplier if supplier known, else root-level
+      if (m.receiptItem.unitsPerCase) {
+        const allPl = plGetAll();
+        const plIdx = allPl.findIndex(e => e.id === m.entry.id);
+        if (plIdx >= 0) {
+          if (_sbRcvSupplier) {
+            if (!allPl[plIdx].packSizes) allPl[plIdx].packSizes = {};
+            allPl[plIdx].packSizes[_sbRcvSupplier] = {
+              unitsPerCase: m.receiptItem.unitsPerCase,
+              unitSize: m.receiptItem.unitSize || allPl[plIdx].unitSize || 1,
+              unitSizeUnit: m.receiptItem.unitSizeUnit || allPl[plIdx].unitSizeUnit || '',
+            };
+          }
+          // Always keep root-level in sync as the latest value
+          allPl[plIdx].unitsPerCase = m.receiptItem.unitsPerCase;
+          if (m.receiptItem.unitSize) allPl[plIdx].unitSize = m.receiptItem.unitSize;
+          if (m.receiptItem.unitSizeUnit) allPl[plIdx].unitSizeUnit = m.receiptItem.unitSizeUnit;
+          allPl[plIdx].updatedAt = Date.now();
+          plSave(allPl);
+        }
         priceUpdates++;
       }
       if (m.updatePrice && m.receiptItem.price != null) {
@@ -27535,6 +27702,23 @@ function plOpenEdit(id) {
   // Last updated
   document.getElementById('pl-edit-updated').textContent = item.updatedAt ? 'Last updated ' + plFmtAge(item.updatedAt) : '';
 
+  // Pack sizes by supplier
+  const psEl = document.getElementById('pl-edit-pack-sizes-list');
+  if (psEl) {
+    const ps = item.packSizes || {};
+    const psEntries = Object.entries(ps);
+    psEl.innerHTML = psEntries.length
+      ? psEntries.map(([supp, d]) => {
+          const suppSafe = supp.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+          const desc = `${d.unitsPerCase}× ${d.unitSize || 1}${d.unitSizeUnit ? ' ' + d.unitSizeUnit : ''}/case`;
+          return `<div style="display:flex;align-items:center;justify-content:space-between;padding:5px 10px;background:var(--surface);border:1px solid var(--border);border-radius:5px;font-size:12px">
+            <span><b style="color:var(--text)">${suppSafe}</b> <span style="color:var(--muted)">— ${desc}</span></span>
+            <button onclick="plDeletePackSize('${suppSafe}')" title="Remove" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;padding:0 2px;line-height:1">✕</button>
+          </div>`;
+        }).join('')
+      : '<div style="font-size:12px;color:var(--muted);padding:2px 0">Auto-populated when you receive deliveries from a known supplier</div>';
+  }
+
   // Tracking flags
   document.getElementById('pl-edit-track-expiry').checked = !!item.trackExpiry;
 
@@ -27617,6 +27801,18 @@ function plSaveEdit() {
 function plCloseEdit() {
   _plEditId = null;
   document.getElementById('pl-edit-modal').style.display = 'none';
+}
+
+function plDeletePackSize(supplier) {
+  if (!_plEditId) return;
+  const all = plGetAll();
+  const item = all.find(e => e.id === _plEditId);
+  if (!item || !item.packSizes) return;
+  delete item.packSizes[supplier];
+  if (!Object.keys(item.packSizes).length) delete item.packSizes;
+  item.updatedAt = Date.now();
+  plSave(all);
+  plOpenEdit(_plEditId);
 }
 
 function plMoveToOverhead() {
@@ -29741,6 +29937,9 @@ function stationReset() {
 // ======== END STATION MODE ========
 
 const VERSION_NOTES = {
+  '2.5.65': ['⚠️ BOD scan staleness warning — when items are added or removed after the last print, an amber warning appears below the SCAN button: "Item list changed since last print — reprint before scanning"; stamp is saved per-freezer at print time; warning clears when item list matches last print snapshot again'],
+  '2.5.64': ['📋 Channels — spreadsheet-style grid: cells look like data (transparent border, accent ring on focus, text auto-selects); inactive days show — instead of dim inputs; keyboard nav: Tab/Shift-Tab across days, Enter/↑↓ between products, ←→ across days; day column headers show week dates (e.g. Mon 12/8); sticky product name column; spin buttons removed from number cells'],
+  '2.5.63': ['📦 Per-supplier pack sizes — ingredient edit modal shows "Pack Sizes by Supplier" table (auto-populated from deliveries); receipt review shows ✓saved badge when pack size comes from saved supplier data; Apply always writes confirmed pack size to packSizes[supplier]; edit modal allows deleting individual supplier entries'],
   '2.5.62': ['📦 Receive Delivery review — (1) editable ×/case field lets you correct AI-read case count before saving (corrected value saved back to ingredient); (2) "Require expiry on receipt" flag on ingredient edit modal; flagged items show expiry as required (amber highlight + *) in the review and block Apply until filled'],
   '2.5.61': ['🔀 Supply List — "→ Overhead" button in ingredient edit modal moves the item to the Overhead tab (sets type:overhead, defaults ohCat to Other, switches tab automatically)'],
   '2.5.60': ['📊 EOD scan review modal — redesigned for mobile: shows product name prominently; only lists items with changes (production or bakes > 0); unchanged items shown as a count pill ("N unchanged — no update needed"); unreadable items in a red ⚠ section at the bottom; removed wide 7-column grid that collapsed name column to zero on phones'],
@@ -30212,6 +30411,9 @@ const VERSION_NOTES = {
 };
 
 const VERSION_DATES = {
+  '2.5.65': '2026-12-05',
+  '2.5.64': '2026-12-04',
+  '2.5.63': '2026-12-04',
   '2.5.62': '2026-12-04',
   '2.5.61': '2026-12-04',
   '2.5.60': '2026-12-04',
