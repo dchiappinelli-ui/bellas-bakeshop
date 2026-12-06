@@ -3361,6 +3361,7 @@ document.addEventListener('DOMContentLoaded', function() {
       <button onclick="sbCloseReceiveModal()" style="background:none;border:none;font-size:22px;color:var(--muted);cursor:pointer;padding:0;line-height:1;margin-left:16px;flex-shrink:0">✕</button>
     </div>
 
+    <div id="sb-recv-active-lot-notice" style="display:none;font-size:12px;font-weight:600;color:#7a9acc;background:color-mix(in srgb,#7a9acc 8%,transparent);border:1px solid #7a9acc44;border-radius:6px;padding:8px 10px;margin-bottom:14px;line-height:1.4"></div>
     <div style="font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.5px;text-transform:uppercase;margin-bottom:6px">How much did you receive?</div>
     <input id="sb-recv-smart" type="text" placeholder="6 gallons · 35 lbs · 15 bags · 15 bags 4.5 lbs" autocomplete="off"
       oninput="sbSmartQtyInput()"
@@ -3549,7 +3550,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.5.66';
+const APP_VERSION      = '2.5.67';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -28235,14 +28236,27 @@ function sbOpenReceiveModal(itemId) {
   if (unitEl) unitEl.value = entry.onHandUnit || '';
   var priceEl = document.getElementById('sb-recv-price');
   if (priceEl) priceEl.value = item.pricePerGram > 0 ? (item.pricePerGram * 453.592).toFixed(2) : '';
+  var hasActiveLot = entry.onHandQty && parseFloat(entry.onHandQty) > 0 && entry.expiry;
   var expiryEl = document.getElementById('sb-recv-expiry');
-  if (expiryEl) expiryEl.value = entry.expiry || '';
+  if (expiryEl) expiryEl.value = hasActiveLot ? '' : (entry.expiry || '');
   var notesEl = document.getElementById('sb-recv-notes');
   if (notesEl) notesEl.value = entry.note || '';
   var pkgEl = document.getElementById('sb-recv-pkg');
   if (pkgEl) pkgEl.value = item.caseWeightGrams > 0 ? (item.caseWeightGrams / 453.592).toFixed(2) : '';
   var confirmBtn = document.getElementById('sb-recv-confirm');
-  if (confirmBtn) confirmBtn.textContent = isInStock ? '✓ Save Changes' : '✓ Received → In Stock';
+  if (confirmBtn) confirmBtn.textContent = hasActiveLot ? '✓ Received → Reserve Lot' : (isInStock ? '✓ Save Changes' : '✓ Received → In Stock');
+  // Show/hide active lot notice
+  var noticeEl = document.getElementById('sb-recv-active-lot-notice');
+  if (noticeEl) {
+    if (hasActiveLot) {
+      noticeEl.style.display = '';
+      noticeEl.textContent = '📦 Active lot still in stock (' + entry.onHandQty + (entry.onHandUnit ? ' ' + entry.onHandUnit : '') + ', exp ' + entry.expiry + ') — new delivery will be stored as reserve lot';
+      if (smartEl) { smartEl.value = ''; smartEl.placeholder = 'qty received (new lot)'; }
+    } else {
+      noticeEl.style.display = 'none';
+      if (smartEl) smartEl.placeholder = '6 gallons · 35 lbs · 15 bags · 15 bags 4.5 lbs';
+    }
+  }
   sbSmartQtyInput();
   var modal = document.getElementById('sb-receive-modal');
   if (modal) modal.style.display = 'flex';
@@ -28278,14 +28292,27 @@ function sbConfirmReceive() {
   var data = sbLoad();
   var key = String(id);
   var existing = data[key] || {};
-  var newEntry = {};
-  if (existing.par !== undefined && existing.par !== '') newEntry.par = existing.par;
-  if (qty)    newEntry.onHandQty  = qty;
-  if (unit)   newEntry.onHandUnit = unit;
-  if (expiry) newEntry.expiry     = expiry;
-  if (note)   newEntry.note       = note;
-  if (Object.keys(newEntry).length) data[key] = newEntry;
-  else delete data[key];
+  var hasActiveLot = existing.onHandQty && parseFloat(existing.onHandQty) > 0 && existing.expiry;
+  if (hasActiveLot && qty) {
+    // Reserve lot — don't overwrite active
+    data[key] = {
+      ...existing,
+      reserveQty: qty,
+      reserveUnit: unit || existing.onHandUnit || '',
+      reserveExpiry: expiry || '',
+    };
+  } else {
+    var newEntry = {};
+    if (existing.par !== undefined && existing.par !== '') newEntry.par = existing.par;
+    if (existing.reserveQty) { newEntry.reserveQty = existing.reserveQty; newEntry.reserveUnit = existing.reserveUnit; newEntry.reserveExpiry = existing.reserveExpiry; }
+    if (qty)    newEntry.onHandQty  = qty;
+    if (unit)   newEntry.onHandUnit = unit;
+    if (expiry) newEntry.expiry     = expiry;
+    if (note)   newEntry.note       = note;
+    newEntry.status = 'in_stock';
+    if (Object.keys(newEntry).length > 1 || newEntry.onHandQty) data[key] = newEntry;
+    else delete data[key];
+  }
   sbSave(data);
   forceSaveKeys(['bk_supply_board', 'bk_price_lib']);
   sbCloseReceiveModal();
@@ -29994,6 +30021,7 @@ function stationReset() {
 // ======== END STATION MODE ========
 
 const VERSION_NOTES = {
+  '2.5.67': ['📦 Manual receive modal also supports reserve lot routing — if item already has active stock + expiry, the modal shows a blue notice, clears the qty fields (so you enter the new delivery amount), and the confirm button changes to "Received → Reserve Lot"; same routing as receipt scan flow'],
   '2.5.66': ['📦 Two-lot (active + reserve) inventory tracking — when receiving a delivery for an item that already has active stock with an expiry date, the new delivery is stored as a "Reserve Lot" instead of overwriting the active lot; receipt review shows "→ reserve lot" badge to indicate routing; stock cards show a blue Reserve Lot section with qty, unit, expiry, Promote button (promote reserve → active), and ✕ (clear reserve); FIFO is maintained — promote manually when active lot depletes'],
   '2.5.65': ['⚠️ BOD scan staleness warning — when items are added or removed after the last print, an amber warning appears below the SCAN button: "Item list changed since last print — reprint before scanning"; stamp is saved per-freezer at print time; warning clears when item list matches last print snapshot again'],
   '2.5.64': ['📋 Channels — spreadsheet-style grid: cells look like data (transparent border, accent ring on focus, text auto-selects); inactive days show — instead of dim inputs; keyboard nav: Tab/Shift-Tab across days, Enter/↑↓ between products, ←→ across days; day column headers show week dates (e.g. Mon 12/8); sticky product name column; spin buttons removed from number cells'],
@@ -30469,6 +30497,7 @@ const VERSION_NOTES = {
 };
 
 const VERSION_DATES = {
+  '2.5.67': '2026-12-06',
   '2.5.66': '2026-12-06',
   '2.5.65': '2026-12-05',
   '2.5.64': '2026-12-04',
