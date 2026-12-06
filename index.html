@@ -861,6 +861,98 @@ document.addEventListener('DOMContentLoaded', function() {
     body { background: white; color: black; }
   }
 
+  /* ===== DESIGN SYSTEM — COMPONENT UTILITIES ===== */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 9px 16px; font-family: inherit; font-size: 13px; font-weight: 600;
+    border-radius: var(--radius-sm); border: 1px solid transparent; cursor: pointer;
+    white-space: nowrap; transition: opacity .15s, background .15s, border-color .15s;
+    text-decoration: none; line-height: 1.4;
+  }
+  .btn:disabled { opacity: .45; cursor: default; pointer-events: none; }
+  .btn-primary   { background: #1e3a5f; color: #fff; border-color: #1e3a5f; }
+  .btn-primary:hover:not(:disabled)   { background: #16304f; }
+  .btn-success   { background: #15803d; color: #fff; border-color: #15803d; }
+  .btn-success:hover:not(:disabled)   { background: #0f6a30; }
+  .btn-secondary { background: var(--surface2); color: var(--text); border-color: var(--border); }
+  .btn-secondary:hover:not(:disabled) { background: var(--surface3); }
+  .btn-ghost     { background: transparent; color: var(--muted); border-color: var(--border); }
+  .btn-ghost:hover:not(:disabled)     { background: var(--surface2); color: var(--text); }
+  .btn-danger    { background: #991b1b; color: #fff; border-color: #991b1b; }
+  .btn-danger:hover:not(:disabled)    { background: #7f1d1d; }
+  .btn-sm { padding: 6px 12px; font-size: 12px; }
+  .btn-lg { padding: 12px 24px; font-size: 14px; }
+  .btn-icon { padding: 7px; border-radius: var(--radius-sm); }
+
+  .label-sm {
+    display: block; font-size: 11px; font-weight: 700; color: var(--muted);
+    letter-spacing: .5px; text-transform: uppercase; margin-bottom: 5px;
+  }
+  .form-input {
+    width: 100%; box-sizing: border-box; padding: 10px 12px;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); color: var(--text); font-family: inherit;
+    font-size: 14px; outline: none; transition: border-color .15s;
+  }
+  .form-input:focus { border-color: var(--navy); box-shadow: 0 0 0 2px var(--navy-dim); }
+  .form-select {
+    appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 10px center;
+    padding-right: 28px;
+  }
+
+  .modal-overlay {
+    position: fixed; inset: 0; z-index: 9999; background: rgba(0,0,0,0.65);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .modal-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius-lg); box-shadow: 0 20px 60px rgba(0,0,0,0.18);
+    display: flex; flex-direction: column; max-height: 90vh;
+  }
+  .modal-header {
+    padding: 18px 22px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+    flex-shrink: 0;
+  }
+  .modal-body { padding: 20px 22px; overflow-y: auto; flex: 1; }
+  .modal-footer {
+    padding: 14px 22px; border-top: 1px solid var(--border);
+    display: flex; gap: 10px; align-items: center; flex-shrink: 0;
+  }
+  .modal-title { font-family: 'Playfair Display', serif; font-size: 18px; font-weight: 700; color: var(--text); }
+  .modal-subtitle { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .modal-close-btn {
+    background: none; border: none; color: var(--muted); cursor: pointer;
+    font-size: 20px; line-height: 1; padding: 2px; flex-shrink: 0;
+    border-radius: 4px; transition: color .15s, background .15s;
+  }
+  .modal-close-btn:hover { color: var(--text); background: var(--surface2); }
+
+  .info-banner {
+    padding: 9px 12px; border-radius: var(--radius-sm);
+    font-size: 12px; font-weight: 500; line-height: 1.4;
+  }
+  .info-blue   { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; }
+  .info-amber  { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
+  .info-green  { background: #f0fdf4; border: 1px solid #bbf7d0; color: #15803d; }
+  .info-red    { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+
+  .status-chip {
+    display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 20px;
+    font-size: 11px; font-weight: 700; letter-spacing: .3px; white-space: nowrap;
+  }
+  .chip-in-stock   { background: #dcfce7; color: #15803d; }
+  .chip-order-soon { background: #fef9c3; color: #854d0e; }
+  .chip-order-now  { background: #fee2e2; color: #991b1b; }
+
+  .divider-label {
+    font-size: 10px; font-weight: 700; color: var(--muted);
+    text-transform: uppercase; letter-spacing: .6px;
+    padding-bottom: 6px; border-bottom: 1px solid var(--border); margin-bottom: 10px;
+  }
+  /* ===== END DESIGN SYSTEM ===== */
+
   /* ── Tablet-safe modals: scroll within the backdrop, not behind it ── */
   #recipe-bulk-import-modal,
   #tl-export-modal, #tl-load-modal, #tl-modal, #tl-recipe-modal,
@@ -1036,6 +1128,7 @@ document.addEventListener('DOMContentLoaded', function() {
   <button class="nav-btn" data-min-role="Owner" onclick="showPage('channels')">Channels</button>
   <button class="nav-btn" data-min-role="Owner" onclick="showPage('recipes')">Recipes</button>
   <button class="nav-btn" data-min-role="Owner" onclick="showPage('pricelib')">Supply<span id="sb-nav-badge" style="display:none;margin-left:5px;background:#991b1b;color:#fff;border-radius:10px;padding:1px 6px;font-size:10px;font-weight:700;vertical-align:middle"></span></button>
+  <button class="nav-btn" data-min-role="Owner" onclick="showPage('leadership')">Standards</button>
   <button class="nav-btn" data-min-role="Owner" onclick="showPage('board')">Today's Board</button>
   <!-- All staff tabs -->
   <button class="nav-btn" onclick="showPage('doughtimer')">Dough Timer</button>
@@ -1186,7 +1279,7 @@ document.addEventListener('DOMContentLoaded', function() {
           <div style="font-size:16px;font-weight:700;color:var(--text);margin-bottom:3px">Add Ingredient</div>
           <div id="add-ing-recipe-label" style="font-size:12px;color:var(--muted)"></div>
         </div>
-        <button onclick="closeAddIngModal()" style="background:none;border:none;color:var(--muted);font-size:20px;cursor:pointer;line-height:1;flex-shrink:0;padding:2px">✕</button>
+        <button onclick="closeAddIngModal()" class="modal-close-btn">✕</button>
       </div>
       <div style="padding:20px 24px">
         <div style="margin-bottom:16px">
@@ -1251,10 +1344,8 @@ document.addEventListener('DOMContentLoaded', function() {
           style="width:100%;padding:11px 14px;font-size:14px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text)"></select>
       </div>
       <div style="display:flex;gap:10px">
-        <button onclick="closeNewRecipeModal()"
-          style="flex:1;padding:11px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;color:var(--text)">Cancel</button>
-        <button onclick="addRecipe()"
-          style="flex:2;padding:11px;background:var(--accent);color:#1a1209;border:none;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer">Create Recipe →</button>
+        <button onclick="closeNewRecipeModal()" class="btn btn-secondary" style="flex:1">Cancel</button>
+        <button onclick="addRecipe()" class="btn btn-primary" style="flex:2">Create Recipe →</button>
       </div>
     </div>
   </div>
@@ -1280,32 +1371,43 @@ document.addEventListener('DOMContentLoaded', function() {
         </div>
         <div id="sq-status-badge"></div>
       </div>
-      <button onclick="sbReceiveDelivery()" style="background:#2a4d7a;color:#fff;border:none;border-radius:4px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer" title="Scan a supplier invoice to mark items as received">📷 Receive Delivery</button>
+      <button onclick="sbReceiveDelivery()" class="btn btn-primary" title="Scan a supplier invoice to mark items as received">📷 Receive Delivery</button>
+      <button id="sb-unmatched-badge" onclick="sbOpenUnmatchedModal()" style="display:none;background:#8a4a2a;color:#fff;border:none;border-radius:4px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer" title="Receipt items that couldn't be matched — click to review and resolve"></button>
       <input type="file" id="sb-receive-input" accept="image/*" style="display:none" onchange="sbRcvFileChosen(event)">
       <!-- Photo staging modal for multi-shot receipt scans -->
       <div id="sb-photo-stage" style="display:none;position:fixed;inset:0;z-index:9995;background:rgba(0,0,0,0.75);align-items:center;justify-content:center">
-        <div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;width:min(380px,94vw);padding:20px;box-shadow:0 20px 60px rgba(0,0,0,0.5)">
-          <div style="font-family:'Playfair Display',serif;font-size:16px;font-weight:700;margin-bottom:3px">📷 Receipt Photos</div>
-          <div style="font-size:12px;color:var(--muted);margin-bottom:16px">Add up to 4 photos for a long receipt. Photos are stitched together and read as one.</div>
-          <div id="sb-stage-thumbs" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;min-height:72px;align-items:flex-start"></div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;align-items:center">
-            <div style="display:flex;gap:8px">
-              <button onclick="sbStageAddPhoto()" id="sb-stage-add-btn"
-                style="background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:9px 14px;font-size:13px;font-weight:700;cursor:pointer">+ Add Photo</button>
-              <button onclick="sbStageCancel()"
-                style="background:none;border:1px solid var(--border);color:var(--muted);border-radius:6px;padding:9px 14px;font-size:13px;cursor:pointer">Cancel</button>
+        <div class="modal-card" style="width:min(400px,96vw)">
+          <div class="modal-header" style="padding:16px 20px">
+            <div>
+              <div class="modal-title" style="font-size:16px">Receipt Photos</div>
+              <div class="modal-subtitle">Up to 4 photos for a long receipt — stitched and read as one.</div>
             </div>
-            <button id="sb-stage-scan-btn" onclick="sbStageScan()" disabled
-              style="background:#2a4d7a;color:#fff;border:none;border-radius:6px;padding:9px 18px;font-size:13px;font-weight:700;cursor:pointer;opacity:0.4">Scan →</button>
+            <button class="modal-close-btn" onclick="sbStageCancel()">✕</button>
+          </div>
+          <div class="modal-body" style="padding:16px 20px">
+            <label class="label-sm" for="sb-stage-supplier-hint">Supplier <span style="font-weight:400;text-transform:none;font-size:10px">optional — improves name matching</span></label>
+            <input id="sb-stage-supplier-hint" type="text" placeholder="e.g. Sysco, US Foods, Restaurant Depot"
+              autocomplete="off" class="form-input" style="margin-bottom:16px;font-size:13px">
+            <div id="sb-stage-thumbs" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;min-height:72px;align-items:flex-start"></div>
+          </div>
+          <div class="modal-footer" style="justify-content:space-between">
+            <div style="display:flex;gap:8px">
+              <button onclick="sbStageAddPhoto()" id="sb-stage-add-btn" class="btn btn-secondary btn-sm">+ Add Photo</button>
+              <button onclick="sbStageCancel()" class="btn btn-ghost btn-sm">Cancel</button>
+            </div>
+            <button id="sb-stage-scan-btn" onclick="sbStageScan()" disabled class="btn btn-primary">Scan →</button>
           </div>
         </div>
       </div>
-      <button onclick="sbPrintReport()" style="background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:4px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer">🖨 Report</button>
-      <button onclick="sbResetBoard()" style="background:var(--surface2);border:1px solid var(--border);color:var(--muted);border-radius:4px;padding:8px 14px;font-size:13px;cursor:pointer">↺ Reset</button>
-      <button onclick="sbTogglePriceManager()" style="background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:4px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer">📋 Supply List ▸</button>
-      <button onclick="forceSaveKeys(['bk_price_lib','bk_supply_board'])" style="background:#2a7d4f;color:#fff;border:none;border-radius:4px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap" title="Save prices and order board to cloud now">☁ Save</button>
+      <button onclick="sbPrintReport()" class="btn btn-secondary">🖨 Report</button>
+      <button onclick="sbResetBoard()" class="btn btn-ghost">↺ Reset</button>
+      <button onclick="sbTogglePriceManager()" class="btn btn-secondary">📋 Supply List ▸</button>
+      <button onclick="forceSaveKeys(['bk_price_lib','bk_supply_board'])" class="btn btn-success" title="Save prices and order board to cloud now">☁ Save</button>
     </div>
   </div>
+
+  <!-- §9 Board-level cost summary -->
+  <div id="sb-cost-summary" style="display:none;font-size:12px;font-weight:600;color:#4a9c6e;background:rgba(42,125,79,0.07);border:1px solid rgba(42,125,79,0.2);border-radius:5px;padding:6px 12px;margin-bottom:8px"></div>
 
   <!-- Toolbar: search + filter chips + sort + select mode -->
   <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
@@ -1323,8 +1425,8 @@ document.addEventListener('DOMContentLoaded', function() {
       <option value="alpha">A–Z</option>
       <option value="common">Most Common</option>
     </select>
-    <button id="sb-select-btn" onclick="sbToggleSelectMode()" style="padding:8px 12px;background:var(--surface2);border:1px solid var(--border);color:var(--muted);border-radius:4px;font-size:13px;cursor:pointer">☐ Select</button>
-    <button onclick="sbToggleQuickAdd()" style="padding:8px 12px;background:#2a7d4f;border:1px solid #2a7d4f;color:#fff;border-radius:4px;font-size:13px;font-weight:700;cursor:pointer">+ Add Item</button>
+    <button id="sb-select-btn" onclick="sbToggleSelectMode()" class="btn btn-ghost btn-sm">☐ Select</button>
+    <button onclick="sbToggleQuickAdd()" class="btn btn-success btn-sm">+ Add Item</button>
   </div>
 
   <!-- Quick-add form -->
@@ -1360,8 +1462,8 @@ document.addEventListener('DOMContentLoaded', function() {
           onkeydown="if(event.key==='Enter')sbConfirmQuickAdd()">
       </div>
       <div style="display:flex;gap:5px;align-items:center">
-        <button onclick="sbConfirmQuickAdd()" style="padding:5px 14px;background:#2a7d4f;border:1px solid #2a7d4f;color:#fff;border-radius:4px;font-size:12px;font-weight:700;cursor:pointer">Add</button>
-        <button onclick="sbToggleQuickAdd()" style="padding:5px 10px;background:none;border:1px solid var(--border);color:var(--muted);border-radius:4px;font-size:12px;cursor:pointer">Cancel</button>
+        <button onclick="sbConfirmQuickAdd()" class="btn btn-success btn-sm">Add</button>
+        <button onclick="sbToggleQuickAdd()" class="btn btn-ghost btn-sm">Cancel</button>
       </div>
     </div>
     <div style="font-size:10px;color:var(--muted);margin-top:6px">Press Enter or click Add. Item stays in Price Library even if removed from the board.</div>
@@ -1430,11 +1532,11 @@ document.addEventListener('DOMContentLoaded', function() {
       <div style="padding:16px 20px;border-bottom:2px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:var(--surface2);flex-shrink:0">
         <h3 style="margin:0;font-family:'Playfair Display',serif;font-size:18px">📋 Supply List</h3>
         <div style="display:flex;align-items:center;gap:8px">
-          <button id="pl-scan-btn" onclick="plScanReceipt()" style="background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:4px;padding:7px 13px;font-size:12px;font-weight:700;cursor:pointer" title="Scan a supplier receipt to update prices">📷 Scan Receipt</button>
-          <button onclick="forceSaveKeys(['bk_price_lib'])" style="background:#2a7d4f;color:#fff;border:none;border-radius:4px;padding:7px 13px;font-size:12px;font-weight:700;cursor:pointer" title="Save to cloud now">☁ Save</button>
+          <button id="pl-scan-btn" onclick="plScanReceipt()" class="btn btn-secondary btn-sm" title="Scan a supplier receipt to update prices">📷 Scan Receipt</button>
+          <button onclick="forceSaveKeys(['bk_price_lib'])" class="btn btn-success btn-sm" title="Save to cloud now">☁ Save</button>
           <input id="pl-scan-input" type="file" accept="image/*" capture="environment" style="display:none" onchange="plScanFileChosen(event)">
-          <button id="sb-price-expand-btn" onclick="sbTogglePanelExpand()" title="Expand / restore" style="background:none;border:1px solid var(--border);color:var(--muted);cursor:pointer;font-size:16px;line-height:1;border-radius:4px;padding:4px 8px">⤢</button>
-          <button onclick="sbClosePriceManager()" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:22px;line-height:1">✕</button>
+          <button id="sb-price-expand-btn" onclick="sbTogglePanelExpand()" class="btn btn-ghost btn-sm" title="Expand / restore" style="font-size:16px">⤢</button>
+          <button onclick="sbClosePriceManager()" class="modal-close-btn">✕</button>
         </div>
       </div>
       <div style="display:flex;border-bottom:1px solid var(--border);background:var(--surface2);flex-shrink:0">
@@ -1674,7 +1776,7 @@ document.addEventListener('DOMContentLoaded', function() {
         <div style="font-size:16px;font-weight:700">📥 Import Pars — <span id="ch-import-name" style="color:var(--accent)"></span></div>
         <div style="font-size:11px;color:var(--muted);margin-top:2px">Copy your Excel channel tab (Ctrl+A → Ctrl+C) then paste below</div>
       </div>
-      <button onclick="chImportClose()" style="background:none;border:none;color:var(--muted);font-size:22px;cursor:pointer;line-height:1">✕</button>
+      <button onclick="chImportClose()" class="modal-close-btn">✕</button>
     </div>
     <div style="padding:16px 20px;flex:1">
       <textarea id="ch-import-paste" placeholder="Paste your Excel data here (Ctrl+V)…"
@@ -1695,8 +1797,8 @@ document.addEventListener('DOMContentLoaded', function() {
           </label>
         </div>
         <div style="display:flex;gap:10px">
-          <button onclick="chImportApply()" style="background:var(--accent);color:#1a1209;border:none;border-radius:4px;padding:10px 24px;font-size:13px;font-weight:700;cursor:pointer">✓ Apply Import</button>
-          <button onclick="chImportClose()" style="background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:4px;padding:10px 20px;font-size:13px;cursor:pointer">Cancel</button>
+          <button onclick="chImportApply()" class="btn btn-primary">✓ Apply Import</button>
+          <button onclick="chImportClose()" class="btn btn-secondary">Cancel</button>
         </div>
       </div>
     </div>
@@ -3034,8 +3136,7 @@ document.addEventListener('DOMContentLoaded', function() {
               width:460px;max-width:94vw;box-shadow:0 20px 60px rgba(0,0,0,0.5)">
     <div style="padding:20px 24px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between">
       <div style="font-size:16px;font-weight:700;color:var(--text)">🚀 Pre-Deploy Checklist</div>
-      <button onclick="document.getElementById('deploy-modal').style.display='none'"
-        style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:20px">✕</button>
+      <button onclick="document.getElementById('deploy-modal').style.display='none'" class="modal-close-btn">✕</button>
     </div>
     <div style="padding:20px 24px;display:flex;flex-direction:column;gap:12px">
       <p style="font-size:13px;color:var(--muted);margin:0">Complete these steps before pushing a new version to GitHub.</p>
@@ -3206,28 +3307,26 @@ document.addEventListener('DOMContentLoaded', function() {
 
 <!-- ======== PRICE LIBRARY EDIT MODAL ======== -->
 <div id="pl-edit-modal" style="display:none;position:fixed;inset:0;z-index:99990;background:rgba(0,0,0,0.7);align-items:center;justify-content:center" onclick="if(event.target===this)plCloseEdit()">
-  <div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;width:min(560px,96vw);max-height:92vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,0.5);display:flex;flex-direction:column">
+  <div class="modal-card" style="width:min(560px,96vw);overflow-y:auto">
     <!-- Header -->
-    <div style="padding:18px 22px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:var(--surface2);border-radius:10px 10px 0 0;flex-shrink:0">
+    <div class="modal-header" style="background:var(--surface2)">
       <div>
-        <div style="font-family:'Playfair Display',serif;font-size:17px;font-weight:700">Edit Ingredient</div>
-        <div id="pl-edit-subtitle" style="font-size:11px;color:var(--muted);margin-top:2px"></div>
+        <div class="modal-title" style="font-size:17px">Edit Ingredient</div>
+        <div id="pl-edit-subtitle" class="modal-subtitle"></div>
       </div>
-      <button onclick="plCloseEdit()" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:22px;line-height:1">✕</button>
+      <button onclick="plCloseEdit()" class="modal-close-btn">✕</button>
     </div>
     <!-- Body -->
-    <div style="padding:20px 22px;overflow-y:auto;flex:1">
+    <div class="modal-body">
       <!-- Name + Category + Supplier -->
       <div style="display:grid;grid-template-columns:2fr 1fr;gap:10px;margin-bottom:14px">
         <div>
-          <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em">Name</div>
-          <input id="pl-edit-name" type="text"
-            style="width:100%;box-sizing:border-box;padding:9px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:14px;font-weight:600">
+          <label class="label-sm" for="pl-edit-name">Name</label>
+          <input id="pl-edit-name" type="text" class="form-input" style="font-weight:600">
         </div>
         <div>
-          <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em">Category</div>
-          <select id="pl-edit-cat"
-            style="width:100%;box-sizing:border-box;padding:9px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:13px">
+          <label class="label-sm" for="pl-edit-cat">Category</label>
+          <select id="pl-edit-cat" class="form-input" style="font-size:13px">
             <option>Flour</option><option>Dairy</option><option>Fat</option>
             <option>Sugar</option><option>Leavening</option><option>Chocolate</option>
             <option>Fruit</option><option>Nut/Seed</option><option>Protein</option>
@@ -3236,14 +3335,13 @@ document.addEventListener('DOMContentLoaded', function() {
         </div>
       </div>
       <div style="margin-bottom:18px">
-        <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em">Supplier</div>
-        <select id="pl-edit-supplier"
-          style="width:100%;box-sizing:border-box;padding:9px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:13px">
+        <label class="label-sm" for="pl-edit-supplier">Supplier</label>
+        <select id="pl-edit-supplier" class="form-input" style="font-size:13px">
           <option value="">— None —</option>
         </select>
       </div>
       <!-- Pricing -->
-      <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--border)">Pricing</div>
+      <div class="divider-label">Pricing</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:8px">
         <div>
           <div style="font-size:11px;color:var(--muted);margin-bottom:3px">Purchase price</div>
@@ -3285,15 +3383,15 @@ document.addEventListener('DOMContentLoaded', function() {
         </div>
       </div>
       <!-- Tags -->
-      <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--border)">Tags</div>
+      <div class="divider-label">Tags</div>
       <div id="pl-edit-tags" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px"></div>
       <!-- Notes -->
-      <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--border)">Notes</div>
+      <div class="divider-label">Notes</div>
       <textarea id="pl-edit-notes" rows="2" placeholder="SKU, ordering notes, substitutions…"
-        style="width:100%;box-sizing:border-box;padding:9px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:13px;resize:vertical;font-family:inherit"></textarea>
+        class="form-input" style="resize:vertical;font-family:inherit"></textarea>
       <!-- Pack Sizes by Supplier -->
       <div style="margin-top:18px">
-        <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid var(--border)">Pack Sizes by Supplier</div>
+        <div class="divider-label">Pack Sizes by Supplier</div>
         <div id="pl-edit-pack-sizes-list" style="display:flex;flex-direction:column;gap:5px"></div>
       </div>
       <!-- Tracking flags -->
@@ -3311,20 +3409,20 @@ document.addEventListener('DOMContentLoaded', function() {
           style="width:100%;box-sizing:border-box;padding:8px 11px;background:var(--surface);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:13px;margin-bottom:8px">
         <div id="pl-merge-results" style="max-height:160px;overflow-y:auto;border:1px solid var(--border);border-radius:6px;background:var(--surface)"></div>
         <div id="pl-merge-preview" style="margin-top:10px;font-size:12px;color:var(--muted);line-height:1.6"></div>
-        <button id="pl-merge-confirm" onclick="plConfirmMerge()" style="display:none;margin-top:10px;width:100%;padding:9px;background:#c0392b;color:#fff;border:none;border-radius:6px;font-size:13px;font-weight:700;cursor:pointer">⚠ Confirm Merge &amp; Delete This Entry</button>
+        <button id="pl-merge-confirm" onclick="plConfirmMerge()" class="btn btn-danger" style="display:none;margin-top:10px;width:100%">⚠ Confirm Merge &amp; Delete This Entry</button>
       </div>
     </div>
     <!-- Footer -->
-    <div style="padding:14px 22px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:var(--surface2);border-radius:0 0 10px 10px;flex-shrink:0">
-      <div style="display:flex;align-items:center;gap:10px">
-        <button onclick="plDeleteFromEdit()" style="background:none;border:1px solid var(--danger);color:var(--danger);border-radius:6px;padding:8px 14px;font-size:13px;cursor:pointer">🗑 Delete</button>
-        <button onclick="plShowMergePicker()" style="background:none;border:1px solid var(--border);color:var(--muted);border-radius:6px;padding:8px 14px;font-size:13px;cursor:pointer">🔀 Merge</button>
-        <button onclick="plMoveToOverhead()" style="background:none;border:1px solid var(--border);color:var(--muted);border-radius:6px;padding:8px 14px;font-size:13px;cursor:pointer" title="Move to Overhead tab">→ Overhead</button>
+    <div class="modal-footer" style="justify-content:space-between;background:var(--surface2)">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <button onclick="plDeleteFromEdit()" class="btn btn-danger btn-sm">🗑 Delete</button>
+        <button onclick="plShowMergePicker()" class="btn btn-ghost btn-sm">🔀 Merge</button>
+        <button onclick="plMoveToOverhead()" class="btn btn-ghost btn-sm" title="Move to Overhead tab">→ Overhead</button>
         <span id="pl-edit-updated" style="font-size:11px;color:var(--muted)"></span>
       </div>
       <div style="display:flex;gap:8px">
-        <button onclick="plCloseEdit()" style="background:none;border:1px solid var(--border);color:var(--muted);border-radius:6px;padding:9px 16px;font-size:13px;cursor:pointer">Cancel</button>
-        <button onclick="plSaveEdit()" style="background:var(--accent);color:#1a1209;border:none;border-radius:6px;padding:9px 20px;font-size:13px;font-weight:700;cursor:pointer">Save Changes</button>
+        <button onclick="plCloseEdit()" class="btn btn-secondary">Cancel</button>
+        <button onclick="plSaveEdit()" class="btn btn-primary">Save Changes</button>
       </div>
     </div>
   </div>
@@ -3332,70 +3430,257 @@ document.addEventListener('DOMContentLoaded', function() {
 
 <!-- ======== RESTOCK REQUEST MODAL ======== -->
 <div id="rr-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.65);align-items:center;justify-content:center">
-  <div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;width:400px;max-width:94vw;padding:24px 20px">
-    <div style="font-family:'Playfair Display',serif;font-size:18px;font-weight:700;margin-bottom:4px">🔁 Request Restock</div>
-    <div style="font-size:12px;color:var(--muted);margin-bottom:18px">Kitchen will bake and deliver to the retail floor</div>
-    <label style="display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:4px">PRODUCT</label>
-    <input id="rr-product" type="text" placeholder="e.g. Chocolate Chip Cookie" list="rr-product-list"
-      style="width:100%;box-sizing:border-box;padding:9px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:14px;margin-bottom:12px">
-    <datalist id="rr-product-list"></datalist>
-    <label style="display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:4px">QUANTITY</label>
-    <input id="rr-qty" type="number" min="1" step="1" placeholder="e.g. 12"
-      style="width:100%;box-sizing:border-box;padding:9px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:14px;margin-bottom:20px">
-    <div style="display:flex;gap:10px;justify-content:flex-end">
-      <button onclick="rrCloseModal()" style="background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:9px 18px;font-size:13px;font-weight:700;cursor:pointer">Cancel</button>
-      <button onclick="rrSubmitRequest()" style="background:#e8a045;border:none;color:#1a1209;border-radius:6px;padding:9px 18px;font-size:13px;font-weight:700;cursor:pointer">Send to Kitchen</button>
+  <div class="modal-card" style="width:min(400px,96vw)">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title">🔁 Request Restock</div>
+        <div class="modal-subtitle">Kitchen will bake and deliver to the retail floor</div>
+      </div>
+    </div>
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:12px">
+      <div>
+        <label class="label-sm" for="rr-product">Product</label>
+        <input id="rr-product" type="text" placeholder="e.g. Chocolate Chip Cookie" list="rr-product-list" class="form-input">
+        <datalist id="rr-product-list"></datalist>
+      </div>
+      <div>
+        <label class="label-sm" for="rr-qty">Quantity</label>
+        <input id="rr-qty" type="number" min="1" step="1" placeholder="e.g. 12" class="form-input">
+      </div>
+    </div>
+    <div class="modal-footer" style="justify-content:flex-end">
+      <button onclick="rrCloseModal()" class="btn btn-secondary">Cancel</button>
+      <button onclick="rrSubmitRequest()" class="btn btn-primary">Send to Kitchen</button>
     </div>
   </div>
 </div>
 
 <!-- ======== RECEIVE MODAL ======== -->
-<div id="sb-receive-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.65);align-items:center;justify-content:center" onclick="if(event.target===this)sbCloseReceiveModal()">
-  <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;width:min(440px,94vw);max-height:90vh;overflow-y:auto;padding:24px 22px">
-    <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:20px">
+<div id="sb-unmatched-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.65);align-items:center;justify-content:center" onclick="if(event.target===this)sbCloseUnmatchedModal()">
+  <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;width:min(560px,96vw);max-height:90vh;overflow-y:auto;padding:24px 22px">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:18px">
       <div>
-        <div id="sb-recv-label" style="font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.6px;text-transform:uppercase;margin-bottom:4px">📦 Received</div>
-        <div id="sb-recv-name" style="font-family:'Playfair Display',serif;font-size:22px;font-weight:700;color:var(--text)"></div>
-        <div id="sb-recv-meta" style="font-size:12px;color:var(--muted);margin-top:2px"></div>
+        <div style="font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.6px;text-transform:uppercase;margin-bottom:4px">🔍 UNMATCHED RECEIPT ITEMS</div>
+        <div style="font-family:'Playfair Display',serif;font-size:20px;font-weight:700;color:var(--text)">Unmatched Items Queue</div>
+        <div id="sb-umq-meta" style="font-size:12px;color:var(--muted);margin-top:2px"></div>
       </div>
-      <button onclick="sbCloseReceiveModal()" style="background:none;border:none;font-size:22px;color:var(--muted);cursor:pointer;padding:0;line-height:1;margin-left:16px;flex-shrink:0">✕</button>
+      <button onclick="sbCloseUnmatchedModal()" class="modal-close-btn" style="margin-left:16px;flex-shrink:0">✕</button>
+    </div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:16px;line-height:1.5">These receipt items couldn't be matched to an ingredient. Search for a match, create a new ingredient, or skip to dismiss.</div>
+    <div id="sb-umq-list"></div>
+    <div style="margin-top:16px;text-align:right">
+      <button onclick="sbCloseUnmatchedModal()" class="btn btn-secondary">Done</button>
+    </div>
+  </div>
+</div>
+
+<div id="sb-receive-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.65);align-items:center;justify-content:center" onclick="if(event.target===this)sbCloseReceiveModal()">
+  <div class="modal-card" style="width:min(460px,96vw);overflow-y:auto">
+    <div class="modal-header">
+      <div style="min-width:0">
+        <div id="sb-recv-label" class="label-sm" style="margin-bottom:3px">Receive Delivery</div>
+        <div id="sb-recv-name" class="modal-title" style="font-size:20px"></div>
+        <div id="sb-recv-meta" class="modal-subtitle"></div>
+        <div id="sb-recv-last-received" style="display:none;margin-top:5px;font-size:11px;color:var(--muted);display:none"></div>
+      </div>
+      <button class="modal-close-btn" onclick="sbCloseReceiveModal()">✕</button>
     </div>
 
-    <div id="sb-recv-active-lot-notice" style="display:none;font-size:12px;font-weight:600;color:#7a9acc;background:color-mix(in srgb,#7a9acc 8%,transparent);border:1px solid #7a9acc44;border-radius:6px;padding:8px 10px;margin-bottom:14px;line-height:1.4"></div>
-    <div style="font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.5px;text-transform:uppercase;margin-bottom:6px">How much did you receive?</div>
-    <input id="sb-recv-smart" type="text" placeholder="6 gallons · 35 lbs · 15 bags · 15 bags 4.5 lbs" autocomplete="off"
-      oninput="sbSmartQtyInput()"
-      style="width:100%;box-sizing:border-box;padding:11px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:16px;margin-bottom:5px">
-    <div id="sb-recv-smart-preview" style="font-size:11px;color:#4a9c6e;min-height:16px;margin-bottom:14px;padding-left:2px"></div>
-    <input id="sb-recv-qty" type="hidden">
-    <input id="sb-recv-unit" type="hidden">
+    <div class="modal-body">
+      <div id="sb-recv-active-lot-notice" style="display:none" class="info-banner info-blue" style="margin-bottom:14px"></div>
 
-    <div style="font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.5px;text-transform:uppercase;margin-bottom:6px">Price paid <span style="font-weight:400;text-transform:none;font-size:10px">(optional — updates price library)</span></div>
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:18px">
-      <span style="color:var(--muted)">$</span>
-      <input id="sb-recv-price" type="number" min="0" step="0.01" placeholder="0.00"
-        style="width:90px;padding:11px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px">
-      <span id="sb-recv-price-unit-label" style="font-size:13px;color:var(--muted)">per lb</span>
+      <label class="label-sm" for="sb-recv-smart">Quantity received</label>
+      <input id="sb-recv-smart" type="text" placeholder="6 gallons · 35 lbs · 15 bags · 15 bags 4.5 lbs" autocomplete="off"
+        oninput="sbSmartQtyInput()" class="form-input" style="font-size:16px;margin-bottom:5px">
+      <div id="sb-recv-smart-preview" style="font-size:11px;color:#4a9c6e;min-height:16px;margin-bottom:16px;padding-left:2px"></div>
+      <input id="sb-recv-qty" type="hidden">
+      <input id="sb-recv-unit" type="hidden">
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px">
+        <div>
+          <label class="label-sm">Price paid <span style="font-weight:400;text-transform:none;font-size:10px">(optional)</span></label>
+          <div style="display:flex;align-items:center;gap:6px">
+            <span style="color:var(--muted);font-size:14px">$</span>
+            <input id="sb-recv-price" type="number" min="0" step="0.01" placeholder="0.00" class="form-input" style="font-size:14px">
+            <span id="sb-recv-price-unit-label" style="font-size:12px;color:var(--muted);white-space:nowrap">per lb</span>
+          </div>
+        </div>
+        <div>
+          <label class="label-sm">Pkg size <span style="font-weight:400;text-transform:none;font-size:10px">lbs/unit</span></label>
+          <div style="display:flex;align-items:center;gap:6px">
+            <input id="sb-recv-pkg" type="number" min="0" step="0.01" placeholder="4.5" class="form-input" style="font-size:14px">
+            <span style="font-size:12px;color:var(--muted)">lbs</span>
+          </div>
+        </div>
+      </div>
+
+      <label class="label-sm" for="sb-recv-expiry">Expiration date <span style="font-weight:400;text-transform:none;font-size:10px">(optional)</span></label>
+      <input id="sb-recv-expiry" type="date" class="form-input" style="margin-bottom:16px">
+
+      <label class="label-sm" for="sb-recv-notes">Notes <span style="font-weight:400;text-transform:none;font-size:10px">supplier, batch #, etc.</span></label>
+      <input id="sb-recv-notes" type="text" placeholder="e.g. Sysco PO-1234" autocomplete="off" class="form-input">
     </div>
 
-    <div style="font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.5px;text-transform:uppercase;margin-bottom:6px">Package size <span style="font-weight:400;text-transform:none;font-size:10px">(optional — lbs per bag / case / unit · enables stock weeks tracking)</span></div>
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:18px">
-      <input id="sb-recv-pkg" type="number" min="0" step="0.01" placeholder="4.5"
-        style="width:90px;padding:11px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px">
-      <span style="font-size:13px;color:var(--muted)">lbs per unit</span>
+    <div class="modal-footer" style="justify-content:flex-end">
+      <button onclick="sbCloseReceiveModal()" class="btn btn-ghost">Cancel</button>
+      <button id="sb-recv-confirm" onclick="sbConfirmReceive()" class="btn btn-success btn-lg" style="flex:1">✓ Received → In Stock</button>
     </div>
+  </div>
+</div>
 
-    <div style="font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.5px;text-transform:uppercase;margin-bottom:6px">Expiration date <span style="font-weight:400;text-transform:none;font-size:10px">(optional)</span></div>
-    <input id="sb-recv-expiry" type="date"
-      style="width:100%;box-sizing:border-box;padding:11px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;margin-bottom:18px">
+<!-- ======== LEADERSHIP & SERVICE STANDARDS ======== -->
+<div class="page" id="page-leadership">
+  <div style="margin-bottom:14px">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px">
+      <div>
+        <h2 style="margin:0;font-family:'Playfair Display',serif;font-size:22px">🎓 Leadership &amp; Service Standards</h2>
+        <div style="font-size:12px;color:var(--muted);margin-top:2px">Build better managers, better employees, better customer experience</div>
+      </div>
+    </div>
+    <!-- Sub-tabs -->
+    <div style="display:flex;border-bottom:2px solid var(--border);margin-bottom:16px">
+      <button id="ls-tab-btn-standards" onclick="lsSetTab('standards')" style="padding:9px 18px;border:none;border-bottom:3px solid var(--navy);margin-bottom:-2px;background:none;color:var(--text);font-size:13px;font-weight:700;cursor:pointer">📋 Standards</button>
+      <button id="ls-tab-btn-observations" onclick="lsSetTab('observations')" style="padding:9px 18px;border:none;border-bottom:3px solid transparent;margin-bottom:-2px;background:none;color:var(--muted);font-size:13px;font-weight:600;cursor:pointer">👁 Observations</button>
+      <button id="ls-tab-btn-development" onclick="lsSetTab('development')" style="padding:9px 18px;border:none;border-bottom:3px solid transparent;margin-bottom:-2px;background:none;color:var(--muted);font-size:13px;font-weight:600;cursor:pointer">📚 Development</button>
+    </div>
+  </div>
 
-    <div style="font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.5px;text-transform:uppercase;margin-bottom:6px">Notes <span style="font-weight:400;text-transform:none;font-size:10px">(optional)</span></div>
-    <input id="sb-recv-notes" type="text" placeholder="supplier, batch #, notes…" autocomplete="off"
-      style="width:100%;box-sizing:border-box;padding:11px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;margin-bottom:22px">
+  <!-- STANDARDS TAB -->
+  <div id="ls-tab-standards">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
+      <select id="ls-std-cat-filter" onchange="lsRenderStandards()" style="padding:7px 10px;background:var(--surface2);border:1px solid var(--border);border-radius:4px;color:var(--text);font-size:13px">
+        <option value="">All Categories</option>
+        <option>Customer Engagement</option>
+        <option>Professional Conduct</option>
+        <option>Product Knowledge</option>
+        <option>Attentiveness</option>
+        <option>Cleanliness</option>
+        <option>Personal Conversations</option>
+        <option>Management Communication</option>
+        <option>Leading by Example</option>
+        <option>Employee Coaching</option>
+      </select>
+      <button onclick="lsOpenStdModal(null)" class="btn btn-primary btn-sm">+ Add Standard</button>
+    </div>
+    <div id="ls-std-body" style="display:flex;flex-direction:column;gap:4px"></div>
+  </div>
 
-    <div style="display:flex;gap:10px">
-      <button onclick="sbCloseReceiveModal()" style="flex:1;padding:13px;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:8px;font-size:13px;font-weight:700;cursor:pointer">Cancel</button>
-      <button id="sb-recv-confirm" onclick="sbConfirmReceive()" style="flex:2;padding:13px;background:#2a7d4f;border:none;color:#fff;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer">✓ Received → In Stock</button>
+  <!-- OBSERVATIONS TAB -->
+  <div id="ls-tab-observations" style="display:none">
+    <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:16px;margin-bottom:16px">
+      <div style="font-size:13px;font-weight:700;color:var(--text);margin-bottom:12px">📝 Submit Observation</div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div>
+          <label class="label-sm">Type</label>
+          <div style="display:flex;gap:12px;margin-top:4px">
+            <label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-size:13px"><input type="radio" name="ls-obs-type" value="positive" checked style="accent-color:#2a7d4f"> ✅ Positive</label>
+            <label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-size:13px"><input type="radio" name="ls-obs-type" value="coaching" style="accent-color:#c87a00"> 📌 Coaching Note</label>
+          </div>
+        </div>
+        <div>
+          <label class="label-sm" for="ls-obs-desc">Description *</label>
+          <textarea id="ls-obs-desc" rows="3" placeholder="What was observed? Be specific and factual…" class="form-input" style="resize:vertical;font-family:inherit;font-size:13px"></textarea>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <div style="flex:1;min-width:140px">
+            <label class="label-sm" for="ls-obs-std">Related Standard <span style="font-weight:400;font-size:10px">(optional)</span></label>
+            <select id="ls-obs-std" class="form-input" style="font-size:13px"></select>
+          </div>
+          <div style="flex:1;min-width:140px">
+            <label class="label-sm" for="ls-obs-assign">Assign to Manager <span style="font-weight:400;font-size:10px">(optional)</span></label>
+            <select id="ls-obs-assign" class="form-input" style="font-size:13px"></select>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:flex-end">
+          <button onclick="lsSubmitObs()" class="btn btn-primary">Submit Observation</button>
+        </div>
+      </div>
+    </div>
+    <div id="ls-obs-body" style="display:flex;flex-direction:column;gap:8px"></div>
+  </div>
+
+  <!-- DEVELOPMENT TAB -->
+  <div id="ls-tab-development" style="display:none">
+    <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:16px;margin-bottom:16px">
+      <div style="font-size:13px;font-weight:700;color:var(--text);margin-bottom:12px">📢 Post Weekly Topic</div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div>
+          <label class="label-sm" for="ls-dev-title">Topic Title *</label>
+          <input id="ls-dev-title" type="text" placeholder="e.g. Reading the room: when customers need space" class="form-input" style="font-size:13px">
+        </div>
+        <div>
+          <label class="label-sm" for="ls-dev-body-txt">Message <span style="font-weight:400;font-size:10px">(optional)</span></label>
+          <textarea id="ls-dev-body-txt" rows="3" placeholder="Additional context, coaching tip, or story…" class="form-input" style="resize:vertical;font-family:inherit;font-size:13px"></textarea>
+        </div>
+        <div style="display:flex;justify-content:flex-end">
+          <button onclick="lsPostTopic()" class="btn btn-primary">Post Topic</button>
+        </div>
+      </div>
+    </div>
+    <div id="ls-dev-body-list" style="display:flex;flex-direction:column;gap:10px"></div>
+  </div>
+
+  <!-- Edit Standard Modal -->
+  <div id="ls-std-modal" style="display:none;position:fixed;inset:0;z-index:9995;background:rgba(0,0,0,0.5);align-items:center;justify-content:center">
+    <div class="modal-card" style="width:min(560px,96vw);max-height:90vh;overflow-y:auto">
+      <div class="modal-header">
+        <div>
+          <div id="ls-std-modal-title" class="modal-title">Add Standard</div>
+          <div class="modal-subtitle">Define what excellence looks like</div>
+        </div>
+        <button onclick="lsCloseStdModal()" class="modal-close-btn">✕</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <div>
+            <label class="label-sm" for="ls-std-modal-cat">Category *</label>
+            <select id="ls-std-modal-cat" class="form-input" style="font-size:13px">
+              <option>Customer Engagement</option>
+              <option>Professional Conduct</option>
+              <option>Product Knowledge</option>
+              <option>Attentiveness</option>
+              <option>Cleanliness</option>
+              <option>Personal Conversations</option>
+              <option>Management Communication</option>
+              <option>Leading by Example</option>
+              <option>Employee Coaching</option>
+            </select>
+          </div>
+          <div>
+            <label class="label-sm" for="ls-std-modal-title-in">Title *</label>
+            <input id="ls-std-modal-title-in" type="text" placeholder="e.g. Greet every customer" class="form-input" style="font-size:13px">
+          </div>
+          <div>
+            <label class="label-sm" for="ls-std-modal-expected">What is Expected</label>
+            <textarea id="ls-std-modal-expected" rows="3" class="form-input" style="resize:vertical;font-family:inherit;font-size:13px" placeholder="Describe the standard behavior or expectation…"></textarea>
+          </div>
+          <div>
+            <label class="label-sm" for="ls-std-modal-why">Why It Matters</label>
+            <textarea id="ls-std-modal-why" rows="2" class="form-input" style="resize:vertical;font-family:inherit;font-size:13px" placeholder="Explain the purpose and impact…"></textarea>
+          </div>
+          <div>
+            <label class="label-sm" for="ls-std-modal-acceptable">Acceptable Example</label>
+            <textarea id="ls-std-modal-acceptable" rows="2" class="form-input" style="resize:vertical;font-family:inherit;font-size:13px" placeholder='e.g. "Good morning! What can I get for you today?"'></textarea>
+          </div>
+          <div>
+            <label class="label-sm" for="ls-std-modal-unacceptable">Unacceptable Example</label>
+            <textarea id="ls-std-modal-unacceptable" rows="2" class="form-input" style="resize:vertical;font-family:inherit;font-size:13px" placeholder="e.g. Continuing a personal conversation while a customer waits"></textarea>
+          </div>
+          <div>
+            <label class="label-sm" for="ls-std-modal-teach">How Managers Teach / Reinforce</label>
+            <textarea id="ls-std-modal-teach" rows="2" class="form-input" style="resize:vertical;font-family:inherit;font-size:13px" placeholder="e.g. Role-play during pre-shift; recognize publicly when done well…"></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer" style="justify-content:space-between">
+        <div>
+          <button id="ls-std-delete-btn" onclick="lsDeleteStd()" class="btn btn-danger btn-sm" style="display:none">🗑 Delete</button>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button onclick="lsCloseStdModal()" class="btn btn-secondary">Cancel</button>
+          <button onclick="lsSaveStd()" class="btn btn-primary">Save Standard</button>
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -3550,7 +3835,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.5.67';
+const APP_VERSION      = '2.5.74';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -4433,6 +4718,7 @@ function showPage(page) {
   if (page === 'yield') renderYieldPage();
   if (page === 'opening') renderOpeningPage();
   if (page === 'pricelib') renderSupplyBoard();
+  if (page === 'leadership') lsInitPage();
   if (page === 'staffboard') renderStaffBoard();
   if (page === 'doughtimer') { renderDoughTimer(); dtStartTick(); }
   if (page === 'weekplan') { renderWeekPlan(); wpInitGestures(); }
@@ -16758,6 +17044,11 @@ function freezerGenerateReport(freezerId) {
     }
   }
 
+  // QR payload: exact item list + left-column count encoded at print time
+  const leftItemCount = col1.filter(s => s.type === 'item').length;
+  const qrPayloadStr = JSON.stringify({ v: 1, fid, items: freezer.items, left: leftItemCount });
+  const qrJsonLiteral = JSON.stringify(qrPayloadStr).replace(/`/g, "'");
+
   const THEAD = `<thead><tr>
     <th class="item-h">Item</th>
     <th class="bod-h">BOD</th>
@@ -16846,8 +17137,16 @@ function freezerGenerateReport(freezerId) {
     <table>${THEAD}<tbody>${segsToRows(col1)}</tbody></table>
     <table>${THEAD}<tbody>${segsToRows(col2)}</tbody></table>
   </div>
-  <div class="footer">Bella's Bake Shop &nbsp;·&nbsp; ${freezer.name} &nbsp;·&nbsp; ${now} &nbsp;·&nbsp; Scan this sheet at end of day to update inventory</div>
-  <script>window.onload=()=>window.print()<\/script>
+  <div class="footer" style="display:flex;align-items:center;justify-content:space-between;text-align:left">
+    <span>Bella's Bake Shop &nbsp;·&nbsp; ${freezer.name} &nbsp;·&nbsp; ${now} &nbsp;·&nbsp; Scan at end of day to update inventory</span>
+    <span style="display:flex;align-items:center;gap:5px;flex-shrink:0;margin-left:12px">
+      <span style="font-size:6px;color:#bbb;text-align:center;line-height:1.4">Scan QR<br>to auto-detect<br>item list</span>
+      <canvas id="qr-canvas" width="68" height="68"></canvas>
+    </span>
+  </div>
+  <script>var __qrD=${qrJsonLiteral};<\/script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"><\/script>
+  <script>window.onload=function(){if(window.QRCode&&window.QRCode.toCanvas){QRCode.toCanvas(document.getElementById('qr-canvas'),__qrD,{width:68,margin:1},function(){window.print();});}else{window.print();}};<\/script>
   </body></html>`;
 
   // Stamp last-printed snapshot so scan button can warn if items changed
@@ -16922,15 +17221,31 @@ function freezerScanFileChosen(event) {
   const file = event.target.files && event.target.files[0];
   event.target.value = ''; // allow re-selecting the same file later
   if (!file) return;
-  freezerScanDownscale(file).then(base64 => {
-    freezerScanRun(_activeFreezer, base64);
-  }).catch(e => {
-    alert('Could not read that photo: ' + e.message);
+  freezerEnsureJsQR().then(function() {
+    freezerScanDownscale(file).then(function(result) {
+      freezerScanRun(_activeFreezer, result.base64, result.qrPayload);
+    }).catch(function(e) {
+      alert('Could not read that photo: ' + e.message);
+    });
+  });
+}
+
+// Lazy-load jsQR from CDN so the main bundle stays small.
+function freezerEnsureJsQR() {
+  return new Promise(function(resolve) {
+    if (window.jsQR) { resolve(); return; }
+    var s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';
+    s.onload = resolve;
+    s.onerror = resolve; // non-fatal if CDN is unavailable
+    document.head.appendChild(s);
   });
 }
 
 // Downscale + compress the photo client-side (max ~1600px, JPEG ~0.8) so the
 // callable payload stays small regardless of the phone's native photo size.
+// Also attempts to decode any QR code present (self-describing sheet).
+// Resolves with { base64, qrPayload } where qrPayload may be null.
 function freezerScanDownscale(file) {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -16946,7 +17261,25 @@ function freezerScanDownscale(file) {
       canvas.height = Math.round(img.height * scale);
       const ctx = canvas.getContext('2d');
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      resolve(canvas.toDataURL('image/jpeg', 0.8).split(',')[1]); // strip data: prefix
+
+      let qrPayload = null;
+      try {
+        if (window.jsQR) {
+          const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const code = window.jsQR(imgData.data, canvas.width, canvas.height);
+          if (code && code.data) {
+            const parsed = JSON.parse(code.data);
+            if (parsed && parsed.v === 1 && Array.isArray(parsed.items) && parsed.items.length > 0) {
+              qrPayload = parsed;
+            }
+          }
+        }
+      } catch (e) { /* QR decode failure is non-fatal */ }
+
+      resolve({
+        base64: canvas.toDataURL('image/jpeg', 0.8).split(',')[1],
+        qrPayload
+      });
     };
     reader.readAsDataURL(file);
   });
@@ -16960,10 +17293,16 @@ function freezerScanSetBtnState(loading) {
   btn.style.opacity = loading ? '0.6' : '1';
 }
 
-function freezerScanRun(freezerId, imageBase64) {
+function freezerScanRun(freezerId, imageBase64, qrPayload) {
   freezerScanSetBtnState(true);
   const scanFreezerSheet = _fbFunctions.httpsCallable('scanFreezerSheet');
-  scanFreezerSheet({ freezerId, imageBase64 })
+  const callData = { freezerId, imageBase64 };
+  if (qrPayload && Array.isArray(qrPayload.items) && qrPayload.items.length > 0) {
+    callData.printedItems = qrPayload.items;
+    if (typeof qrPayload.left === 'number') callData.printedLeft = qrPayload.left;
+    console.info('freezerScanRun: QR decoded — using sheet-embedded item list (' + qrPayload.items.length + ' items)');
+  }
+  scanFreezerSheet(callData)
     .then(res => {
       freezerScanSetBtnState(false);
       freezerApplyScanResults(freezerId, res.data.results || []);
@@ -24484,7 +24823,7 @@ function wpPrintBakerChecklists(dayData, dateStr) {
 }
 
 // SOURCE: sync.js
-const FB_SYNC_KEYS = new Set(["bk_staff","bk_recipes","bk_standing_tasks","bk_role_slots","bk_freezer_defs","bk_ing_defs","bk_cl_defs_opening","bk_cl_defs_closing","bk_cl_defs_baker","bk_side_tasks","bk_dough_recipes","bk_sandwich_recipes","bk_sg_recipes","bk_shift_templates","bk_display_defs","bk_channels","bk_ing_lib","bk_price_lib","bk_freezer","bk_freezer_pars","bk_freezer_last_submit","bk_freezer_last_scan","bk_ingredients","bk_ing_last_submit","bk_cl_state_opening","bk_cl_state_closing","bk_cl_state_baker","bk_cl_log_opening","bk_cl_log_closing","bk_cl_log_baker","bk_eod_log","bk_eod_locations","bk_side_task_log","bk_staff_board","bk_alert","bk_dough_batches","bk_week_plan","bk_display_log","bk_inv_state","bk_orders_state","bk_order_batches","bk_ingredient_status","bk_custom_ingredients","bk_hidden_ingredients","bk_prep_status","bk_custom_prep_items","bk_hidden_prep_items","bk_daily_sel","bk_weekly_buffers","bk_weekly_confirmed","bk_levain_pool","bk_closed_days","bk_dough_pool","bk_today_tasks","bk_crew_shifts","bk_vis_blocks","bk_vis_checks","bk_tl_templates","bk_supply_board","bk_restock_requests","bk_hub_state"]);
+const FB_SYNC_KEYS = new Set(["bk_staff","bk_recipes","bk_standing_tasks","bk_role_slots","bk_freezer_defs","bk_ing_defs","bk_cl_defs_opening","bk_cl_defs_closing","bk_cl_defs_baker","bk_side_tasks","bk_dough_recipes","bk_sandwich_recipes","bk_sg_recipes","bk_shift_templates","bk_display_defs","bk_channels","bk_ing_lib","bk_price_lib","bk_freezer","bk_freezer_pars","bk_freezer_last_submit","bk_freezer_last_scan","bk_ingredients","bk_ing_last_submit","bk_cl_state_opening","bk_cl_state_closing","bk_cl_state_baker","bk_cl_log_opening","bk_cl_log_closing","bk_cl_log_baker","bk_eod_log","bk_eod_locations","bk_side_task_log","bk_staff_board","bk_alert","bk_dough_batches","bk_week_plan","bk_display_log","bk_inv_state","bk_orders_state","bk_order_batches","bk_ingredient_status","bk_custom_ingredients","bk_hidden_ingredients","bk_prep_status","bk_custom_prep_items","bk_hidden_prep_items","bk_daily_sel","bk_weekly_buffers","bk_weekly_confirmed","bk_levain_pool","bk_closed_days","bk_dough_pool","bk_today_tasks","bk_crew_shifts","bk_vis_blocks","bk_vis_checks","bk_tl_templates","bk_supply_board","bk_restock_requests","bk_hub_state","bk_standards","bk_observations","bk_dev_topics"]);
 const _ls = { set: localStorage.setItem.bind(localStorage), get: localStorage.getItem.bind(localStorage) };
 let _fbDb = null, _fbFunctions = null, _fbLastSync = null;
 let _squareSyncLog = null; // last Square push result loaded from Firestore
@@ -26549,11 +26888,25 @@ function sbRcvShowSupplier(name) {
 
 let _sbStagedPhotos = []; // [{base64, mimeType, thumb}]
 
+function sbGetKnownMappings(supplierHint) {
+  if (!supplierHint) return [];
+  const allMappings = smLoad();
+  const normHint = smNorm(supplierHint);
+  return Object.entries(allMappings)
+    .filter(([k]) => k.startsWith(normHint + '::'))
+    .map(([k, v]) => ({ description: k.split('::').slice(1).join('::'), ingredientName: v.ingredientName || '' }))
+    .filter(m => m.ingredientName)
+    .slice(0, 60); // cap at 60 to keep prompt size reasonable
+}
+
 function sbReceiveDelivery() {
   if (!_fbFunctions) { alert('Cloud sync isn\'t connected — can\'t reach the scan service.'); return; }
   _sbStagedPhotos = [];
+  var hintEl = document.getElementById('sb-stage-supplier-hint');
+  if (hintEl) hintEl.value = '';
   sbStageRender();
   document.getElementById('sb-photo-stage').style.display = 'flex';
+  setTimeout(function() { var e = document.getElementById('sb-stage-supplier-hint'); if (e) e.focus(); }, 60);
 }
 
 function sbStageAddPhoto() {
@@ -26607,23 +26960,29 @@ function sbStageCancel() {
 
 function sbStageScan() {
   if (!_sbStagedPhotos.length) return;
+  const supplierHint = ((document.getElementById('sb-stage-supplier-hint') || {}).value || '').trim();
+  const knownMappings = sbGetKnownMappings(supplierHint);
   document.getElementById('sb-photo-stage').style.display = 'none';
+  if (supplierHint) sbRcvShowSupplier(supplierHint);
   if (_sbStagedPhotos.length === 1) {
-    sbRcvRun(_sbStagedPhotos[0].base64, _sbStagedPhotos[0].mimeType);
+    sbRcvRun(_sbStagedPhotos[0].base64, _sbStagedPhotos[0].mimeType, supplierHint, knownMappings);
   } else {
-    sbRcvRunMulti(_sbStagedPhotos);
+    sbRcvRunMulti(_sbStagedPhotos, supplierHint, knownMappings);
   }
   _sbStagedPhotos = [];
 }
 
-function sbRcvRunMulti(photos) {
+function sbRcvRunMulti(photos, supplierHint, knownMappings) {
   document.getElementById('sb-delivery-scan-modal').style.display = 'flex';
   document.getElementById('sb-rcv-loading').style.display = 'block';
   document.getElementById('sb-rcv-rows').style.display = 'none';
   document.getElementById('sb-rcv-subtitle').textContent = `Analyzing ${photos.length} receipt photos…`;
-  sbRcvShowSupplier('');
-  _fbFunctions.httpsCallable('parseReceipt')({ images: photos.map(p => ({ imageBase64: p.base64, mimeType: p.mimeType })) })
-    .then(sbRcvHandleResult).catch(sbRcvHandleError);
+  if (!supplierHint) sbRcvShowSupplier('');
+  _fbFunctions.httpsCallable('parseReceipt')({
+    images: photos.map(p => ({ imageBase64: p.base64, mimeType: p.mimeType })),
+    supplierHint: supplierHint || '',
+    knownMappings: knownMappings || [],
+  }).then(sbRcvHandleResult).catch(sbRcvHandleError);
 }
 
 function sbRcvHandleResult(res) {
@@ -26646,14 +27005,17 @@ function sbRcvHandleError(e) {
   document.getElementById('sb-rcv-rows').innerHTML = `<div style="color:var(--danger);font-size:13px;padding:8px">${e.message || 'Unknown error'}</div>`;
 }
 
-function sbRcvRun(imageBase64, mimeType) {
+function sbRcvRun(imageBase64, mimeType, supplierHint, knownMappings) {
   document.getElementById('sb-delivery-scan-modal').style.display = 'flex';
   document.getElementById('sb-rcv-loading').style.display = 'block';
   document.getElementById('sb-rcv-rows').style.display = 'none';
   document.getElementById('sb-rcv-subtitle').textContent = 'Analyzing invoice…';
-  sbRcvShowSupplier('');
-  _fbFunctions.httpsCallable('parseReceipt')({ imageBase64, mimeType })
-    .then(sbRcvHandleResult).catch(sbRcvHandleError);
+  if (!supplierHint) sbRcvShowSupplier('');
+  _fbFunctions.httpsCallable('parseReceipt')({
+    imageBase64, mimeType,
+    supplierHint: supplierHint || '',
+    knownMappings: knownMappings || [],
+  }).then(sbRcvHandleResult).catch(sbRcvHandleError);
 }
 
 function sbRcvItemTotalGrams(item) {
@@ -26878,6 +27240,13 @@ function sbRcvBuildMatches(items) {
       if (item.itemCode) {
         const codeMatch = all.find(e => e.type !== 'overhead' && e.itemCode && e.itemCode === item.itemCode);
         if (codeMatch) { entry = codeMatch; matchConfidence = 'code'; }
+      }
+      if (!entry && _sbRcvSupplier && item.name) {
+        const smResult = smLookup(_sbRcvSupplier, item.name);
+        if (smResult) {
+          const smEntry = all.find(e => String(e.id) === String(smResult.ingredientId));
+          if (smEntry) { entry = smEntry; matchConfidence = 'supplier_map'; }
+        }
       }
       if (!entry) { const r = plScanMatchEntryWithConfidence(item.name); entry = r.entry; matchConfidence = r.confidence; }
     } else {
@@ -27141,8 +27510,12 @@ function sbRcvApply() {
   }
 
   const sb = sbLoad();
-  let received = 0, priceUpdates = 0;
+  let received = 0, priceUpdates = 0, unitConflicts = [];
   _sbRcvMatches.forEach(m => {
+    // Unmatched non-food, non-overhead items → queue for later resolution
+    if (!m.isLikelyNonFood && !m.entry && !m.isAdding) {
+      umqAdd(m.receiptItem, _sbRcvSupplier);
+    }
     if (m.included && m.entry) {
       const id = String(m.entry.id);
       const existing = sb[id] || {};
@@ -27159,19 +27532,35 @@ function sbRcvApply() {
           returnAt: Date.now(),
         };
       } else {
-        // Active lot update (normal path)
+        // Active lot — additive: add received qty to existing on-hand
+        var rcvQty = parseFloat(m.qtyVal) || 0;
+        var rcvUnit = m.unitVal || '';
+        var curQty = parseFloat(existing.onHandQty) || 0;
+        var curUnit = existing.onHandUnit || rcvUnit;
+        var finalQty = m.qtyVal, finalUnit = rcvUnit;
+        if (curQty > 0 && curUnit && rcvQty > 0) {
+          var addR = ucAdd(curQty, curUnit, rcvQty, rcvUnit);
+          if (addR) { finalQty = String(Math.round(addR.qty * 1000) / 1000); finalUnit = addR.unit; }
+          else {
+            unitConflicts.push(m.entry.name + ' (' + curUnit + ' vs ' + rcvUnit + ')');
+            return; // skip — never replace existing inventory on unit mismatch
+          }
+        }
         sb[id] = {
           ...existing,
           status: 'in_stock',
-          onHandQty: m.qtyVal,
-          onHandUnit: m.unitVal,
+          onHandQty: finalQty,
+          onHandUnit: finalUnit,
           expiry: m.expiry || existing.expiry || '',
           returnBy: sbGetCurrentUser().name,
           returnRole: sbGetCurrentUser().role,
           returnAt: Date.now(),
         };
+        sbEvalAutoStatus(id, sb);
       }
       received++;
+      // Record supplier mapping so future deliveries auto-match
+      if (_sbRcvSupplier && m.receiptItem.name) smRecord(_sbRcvSupplier, m.receiptItem.name, m.entry.id, m.entry.name);
       // Save pack size — per-supplier if supplier known, else root-level
       if (m.receiptItem.unitsPerCase) {
         const allPl = plGetAll();
@@ -27226,9 +27615,13 @@ function sbRcvApply() {
   forceSaveKeys(['bk_price_lib']);
   sbRcvClose();
   renderSupplyBoard();
+  sbUpdateUnmatchedBadge();
   const msg = [`✓ ${received} item${received !== 1 ? 's' : ''} marked as received`];
   if (priceUpdates) msg.push(`${priceUpdates} price${priceUpdates !== 1 ? 's' : ''} updated`);
-  alert(msg.join(' · '));
+  if (unitConflicts.length) msg.push(`⚠ ${unitConflicts.length} skipped (unit mismatch): ${unitConflicts.join(', ')}`);
+  const umqCount = umqPendingCount();
+  if (umqCount > 0) msg.push(`${umqCount} unmatched item${umqCount !== 1 ? 's' : ''} queued for review`);
+  alert(msg.join('\n'));
 }
 
 function sbRcvClose() {
@@ -28041,14 +28434,7 @@ function sbGetOnHandGrams(item, entry) {
   if (!entry || entry.onHandQty === undefined || entry.onHandQty === '') return null;
   var qty = parseFloat(entry.onHandQty);
   if (isNaN(qty) || qty <= 0) return null;
-  var unit = (entry.onHandUnit || '').toLowerCase().trim();
-  if (!unit || unit === 'g' || unit === 'gram' || unit === 'grams') return qty;
-  if (unit === 'kg') return qty * 1000;
-  if (unit === 'lbs' || unit === 'lb' || unit === 'pound' || unit === 'pounds') return qty * 453.592;
-  if (unit === 'oz' || unit === 'ounce' || unit === 'ounces') return qty * 28.3495;
-  var cwg = parseFloat(item.caseWeightGrams) || 0;
-  if (cwg > 0) return qty * cwg;
-  return null;
+  return ucToGrams(qty, entry.onHandUnit, item);
 }
 
 function sbGetWeeklyGrams(itemId) {
@@ -28066,12 +28452,8 @@ function sbGetWeeklyGrams(itemId) {
         var qty = parseFloat(ing.quantity) || 0;
         if (!qty) return;
         var unit = (ing.unit || 'g').toLowerCase().trim();
-        var grams;
-        if (!unit || unit === 'g' || unit === 'gram' || unit === 'grams') grams = qty;
-        else if (unit === 'kg') grams = qty * 1000;
-        else if (unit === 'lbs' || unit === 'lb') grams = qty * 453.592;
-        else if (unit === 'oz') grams = qty * 28.3495;
-        else grams = qty;
+        var grams = ucToGrams(qty, unit, null);
+        if (grams === null) grams = qty; // unknown unit — treat as grams (recipe fallback)
         var k = String(lib.id);
         _sbConsumCache[k] = (_sbConsumCache[k] || 0) + grams * weeklyBatches;
       });
@@ -28136,6 +28518,184 @@ function sbReturnToStock(itemId) {
 var _sbReceiveItemId = null;
 var _sbLastTap = { id: null, t: 0 };
 
+// ======== UNIT CONVERSION ENGINE ========
+// All conversions to base units: weight→grams, volume→ml, count→each
+var UC_W = {g:1,gram:1,grams:1,kg:1000,kilogram:1000,kilograms:1000,oz:28.3495,ounce:28.3495,ounces:28.3495,lb:453.592,lbs:453.592,pound:453.592,pounds:453.592};
+var UC_V = {ml:1,milliliter:1,milliliters:1,l:1000,liter:1000,liters:1000,'fl oz':29.5735,'fluid oz':29.5735,qt:946.353,quart:946.353,quarts:946.353,gal:3785.41,gallon:3785.41,gallons:3785.41};
+var UC_C = {each:1,unit:1,units:1,piece:1,pieces:1,item:1,items:1,dozen:12,doz:12,dozens:12,cs:1,case:1,cases:1,bottle:1,bottles:1,bag:1,bags:1,pkg:1,pack:1,packs:1,package:1,packages:1,box:1,boxes:1,jug:1,jugs:1,can:1,cans:1,tub:1,tubs:1,block:1,blocks:1,jar:1,jars:1,bucket:1,buckets:1,bundle:1,bundles:1,container:1,containers:1};
+
+function ucType(unit) {
+  var u = (unit||'').toLowerCase().trim();
+  if (UC_W[u]!==undefined) return 'weight';
+  if (UC_V[u]!==undefined) return 'volume';
+  if (UC_C[u]!==undefined) return 'count';
+  return null;
+}
+function ucToBase(qty, unit) {
+  var u = (unit||'').toLowerCase().trim(), q = parseFloat(qty)||0;
+  if (UC_W[u]!==undefined) return {value:q*UC_W[u], type:'weight'};
+  if (UC_V[u]!==undefined) return {value:q*UC_V[u], type:'volume'};
+  if (UC_C[u]!==undefined) return {value:q*UC_C[u], type:'count'};
+  return null;
+}
+function ucAdd(qty1, unit1, qty2, unit2) {
+  var b1 = ucToBase(qty1, unit1), b2 = ucToBase(qty2, unit2);
+  if (!b1||!b2||b1.type!==b2.type) return null;
+  var total = b1.value + b2.value;
+  var u = (unit1||'').toLowerCase().trim();
+  var div = b1.type==='weight'?UC_W[u]:b1.type==='volume'?UC_V[u]:UC_C[u];
+  return {qty: total/(div||1), unit: unit1, type: b1.type, baseValue: total};
+}
+function ucConvert(qty, fromUnit, toUnit) {
+  var b = ucToBase(qty, fromUnit); if (!b) return null;
+  var u = (toUnit||'').toLowerCase().trim();
+  var t = ucType(toUnit); if (!t||t!==b.type) return null;
+  var div = t==='weight'?UC_W[u]:t==='volume'?UC_V[u]:UC_C[u];
+  return b.value/(div||1);
+}
+function ucFmt(qty, unit) {
+  var q = parseFloat(qty); if (isNaN(q)) return '';
+  var s = q%1===0 ? String(q) : (Math.abs(q)<10 ? q.toFixed(2) : q.toFixed(1));
+  return s.replace(/\.?0+$/,'') + (unit?' '+unit:'');
+}
+function ucToGrams(qty, unit, item) {
+  var b = ucToBase(qty, unit);
+  if (b&&b.type==='weight') return b.value;
+  if (b&&b.type==='count') {
+    var cwg = item&&parseFloat(item.caseWeightGrams); if (cwg>0) return b.value*cwg;
+    var u=(unit||'').toLowerCase();
+    if (u==='dozen'||u==='doz'||u==='dozens') return (parseFloat(qty)||0)*12*50; // eggs ~50g each
+  }
+  return null;
+}
+function ucToMl(qty, unit) {
+  var b = ucToBase(qty, unit);
+  return (b&&b.type==='volume') ? b.value : null;
+}
+// ======== END UNIT CONVERSION ENGINE ========
+
+// ======== SUPPLIER MAPPING SYSTEM ========
+var SM_KEY = 'bk_supplier_mappings';
+function smLoad() { try { return JSON.parse(localStorage.getItem(SM_KEY)||'{}'); } catch(e) { return {}; } }
+function smSave(d) { localStorage.setItem(SM_KEY, JSON.stringify(d)); }
+function smNorm(s) { return (s||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim(); }
+function smMapKey(supplier, description) { return smNorm(supplier)+'::'+smNorm(description); }
+function smLookup(supplier, description) {
+  if (!supplier||!description) return null;
+  return smLoad()[smMapKey(supplier, description)] || null;
+}
+function smRecord(supplier, description, ingredientId, ingredientName, packSize) {
+  if (!supplier||!description||!ingredientId) return;
+  var d = smLoad(); var k = smMapKey(supplier, description); var ex = d[k]||{};
+  d[k] = { ingredientId:ingredientId, ingredientName:ingredientName||ex.ingredientName||'', supplier:supplier, description:description, packSize:packSize||ex.packSize||null, confirmedCount:(ex.confirmedCount||0)+1, lastConfirmedAt:Date.now() };
+  smSave(d);
+}
+// ======== END SUPPLIER MAPPING SYSTEM ========
+
+// ======== UNMATCHED ITEMS QUEUE ========
+var UMQ_KEY = 'bk_unmatched_queue';
+function umqLoad() { try { return JSON.parse(localStorage.getItem(UMQ_KEY)||'{"items":[]}'); } catch(e) { return {items:[]}; } }
+function umqSave(d) { localStorage.setItem(UMQ_KEY, JSON.stringify(d)); }
+function umqAdd(receiptItem, supplier) {
+  var q = umqLoad();
+  q.items.push({ id:'umq'+Date.now()+Math.random().toString(36).slice(2,5), receiptItem:receiptItem, supplier:supplier||'', receivedAt:Date.now(), status:'pending' });
+  umqSave(q);
+}
+function umqPendingCount() { return umqLoad().items.filter(function(i){return i.status==='pending';}).length; }
+function umqSkip(id) {
+  var q=umqLoad(); var item=q.items.find(function(i){return i.id===id;});
+  if (item) { item.status='skipped'; umqSave(q); sbRenderUnmatchedModal(); sbUpdateUnmatchedBadge(); }
+}
+function umqResolveMatch(id, ingredientId) {
+  var q=umqLoad(); var item=q.items.find(function(i){return i.id===id;});
+  if (!item) return;
+  var all=plGetAll(); var ing=all.find(function(e){return String(e.id)===String(ingredientId);});
+  if (!ing) return;
+  var data=sbLoad(); var key=String(ingredientId); var existing=data[key]||{};
+  var rcvQty=parseFloat(item.receiptItem.quantity)||0; var rcvUnit=item.receiptItem.unit||'';
+  var curQty=parseFloat(existing.onHandQty)||0; var curUnit=existing.onHandUnit||rcvUnit;
+  var finalQty=String(rcvQty), finalUnit=rcvUnit;
+  if (curQty>0 && curUnit && rcvQty>0) {
+    var addR=ucAdd(curQty,curUnit,rcvQty,rcvUnit);
+    if (addR) { finalQty=String(Math.round(addR.qty*1000)/1000); finalUnit=addR.unit; }
+    else { alert('Unit mismatch: existing is "'+curUnit+'", received is "'+rcvUnit+'". Correct the unit in the queue item first.'); return; }
+  }
+  data[key]={...existing, status:'in_stock', onHandQty:finalQty, onHandUnit:finalUnit, returnAt:Date.now()};
+  sbSave(data); forceSaveKeys(['bk_supply_board']);
+  if (item.supplier && item.receiptItem.name) smRecord(item.supplier, item.receiptItem.name, ingredientId, ing.name, null);
+  item.status='resolved'; item.resolvedIngredientId=ingredientId; item.resolvedAt=Date.now();
+  umqSave(q);
+  sbRenderUnmatchedModal(); sbUpdateUnmatchedBadge(); renderSupplyBoard();
+}
+function sbUpdateUnmatchedBadge() {
+  var n=umqPendingCount(); var el=document.getElementById('sb-unmatched-badge');
+  if (!el) return;
+  if (n>0) { el.style.display=''; el.textContent='🔍 '+n+' unmatched'; }
+  else { el.style.display='none'; }
+}
+var _umqSel = {};
+function sbOpenUnmatchedModal() {
+  var el=document.getElementById('sb-unmatched-modal'); if (el) { el.style.display='flex'; sbRenderUnmatchedModal(); }
+}
+function sbCloseUnmatchedModal() {
+  var el=document.getElementById('sb-unmatched-modal'); if (el) el.style.display='none';
+}
+function sbRenderUnmatchedModal() {
+  var q=umqLoad();
+  var pending=q.items.filter(function(i){return i.status==='pending';});
+  var resolved=q.items.filter(function(i){return i.status==='resolved';});
+  var metaEl=document.getElementById('sb-umq-meta');
+  if (metaEl) metaEl.textContent=pending.length+' pending'+(resolved.length?' · '+resolved.length+' resolved':'');
+  var listEl=document.getElementById('sb-umq-list'); if (!listEl) return;
+  if (!pending.length) { listEl.innerHTML='<div style="text-align:center;padding:32px;color:var(--muted)">✓ All items resolved</div>'; return; }
+  listEl.innerHTML=pending.map(function(item) {
+    var date=new Date(item.receivedAt).toLocaleDateString('en-US',{month:'short',day:'numeric'});
+    var ri=item.receiptItem;
+    var qtyStr=ri.quantity?(ri.quantity+(ri.unit?' '+ri.unit:'')):'';
+    return '<div id="umq-row-'+item.id+'" style="border:1px solid var(--border);border-radius:8px;padding:14px;margin-bottom:10px">'+
+      '<div style="font-size:14px;font-weight:700;color:var(--text);margin-bottom:2px">'+(ri.name||'Unknown')+'</div>'+
+      '<div style="font-size:11px;color:var(--muted);margin-bottom:10px">'+(item.supplier||'Unknown supplier')+' · '+date+(qtyStr?' · '+qtyStr:'')+(ri.price!=null?' · $'+Number(ri.price).toFixed(2):'')+'</div>'+
+      '<div style="position:relative;margin-bottom:6px">'+
+        '<input type="text" placeholder="Search ingredients to match…" oninput="sbUmqSearch(this,\''+item.id+'\')" style="width:100%;box-sizing:border-box;padding:8px 10px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:13px">'+
+        '<div id="umq-results-'+item.id+'" style="display:none;position:absolute;top:100%;left:0;right:0;background:var(--surface);border:1px solid var(--border);border-radius:6px;max-height:160px;overflow-y:auto;z-index:10;margin-top:2px;box-shadow:0 4px 16px rgba(0,0,0,0.2)"></div>'+
+      '</div>'+
+      '<div id="umq-sel-'+item.id+'" style="font-size:12px;color:var(--accent);min-height:16px;margin-bottom:10px;font-weight:600"></div>'+
+      '<div style="display:flex;gap:6px;flex-wrap:wrap">'+
+        '<button onclick="sbUmqConfirmMatch(\''+item.id+'\')" style="padding:7px 14px;background:#2a7d4f;color:#fff;border:none;border-radius:5px;font-size:12px;font-weight:700;cursor:pointer">✓ Match to Ingredient</button>'+
+        '<button onclick="sbUmqNewIng(\''+item.id+'\')" style="padding:7px 12px;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:5px;font-size:12px;cursor:pointer">+ New Ingredient</button>'+
+        '<button onclick="sbUmqSkip(\''+item.id+'\')" style="padding:7px 12px;background:none;border:1px solid var(--border);color:var(--muted);border-radius:5px;font-size:12px;cursor:pointer">Skip</button>'+
+      '</div>'+
+    '</div>';
+  }).join('');
+}
+function sbUmqSearch(input, itemId) {
+  var q=(input.value||'').toLowerCase().trim();
+  var resultsEl=document.getElementById('umq-results-'+itemId); if (!resultsEl) return;
+  if (!q) { resultsEl.style.display='none'; return; }
+  var matches=plGetAll().filter(function(e){return e.type!=='overhead'&&e.name.toLowerCase().indexOf(q)>=0;}).slice(0,8);
+  if (!matches.length) { resultsEl.style.display='none'; return; }
+  resultsEl.style.display='';
+  resultsEl.innerHTML=matches.map(function(e){
+    return '<div onclick="sbUmqSelect(\''+itemId+'\','+e.id+',\''+e.name.replace(/'/g,'&#39;')+'\')" '+
+      'style="padding:8px 12px;cursor:pointer;font-size:13px;border-bottom:1px solid var(--border)44" '+
+      'onmouseover="this.style.background=\'var(--surface2)\'" onmouseout="this.style.background=\'\'">'+
+      '<b>'+e.name+'</b> <span style="color:var(--muted);font-size:11px">'+e.cat+'</span></div>';
+  }).join('');
+}
+function sbUmqSelect(itemId, ingredientId, ingredientName) {
+  _umqSel[itemId]=ingredientId;
+  var selEl=document.getElementById('umq-sel-'+itemId); if (selEl) selEl.textContent='→ '+ingredientName;
+  var resultsEl=document.getElementById('umq-results-'+itemId); if (resultsEl) resultsEl.style.display='none';
+}
+function sbUmqConfirmMatch(itemId) {
+  var ingredientId=_umqSel[itemId]; if (!ingredientId) { alert('Select an ingredient first by typing in the search box.'); return; }
+  umqResolveMatch(itemId, ingredientId);
+}
+function sbUmqNewIng(itemId) {
+  sbCloseUnmatchedModal(); showPage('supply-list'); setTimeout(function(){ plOpenEdit(null); },100);
+}
+// ======== END UNMATCHED ITEMS QUEUE ========
+
 var _sbWtUnits = {lbs:453.592,lb:453.592,pound:453.592,pounds:453.592,kg:1000,kilogram:1000,kilograms:1000,oz:28.3495,ounce:28.3495,ounces:28.3495,g:1,gram:1,grams:1};
 var _sbVolUnits = {gal:3785,gallon:3785,gallons:3785,qt:946,quart:946,quarts:946,l:1000,liter:1000,liters:1000,ml:1};
 var _sbCntUnits = {doz:672,dozen:672,dozens:672};
@@ -28193,19 +28753,32 @@ function sbSmartQtyInput() {
   var uInfo = parsed ? sbRecvUnitInfo(parsed.unit, parsed.pkgLbs, cwg) : null;
   if (labelEl) labelEl.textContent = uInfo ? uInfo.priceLabel : 'per lb';
   if (!previewEl) return;
-  if (!parsed || !raw.trim()) { previewEl.textContent = ''; return; }
-  var preview = parsed.qty + (parsed.unit ? ' ' + parsed.unit : '');
+  if (!parsed || !raw.trim()) { previewEl.textContent = ''; previewEl.style.color = '#4a9c6e'; return; }
+  var preview = ucFmt(parsed.qty, parsed.unit);
   if (parsed.pkgLbs !== null) {
     var totalLbs = parsed.qty * parsed.pkgLbs;
-    preview += ' · ' + parsed.pkgLbs.toFixed(1) + ' lbs each · ' + totalLbs.toFixed(1) + ' lbs total';
+    var totalG = totalLbs * 453.592;
+    preview += ' · ' + parsed.pkgLbs.toFixed(2).replace(/\.?0+$/,'') + ' lbs each · ' + ucFmt(totalG >= 1000 ? totalG/1000 : totalG, totalG >= 1000 ? 'kg' : 'g') + ' total';
   } else {
-    var u2 = (parsed.unit || '').toLowerCase();
-    if (_sbWtUnits[u2]) {
-      var grams = parsed.qty * _sbWtUnits[u2];
-      preview += ' → ' + (grams / 1000).toFixed(2) + ' kg';
-    } else if (_sbVolUnits[u2]) {
-      preview += ' → ~' + (_sbVolUnits[u2] * parsed.qty / 1000).toFixed(1) + 'L';
+    var b = ucToBase(parsed.qty, parsed.unit);
+    if (b && b.type === 'weight' && b.value >= 1000) preview += ' = ' + ucFmt(b.value/1000, 'kg');
+    else if (b && b.type === 'volume' && b.value >= 1000) preview += ' = ' + ucFmt(b.value/1000, 'L');
+  }
+  // Additive preview — show on-hand + receiving = total
+  var exEntry = _sbReceiveItemId ? (sbLoad()[_sbReceiveItemId] || {}) : {};
+  var exQty = parseFloat(exEntry.onHandQty), exUnit = exEntry.onHandUnit || '';
+  var hasActiveLot = exQty > 0 && exEntry.expiry;
+  if (!hasActiveLot && !isNaN(exQty) && exQty > 0 && exUnit && parsed.qty) {
+    var added = ucAdd(exQty, exUnit, parsed.qty, parsed.unit || exUnit);
+    if (added) {
+      preview += '  ·  ' + ucFmt(exQty, exUnit) + ' on hand + ' + ucFmt(parsed.qty, parsed.unit) + ' = ' + ucFmt(added.qty, added.unit) + ' total';
+      previewEl.style.color = '#5a9acc';
+    } else {
+      preview += '  ·  ' + ucFmt(exQty, exUnit) + ' on hand (⚠ unit mismatch — fix before saving)';
+      previewEl.style.color = '#c87a4a';
     }
+  } else {
+    previewEl.style.color = '#4a9c6e';
   }
   previewEl.textContent = '→ ' + preview;
 }
@@ -28220,11 +28793,36 @@ function sbOpenReceiveModal(itemId) {
   var entry = data[String(itemId)] || {};
   var isInStock = !entry.status || entry.status === 'in_stock';
   var labelEl = document.getElementById('sb-recv-label');
-  if (labelEl) labelEl.textContent = isInStock ? '✏️ Update' : '📦 Received';
+  if (labelEl) labelEl.textContent = isInStock ? 'Update Stock' : 'Receive Delivery';
   var nameEl = document.getElementById('sb-recv-name');
   if (nameEl) nameEl.textContent = item.name;
   var metaEl = document.getElementById('sb-recv-meta');
-  if (metaEl) metaEl.textContent = item.cat + (item.pricePerGram > 0 ? ' · currently $' + (item.pricePerGram * 453.592).toFixed(2) + '/lb' : '');
+  var metaParts = [item.cat];
+  if (item.pricePerGram > 0) metaParts.push('$' + (item.pricePerGram * 453.592).toFixed(2) + '/lb');
+  var par = parseFloat(entry.par);
+  if (!isNaN(par) && par > 0) {
+    var onHand = parseFloat(entry.onHandQty) || 0;
+    var parLabel = 'par ' + ucFmt(par, entry.onHandUnit || '');
+    if (onHand > 0 && entry.onHandUnit) {
+      var weeksStock = onHand / par;
+      parLabel += ' · ' + (weeksStock < 1 ? Math.round(weeksStock * 7) + 'd stock' : weeksStock.toFixed(1) + 'wk stock');
+    }
+    metaParts.push(parLabel);
+  }
+  if (metaEl) metaEl.textContent = metaParts.join(' · ');
+  var lastEl = document.getElementById('sb-recv-last-received');
+  if (lastEl) {
+    if (entry.lastReceivedAt) {
+      var daysAgo = Math.round((Date.now() - entry.lastReceivedAt) / 86400000);
+      var ago = daysAgo === 0 ? 'today' : daysAgo === 1 ? 'yesterday' : daysAgo + 'd ago';
+      var lastQtyStr = entry.lastReceivedQty ? ucFmt(parseFloat(entry.lastReceivedQty), entry.lastReceivedUnit || '') : '';
+      var fromStr = entry.lastReceivedFrom ? ' from ' + entry.lastReceivedFrom : '';
+      lastEl.textContent = 'Last received: ' + lastQtyStr + fromStr + ' — ' + ago;
+      lastEl.style.display = '';
+    } else {
+      lastEl.style.display = 'none';
+    }
+  }
   var smartEl = document.getElementById('sb-recv-smart');
   if (smartEl) {
     var sv = entry.onHandQty ? (entry.onHandQty + (entry.onHandUnit ? ' ' + entry.onHandUnit : '')) : '';
@@ -28305,13 +28903,36 @@ function sbConfirmReceive() {
     var newEntry = {};
     if (existing.par !== undefined && existing.par !== '') newEntry.par = existing.par;
     if (existing.reserveQty) { newEntry.reserveQty = existing.reserveQty; newEntry.reserveUnit = existing.reserveUnit; newEntry.reserveExpiry = existing.reserveExpiry; }
-    if (qty)    newEntry.onHandQty  = qty;
-    if (unit)   newEntry.onHandUnit = unit;
-    if (expiry) newEntry.expiry     = expiry;
-    if (note)   newEntry.note       = note;
+    if (qty) {
+      var exQty2 = parseFloat(existing.onHandQty) || 0;
+      var exUnit2 = existing.onHandUnit || unit || '';
+      if (exQty2 > 0 && exUnit2) {
+        var addResult = ucAdd(exQty2, exUnit2, parseFloat(qty) || 0, unit || exUnit2);
+        if (addResult) {
+          var rounded = Math.round(addResult.qty * 1000) / 1000;
+          newEntry.onHandQty = String(rounded);
+          newEntry.onHandUnit = addResult.unit;
+        } else {
+          alert('Cannot add: "' + unit + '" and "' + exUnit2 + '" are incompatible units. Existing inventory preserved.\n\nChange the unit to match ' + exUnit2 + ' before saving.');
+          return;
+        }
+      } else {
+        newEntry.onHandQty = qty; if (unit) newEntry.onHandUnit = unit;
+      }
+    }
+    if (expiry) newEntry.expiry = expiry;
+    if (note)   newEntry.note  = note;
     newEntry.status = 'in_stock';
-    if (Object.keys(newEntry).length > 1 || newEntry.onHandQty) data[key] = newEntry;
-    else delete data[key];
+    if (qty) {
+      newEntry.lastReceivedAt = Date.now();
+      newEntry.lastReceivedQty = qty;
+      newEntry.lastReceivedUnit = unit || exUnit2 || '';
+      if (note) newEntry.lastReceivedFrom = note.split(/[,\-·]/)[0].trim() || '';
+    }
+    if (Object.keys(newEntry).length > 1) {
+      data[key] = newEntry;
+      sbEvalAutoStatus(id, data);
+    } else if (!qty) delete data[key];
   }
   sbSave(data);
   forceSaveKeys(['bk_supply_board', 'bk_price_lib']);
@@ -28319,21 +28940,31 @@ function sbConfirmReceive() {
   renderSupplyBoard();
 }
 
+function sbEvalAutoStatus(id, data) {
+  var key = String(id);
+  if (!data[key]) return;
+  var qty = parseFloat(data[key].onHandQty);
+  var par = parseFloat(data[key].par);
+  if (isNaN(qty) || isNaN(par) || par <= 0) return;
+  var newStatus = qty >= par ? 'in_stock' : qty >= par * 0.5 ? 'order_soon' : 'order_now';
+  var cur = data[key].status || 'in_stock';
+  if (newStatus === cur) return;
+  data[key].status = newStatus;
+  if (newStatus !== 'in_stock') {
+    if (!data[key].at) data[key].at = Date.now();
+  } else {
+    delete data[key].at;
+    delete data[key].by;
+    delete data[key].byRole;
+  }
+}
+
 function sbUpdateOrderField(itemId, field, val) {
   var data = sbLoad();
   var key = String(itemId);
   if (!data[key]) data[key] = {};
   data[key][field] = val;
-  // Auto-flag if on-hand drops below par
-  if (field === 'onHandQty') {
-    var qty = parseFloat(val);
-    var par = parseFloat(data[key].par);
-    var curStatus = data[key].status || 'in_stock';
-    if (!isNaN(qty) && !isNaN(par) && par > 0 && qty < par && curStatus === 'in_stock') {
-      data[key].status = 'order_soon';
-      data[key].at = data[key].at || Date.now();
-    }
-  }
+  if (field === 'onHandQty') sbEvalAutoStatus(itemId, data);
   sbSave(data);
   if (field === 'onHandQty') renderSupplyBoard();
 }
@@ -28351,14 +28982,7 @@ function sbUpdatePar(itemId, val) {
   var key = String(itemId);
   if (!data[key]) data[key] = {};
   data[key].par = val;
-  // Auto-flag if on-hand is already below the new par
-  var qty = parseFloat(data[key].onHandQty);
-  var par = parseFloat(val);
-  var curStatus = data[key].status || 'in_stock';
-  if (!isNaN(qty) && !isNaN(par) && par > 0 && qty < par && curStatus === 'in_stock') {
-    data[key].status = 'order_soon';
-    data[key].at = Date.now();
-  }
+  sbEvalAutoStatus(itemId, data);
   sbSave(data);
   renderSupplyBoard();
 }
@@ -28823,6 +29447,7 @@ async function sqEODPush() {
 function renderSupplyBoard() {
   _sbUsageCache = null;
   _sbConsumCache = null;
+  sbUpdateUnmatchedBadge();
   var inStockBody = document.getElementById('sb-body-in_stock');
   var soonBody    = document.getElementById('sb-body-order_soon');
   var nowBody     = document.getElementById('sb-body-order_now');
@@ -28919,6 +29544,24 @@ function renderSupplyBoard() {
     : '<div style="text-align:center;color:var(--muted);padding:40px 10px;font-size:13px">Drag urgent items here</div>';
 
   sbInitDrag();
+
+  // Board-level weekly cost summary
+  var _sbTotalWeeklyCost = 0;
+  allItems.forEach(function(item) {
+    var _ppg = item.pricePerGram || 0;
+    if (_ppg <= 0) return;
+    var _wg = sbGetWeeklyGrams(item.id);
+    if (_wg > 0) _sbTotalWeeklyCost += _ppg * _wg;
+  });
+  var _csSummary = document.getElementById('sb-cost-summary');
+  if (_csSummary) {
+    if (_sbTotalWeeklyCost > 0) {
+      _csSummary.style.display = '';
+      _csSummary.textContent = '💲 Est. weekly raw material cost (tracked items): $' + _sbTotalWeeklyCost.toFixed(2);
+    } else {
+      _csSummary.style.display = 'none';
+    }
+  }
 
   // Update mobile tab counts
   var smtStock = document.getElementById('smt-cnt-in_stock');
@@ -29025,6 +29668,10 @@ function sbRenderStockCard(item) {
       stockBadge = '<div style="font-size:10px;color:var(--muted);margin-top:4px;margin-left:12px">Set pkg size in Receive modal to track stock weeks</div>';
     }
   }
+  var weeklyCostBadge = '';
+  if (weeklyG > 0 && ppg > 0) {
+    weeklyCostBadge = '<div style="font-size:10px;font-weight:700;color:#4a9c6e;margin-top:2px;margin-left:12px">💲 ~$' + (weeklyG * ppg).toFixed(2) + '/wk usage</div>';
+  }
   return '<div class="sb-item" data-item-id="' + item.id + '" data-col="in_stock"' +
     ' style="padding:10px 9px;margin-bottom:6px;border-radius:8px;' +
     'border:1px solid var(--border);background:var(--surface);cursor:grab;touch-action:pan-y;user-select:none;' +
@@ -29068,6 +29715,7 @@ function sbRenderStockCard(item) {
       '</label>' +
     '</div>' +
     stockBadge +
+    weeklyCostBadge +
     (entry.reserveQty ? (function() {
       var resExpBadge = entry.reserveExpiry ? sbExpiryBadge(entry.reserveExpiry) : '';
       return '<div style="margin-top:7px;margin-left:12px;padding:6px 10px;background:color-mix(in srgb,#7a9acc 7%,transparent);border:1px solid #7a9acc33;border-radius:6px" onclick="event.stopPropagation()">' +
@@ -29131,6 +29779,19 @@ function sbRenderOrderCard(item, col) {
   var expBadge = sbExpiryBadge(entry.expiry);
   var expiryVal = (entry.expiry || '').replace(/"/g, '&quot;');
 
+  // Cost-to-par badge
+  var costToParBadge = '';
+  if (ppg > 0 && entry.par) {
+    var parG2 = sbGetOnHandGrams(item, { onHandQty: parseFloat(entry.par) || 0, onHandUnit: entry.onHandUnit || '' });
+    var ohG2  = sbGetOnHandGrams(item, entry);
+    if (parG2 !== null && parG2 > 0 && (ohG2 === null || parG2 > ohG2)) {
+      var deficitG = ohG2 !== null ? parG2 - ohG2 : parG2;
+      if (deficitG > 0) {
+        costToParBadge = '<div style="font-size:10px;font-weight:700;color:#c87a00;margin-top:6px">💲 ~$' + (deficitG * ppg).toFixed(2) + ' to restock to par</div>';
+      }
+    }
+  }
+
   // Attribution
   var attrStr = '';
   var roleTint = '';
@@ -29181,6 +29842,7 @@ function sbRenderOrderCard(item, col) {
         ' style="flex:1;padding:7px 8px;background:var(--surface2);border:1px solid var(--border);border-radius:5px;color:var(--text);font-size:13px' + (expiryVal ? ';border-color:#888' : '') + '"' +
         ' onchange="sbUpdateExpiry(' + item.id + ',this.value)">' +
     '</div>' +
+    costToParBadge +
     attrStr +
     '</div>';
 }
@@ -30020,7 +30682,332 @@ function stationReset() {
 }
 // ======== END STATION MODE ========
 
+// ============================================================
+// LEADERSHIP & SERVICE STANDARDS
+// ============================================================
+var LS_STD_KEY = 'bk_standards';
+var LS_OBS_KEY = 'bk_observations';
+var LS_DEV_KEY = 'bk_dev_topics';
+var _lsTab = 'standards';
+var _lsEditStdId = null;
+
+var LS_CAT_COLORS = {
+  'Customer Engagement': '#5588dd',
+  'Professional Conduct': '#4a9c6e',
+  'Product Knowledge': '#c87a00',
+  'Attentiveness': '#7a66cc',
+  'Cleanliness': '#2a9d8f',
+  'Personal Conversations': '#e76f51',
+  'Management Communication': '#264653',
+  'Leading by Example': '#d4890a',
+  'Employee Coaching': '#cc4444'
+};
+
+var LS_STD_DEFAULTS = [
+  { id:'std001', category:'Customer Engagement', title:'Greet every customer', expected:'Make eye contact and greet every customer who walks in within 30 seconds, even if you\'re busy with another task.', why:'The first 10 seconds set the tone for the entire visit. A warm greeting makes customers feel seen and valued.', examples:{ acceptable:'"Good morning! Welcome in — we\'ll be right with you." while finishing a task.', unacceptable:'Finishing a conversation with a coworker before acknowledging a customer who just walked in.' }, howToTeach:'Practice during pre-shift: role-play the greeting. Recognize teammates publicly when you catch a great greeting.' },
+  { id:'std002', category:'Customer Engagement', title:'Acknowledge wait times', expected:'If a customer has been waiting 2+ minutes, acknowledge them and give an honest estimate.', why:'Silence feels like being ignored. A brief acknowledgment transforms waiting from frustrating to acceptable.', examples:{ acceptable:'"Thanks for your patience — I\'ll be with you in about two minutes."', unacceptable:'Making a customer wait without any acknowledgment while you work on another task.' }, howToTeach:'Develop awareness of your surroundings. During busy periods, build in a habit of scanning for waiting customers.' },
+  { id:'std003', category:'Professional Conduct', title:'Uniform and appearance standards', expected:'Arrive in a clean uniform, hair pulled back (or covered), no strong perfume/cologne, hands washed before shift.', why:'Appearance signals professionalism and food safety. Customers form instant impressions.', examples:{ acceptable:'Clean apron, hair in a bun, name tag visible.', unacceptable:'Dirty apron, loose hair in a food prep area, strong cologne.' }, howToTeach:'Review standards at onboarding. Lead by example — managers set the standard first.' },
+  { id:'std004', category:'Professional Conduct', title:'Phone use on the floor', expected:'Personal phones are not visible or used during open hours unless it is a genuine emergency.', why:'Phone use signals to customers that you\'re distracted and that other things are more important than their experience.', examples:{ acceptable:'Stepping to the back for an urgent call.', unacceptable:'Scrolling social media at the register between customers.' }, howToTeach:'Set a clear standard at onboarding. Remind privately if observed; don\'t shame publicly.' },
+  { id:'std005', category:'Product Knowledge', title:'Know the current menu', expected:'Know today\'s available items, sold-out items, and what\'s coming out of the oven. Describe at least 3 items in an appetizing way.', why:'Customers rely on staff to guide their experience. Confident recommendations increase satisfaction and average ticket.', examples:{ acceptable:'"The chocolate croissant is fresh from the oven — it\'s really good today."', unacceptable:'"I don\'t know, I just started." or pointing at the menu without engagement.' }, howToTeach:'Daily pre-shift walkthrough of what\'s available. Encourage tasting when possible.' },
+  { id:'std006', category:'Product Knowledge', title:'Allergen awareness', expected:'Know which items contain the top 9 allergens. Never guess — look it up or escalate to a manager.', why:'Allergen errors can be life-threatening. Never assume — always verify.', examples:{ acceptable:'"Let me double-check that for you — I want to make sure I give you accurate information."', unacceptable:'"I think it\'s fine" without checking.' }, howToTeach:'Post allergen chart in the back. Review at onboarding. Never tolerate guessing on allergen questions.' },
+  { id:'std007', category:'Attentiveness', title:'Read the room', expected:'Adjust your energy and pace to what customers need. Some want conversation, some want efficiency.', why:'Matching customer energy creates a more comfortable and positive experience.', examples:{ acceptable:'Picking up on a customer in a rush and moving quickly without small talk.', unacceptable:'Engaging a visibly rushed customer in extended conversation while their order waits.' }, howToTeach:'Debrief real examples after busy shifts. Discuss what cues to look for.' },
+  { id:'std008', category:'Attentiveness', title:'Queue awareness', expected:'Monitor the line and communicate proactively — call in backup before the line gets long, not after.', why:'A growing unattended line creates anxiety and frustration before anyone is even served.', examples:{ acceptable:'Calling for help when you see a 4th person join the line.', unacceptable:'Waiting until the line is out the door before asking for help.' }, howToTeach:'Set clear thresholds ("call when there are 4+ people"). Practice proactive communication.' },
+  { id:'std009', category:'Cleanliness', title:'Workstation cleanliness', expected:'Wipe down surfaces between tasks. Never let spills sit. The counter should look clean even during a rush.', why:'A messy workspace signals disorganization to customers and creates food safety risk.', examples:{ acceptable:'Wiping the counter between customers during a lull.', unacceptable:'Leaving spilled coffee, stray crumbs, or used towels visible on the counter.' }, howToTeach:'"Clean as you go" is a core habit. Build it into station handoff checks.' },
+  { id:'std010', category:'Cleanliness', title:'Personal hygiene', expected:'Wash hands after handling cash, touching your face, returning from break, or any raw food contact.', why:'Hand hygiene is the single most effective food safety practice.', examples:{ acceptable:'Washing hands before returning to the register after a break.', unacceptable:'Handling food after cash without washing hands.' }, howToTeach:'Post handwashing reminders at sinks. Managers model the behavior visibly.' },
+  { id:'std011', category:'Personal Conversations', title:'Volume and content when customers are present', expected:'Keep personal conversations brief, low-volume, and professional when customers can hear. Avoid venting, gossip, or complaining.', why:'Customers overhearing staff complaints creates discomfort and undermines trust in the business.', examples:{ acceptable:'A quick, quiet exchange about a schedule issue, then returning to customer focus.', unacceptable:'Loudly discussing staff drama or venting about management within earshot of customers.' }, howToTeach:'Address privately when observed. Explain impact, not just the rule.' },
+  { id:'std012', category:'Personal Conversations', title:'Finish conversations before serving', expected:'If you\'re in a personal conversation when a customer approaches, pause it immediately and give the customer your full attention.', why:'Customers should never feel like an interruption.', examples:{ acceptable:'"One sec" to your coworker, then turning fully to the customer.', unacceptable:'Continuing a conversation while half-turning to take an order.' }, howToTeach:'Practice full-turn body language. It\'s a habit worth building consciously.' },
+  { id:'std013', category:'Management Communication', title:'Give feedback constructively', expected:'Address performance issues privately, specifically, and promptly. Focus on the behavior and its impact — not personality.', why:'Public criticism humiliates and damages trust. Private, specific feedback is far more effective.', examples:{ acceptable:'"Hey, can I grab you for two minutes? I noticed X — here\'s what I\'d like to see instead."', unacceptable:'Calling out mistakes in front of customers or the whole team.' }, howToTeach:'Review the SBI model (Situation-Behavior-Impact). Practice in 1:1 conversations.' },
+  { id:'std014', category:'Leading by Example', title:'Managers model the standard first', expected:'If you expect staff to greet customers warmly, be on time, and stay off their phones — do all of those things yourself, visibly.', why:'Teams replicate what they observe leadership doing. The standard you hold yourself to is the standard you actually have.', examples:{ acceptable:'Stepping off your phone as soon as you\'re on the floor, greeting customers directly.', unacceptable:'Expecting staff to stay off phones while you\'re on yours behind the counter.' }, howToTeach:'Self-assess weekly: Am I modeling what I expect? Ask a trusted team member for honest feedback.' },
+  { id:'std015', category:'Employee Coaching', title:'Address issues promptly and professionally', expected:'Don\'t let performance issues accumulate. Address them close in time to when they happened, with a goal of improvement not punishment.', why:'Delayed feedback loses context and feels punitive. Early, low-stakes coaching prevents bigger issues.', examples:{ acceptable:'Pulling a team member aside after a shift to give specific, caring feedback.', unacceptable:'Waiting until a formal review to address issues that happened weeks ago.' }, howToTeach:'Practice low-stakes "micro-coaching" — brief, specific, and regular. Normalize feedback as a tool for growth.' }
+];
+
+function lsStdLoad() {
+  var d = JSON.parse(localStorage.getItem(LS_STD_KEY) || 'null');
+  if (!d) { d = LS_STD_DEFAULTS.slice(); localStorage.setItem(LS_STD_KEY, JSON.stringify(d)); }
+  return d;
+}
+function lsStdWrite(data) { localStorage.setItem(LS_STD_KEY, JSON.stringify(data)); }
+function lsObsLoad()  { return JSON.parse(localStorage.getItem(LS_OBS_KEY)  || '[]'); }
+function lsObsWrite(data) { localStorage.setItem(LS_OBS_KEY, JSON.stringify(data)); }
+function lsDevLoad()  { return JSON.parse(localStorage.getItem(LS_DEV_KEY)  || '[]'); }
+function lsDevWrite(data) { localStorage.setItem(LS_DEV_KEY, JSON.stringify(data)); }
+
+function lsInitPage() {
+  lsStdLoad(); // seed if first visit
+  lsSetTab(_lsTab || 'standards');
+}
+
+function lsSetTab(tab) {
+  _lsTab = tab;
+  ['standards','observations','development'].forEach(function(t) {
+    var panel = document.getElementById('ls-tab-' + t);
+    var btn   = document.getElementById('ls-tab-btn-' + t);
+    if (panel) panel.style.display = t === tab ? '' : 'none';
+    if (btn) {
+      btn.style.borderBottomColor = t === tab ? 'var(--navy)' : 'transparent';
+      btn.style.color = t === tab ? 'var(--text)' : 'var(--muted)';
+      btn.style.fontWeight = t === tab ? '700' : '600';
+    }
+  });
+  if (tab === 'standards')    lsRenderStandards();
+  else if (tab === 'observations') lsRenderObservations();
+  else lsRenderDevelopment();
+}
+
+function lsRenderStandards() {
+  var body = document.getElementById('ls-std-body');
+  if (!body) return;
+  var stds = lsStdLoad();
+  var catFilter = (document.getElementById('ls-std-cat-filter') || {}).value || '';
+  var filtered = catFilter ? stds.filter(function(s) { return s.category === catFilter; }) : stds;
+  if (!filtered.length) {
+    body.innerHTML = '<div style="text-align:center;color:var(--muted);padding:40px 10px;font-size:13px">No standards found.</div>';
+    return;
+  }
+  var cats = {};
+  filtered.forEach(function(s) { if (!cats[s.category]) cats[s.category] = []; cats[s.category].push(s); });
+  var html = '';
+  Object.keys(cats).sort().forEach(function(cat) {
+    var cc = LS_CAT_COLORS[cat] || '#888';
+    html += '<div style="font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:.12em;color:' + cc + ';padding:8px 4px 3px;border-bottom:1px solid var(--border);margin-bottom:4px;margin-top:10px">' + cat + '</div>';
+    cats[cat].forEach(function(s) {
+      html += '<div style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px 14px;margin-bottom:6px">' +
+        '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px">' +
+          '<div style="flex:1">' +
+            '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">' +
+              '<div style="width:3px;height:16px;border-radius:2px;background:' + cc + ';flex-shrink:0"></div>' +
+              '<div style="font-size:14px;font-weight:700;color:var(--text)">' + s.title.replace(/</g,'&lt;') + '</div>' +
+            '</div>' +
+            (s.expected ? '<div style="font-size:12px;color:var(--text);margin-bottom:6px;line-height:1.5"><strong>Expected:</strong> ' + s.expected.replace(/</g,'&lt;') + '</div>' : '') +
+            (s.why ? '<div style="font-size:12px;color:var(--muted);margin-bottom:6px;line-height:1.5;font-style:italic">Why: ' + s.why.replace(/</g,'&lt;') + '</div>' : '') +
+            ((s.examples && (s.examples.acceptable || s.examples.unacceptable)) ?
+              '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">' +
+                (s.examples.acceptable ? '<div style="flex:1;min-width:200px;background:rgba(42,125,79,0.07);border:1px solid rgba(42,125,79,0.2);border-radius:5px;padding:7px 10px;font-size:11px;line-height:1.5"><span style="font-weight:700;color:#2a7d4f">✓ Acceptable:</span><br>' + s.examples.acceptable.replace(/</g,'&lt;') + '</div>' : '') +
+                (s.examples.unacceptable ? '<div style="flex:1;min-width:200px;background:rgba(200,50,50,0.07);border:1px solid rgba(200,50,50,0.2);border-radius:5px;padding:7px 10px;font-size:11px;line-height:1.5"><span style="font-weight:700;color:#cc4444">✗ Unacceptable:</span><br>' + s.examples.unacceptable.replace(/</g,'&lt;') + '</div>' : '') +
+              '</div>' : '') +
+            (s.howToTeach ? '<div style="font-size:11px;color:var(--muted);margin-top:7px;line-height:1.4;padding-top:7px;border-top:1px solid var(--border)">👩‍🏫 <strong>How to teach:</strong> ' + s.howToTeach.replace(/</g,'&lt;') + '</div>' : '') +
+          '</div>' +
+          '<button onclick="lsOpenStdModal(\'' + s.id + '\')" style="background:none;border:1px solid var(--border);border-radius:4px;color:var(--muted);cursor:pointer;font-size:12px;padding:4px 8px;flex-shrink:0;white-space:nowrap">✎ Edit</button>' +
+        '</div>' +
+      '</div>';
+    });
+  });
+  body.innerHTML = html;
+}
+
+function lsOpenStdModal(id) {
+  _lsEditStdId = id;
+  var modal = document.getElementById('ls-std-modal');
+  if (!modal) return;
+  var stds = lsStdLoad();
+  var s = id ? stds.find(function(x) { return x.id === id; }) : null;
+  document.getElementById('ls-std-modal-title').textContent = id ? 'Edit Standard' : 'Add Standard';
+  document.getElementById('ls-std-delete-btn').style.display = id ? '' : 'none';
+  document.getElementById('ls-std-modal-cat').value = s ? s.category : 'Customer Engagement';
+  document.getElementById('ls-std-modal-title-in').value = s ? s.title : '';
+  document.getElementById('ls-std-modal-expected').value = s ? (s.expected || '') : '';
+  document.getElementById('ls-std-modal-why').value = s ? (s.why || '') : '';
+  document.getElementById('ls-std-modal-acceptable').value = s ? ((s.examples && s.examples.acceptable) || '') : '';
+  document.getElementById('ls-std-modal-unacceptable').value = s ? ((s.examples && s.examples.unacceptable) || '') : '';
+  document.getElementById('ls-std-modal-teach').value = s ? (s.howToTeach || '') : '';
+  modal.style.display = 'flex';
+}
+
+function lsCloseStdModal() {
+  var modal = document.getElementById('ls-std-modal');
+  if (modal) modal.style.display = 'none';
+  _lsEditStdId = null;
+}
+
+function lsSaveStd() {
+  var cat   = document.getElementById('ls-std-modal-cat').value.trim();
+  var title = document.getElementById('ls-std-modal-title-in').value.trim();
+  if (!title) { alert('Title is required.'); return; }
+  var entry = {
+    id: _lsEditStdId || ('std' + Date.now()),
+    category: cat,
+    title: title,
+    expected: document.getElementById('ls-std-modal-expected').value.trim(),
+    why: document.getElementById('ls-std-modal-why').value.trim(),
+    examples: {
+      acceptable: document.getElementById('ls-std-modal-acceptable').value.trim(),
+      unacceptable: document.getElementById('ls-std-modal-unacceptable').value.trim()
+    },
+    howToTeach: document.getElementById('ls-std-modal-teach').value.trim()
+  };
+  var stds = lsStdLoad();
+  if (_lsEditStdId) {
+    var idx = stds.findIndex(function(x) { return x.id === _lsEditStdId; });
+    if (idx >= 0) stds[idx] = entry; else stds.push(entry);
+  } else {
+    stds.push(entry);
+  }
+  lsStdWrite(stds);
+  forceSaveKeys([LS_STD_KEY]);
+  lsCloseStdModal();
+  lsRenderStandards();
+}
+
+function lsDeleteStd() {
+  if (!_lsEditStdId || !confirm('Delete this standard? This cannot be undone.')) return;
+  var stds = lsStdLoad().filter(function(x) { return x.id !== _lsEditStdId; });
+  lsStdWrite(stds);
+  forceSaveKeys([LS_STD_KEY]);
+  lsCloseStdModal();
+  lsRenderStandards();
+}
+
+function lsRenderObservations() {
+  var stdSel = document.getElementById('ls-obs-std');
+  if (stdSel) {
+    var stds = lsStdLoad();
+    stdSel.innerHTML = '<option value="">— No specific standard —</option>' +
+      stds.map(function(s) { return '<option value="' + s.id + '">' + s.category + ': ' + s.title + '</option>'; }).join('');
+  }
+  var assignSel = document.getElementById('ls-obs-assign');
+  if (assignSel) {
+    assignSel.innerHTML = '<option value="">— Any manager —</option>' +
+      (staff || []).filter(function(s) { return s.role === 'Owner' || s.role === 'Head Baker'; })
+        .map(function(s) { return '<option value="' + s.name + '">' + s.name + '</option>'; }).join('');
+  }
+  var body = document.getElementById('ls-obs-body');
+  if (!body) return;
+  var obs = lsObsLoad().slice().reverse();
+  if (!obs.length) {
+    body.innerHTML = '<div style="text-align:center;color:var(--muted);padding:40px 10px;font-size:13px">No observations yet.</div>';
+    return;
+  }
+  var stdsAll = lsStdLoad();
+  body.innerHTML = obs.map(function(o) {
+    var isPos = o.type === 'positive';
+    var bc = isPos ? 'rgba(42,125,79,0.08)' : 'rgba(200,120,0,0.08)';
+    var border = isPos ? 'rgba(42,125,79,0.25)' : 'rgba(200,120,0,0.25)';
+    var label  = isPos ? '✅ Positive' : '📌 Coaching Note';
+    var labelC = isPos ? '#2a7d4f' : '#c87a00';
+    var std = o.standardId ? stdsAll.find(function(s) { return s.id === o.standardId; }) : null;
+    var date = o.at ? new Date(o.at).toLocaleDateString('en-US',{ month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' }) : '';
+    return '<div style="background:' + bc + ';border:1px solid ' + border + ';border-radius:8px;padding:12px 14px">' +
+      '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:6px">' +
+        '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">' +
+          '<span style="font-size:11px;font-weight:700;color:' + labelC + '">' + label + '</span>' +
+          (std ? '<span style="font-size:10px;color:var(--muted);background:var(--surface2);border:1px solid var(--border);border-radius:3px;padding:2px 6px">' + std.category + ': ' + std.title + '</span>' : '') +
+        '</div>' +
+        '<span style="font-size:10px;color:var(--muted);white-space:nowrap;flex-shrink:0">' + date + '</span>' +
+      '</div>' +
+      '<div style="font-size:13px;color:var(--text);line-height:1.5;margin-bottom:6px">' + o.description.replace(/</g,'&lt;') + '</div>' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px">' +
+        '<div style="font-size:11px;color:var(--muted)">' +
+          (o.submittedBy ? '👤 ' + o.submittedBy : '') +
+          (o.assignedTo ? ' → <strong>' + o.assignedTo + '</strong>' : '') +
+        '</div>' +
+        (o.status === 'ack'
+          ? '<span style="font-size:11px;color:#2a7d4f;font-weight:700">✓ Acknowledged ' + (o.ackedAt ? new Date(o.ackedAt).toLocaleDateString('en-US',{month:'short',day:'numeric'}) : '') + '</span>'
+          : '<button onclick="lsAckObs(\'' + o.id + '\')" style="font-size:11px;font-weight:700;padding:4px 10px;background:#2a7d4f;color:#fff;border:none;border-radius:4px;cursor:pointer">✓ Acknowledge</button>') +
+      '</div>' +
+    '</div>';
+  }).join('');
+}
+
+function lsSubmitObs() {
+  var desc = (document.getElementById('ls-obs-desc') || {}).value.trim();
+  if (!desc) { alert('Please describe the observation.'); return; }
+  var typeEl = document.querySelector('input[name="ls-obs-type"]:checked');
+  var type   = typeEl ? typeEl.value : 'coaching';
+  var stdId  = (document.getElementById('ls-obs-std')    || {}).value || '';
+  var assign = (document.getElementById('ls-obs-assign') || {}).value || '';
+  var sess = authGetSession ? authGetSession() : null;
+  var who  = sess ? (sess.name || '') : '';
+  var whoRole = sess ? (sess.role || '') : '';
+  var obs = lsObsLoad();
+  obs.push({ id:'obs'+Date.now(), at:Date.now(), submittedBy:who, submittedByRole:whoRole, type:type, description:desc, standardId:stdId, assignedTo:assign, status:'pending' });
+  lsObsWrite(obs);
+  forceSaveKeys([LS_OBS_KEY]);
+  document.getElementById('ls-obs-desc').value = '';
+  lsRenderObservations();
+}
+
+function lsAckObs(id) {
+  var obs = lsObsLoad();
+  var idx = obs.findIndex(function(o) { return o.id === id; });
+  if (idx >= 0) { obs[idx].status = 'ack'; obs[idx].ackedAt = Date.now(); }
+  lsObsWrite(obs);
+  forceSaveKeys([LS_OBS_KEY]);
+  lsRenderObservations();
+}
+
+function lsRenderDevelopment() {
+  var body = document.getElementById('ls-dev-body-list');
+  if (!body) return;
+  var topics = lsDevLoad().slice().reverse();
+  if (!topics.length) {
+    body.innerHTML = '<div style="text-align:center;color:var(--muted);padding:40px 10px;font-size:13px">No topics posted yet. Post the first one above.</div>';
+    return;
+  }
+  var allNames = (staff || []).filter(function(s) { return s.role !== 'Owner'; }).map(function(s) { return s.name; });
+  body.innerHTML = topics.map(function(t) {
+    var date  = t.at ? new Date(t.at).toLocaleDateString('en-US',{ month:'short', day:'numeric' }) : '';
+    var acks  = t.acks || [];
+    var pending = allNames.filter(function(n) { return acks.indexOf(n) < 0; });
+    return '<div style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:14px 16px">' +
+      '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:8px">' +
+        '<div style="font-size:15px;font-weight:700;color:var(--text)">' + t.topic.replace(/</g,'&lt;') + '</div>' +
+        '<span style="font-size:10px;color:var(--muted);white-space:nowrap;flex-shrink:0">' + date + (t.postedBy ? ' · ' + t.postedBy : '') + '</span>' +
+      '</div>' +
+      (t.body ? '<div style="font-size:13px;color:var(--text);line-height:1.6;margin-bottom:10px">' + t.body.replace(/</g,'&lt;').replace(/\n/g,'<br>') + '</div>' : '') +
+      '<div style="border-top:1px solid var(--border);padding-top:10px">' +
+        '<div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.5px">Acknowledgments (' + acks.length + '/' + allNames.length + ')</div>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px">' +
+          (acks.length ? acks.map(function(n) { return '<span style="font-size:11px;font-weight:700;color:#2a7d4f;background:rgba(42,125,79,0.1);border:1px solid rgba(42,125,79,0.2);border-radius:12px;padding:3px 9px">✓ ' + n + '</span>'; }).join('') : '<span style="font-size:11px;color:var(--muted)">None yet</span>') +
+        '</div>' +
+        (pending.length ? '<div style="font-size:10px;color:var(--muted);margin-bottom:8px">Pending: ' + pending.join(', ') + '</div>' : '') +
+        (pending.length ? '<div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap">' +
+          '<span style="font-size:11px;color:var(--muted)">Acknowledge as:</span>' +
+          pending.map(function(n) {
+            return '<button onclick="lsAckTopic(\'' + t.id + '\',\'' + n.replace(/'/g,"\\'") + '\')" style="font-size:11px;padding:4px 10px;background:var(--surface2);border:1px solid var(--border);border-radius:12px;cursor:pointer;color:var(--text)">' + n + '</button>';
+          }).join('') +
+        '</div>' : '<div style="font-size:11px;color:#2a7d4f;font-weight:700">✓ All team members acknowledged</div>') +
+      '</div>' +
+    '</div>';
+  }).join('');
+}
+
+function lsPostTopic() {
+  var title = (document.getElementById('ls-dev-title')    || {}).value.trim();
+  if (!title) { alert('Please enter a topic title.'); return; }
+  var bodyTxt = (document.getElementById('ls-dev-body-txt') || {}).value.trim();
+  var sess = authGetSession ? authGetSession() : null;
+  var who  = sess ? (sess.name || '') : '';
+  var topics = lsDevLoad();
+  topics.push({ id:'dev'+Date.now(), at:Date.now(), postedBy:who, topic:title, body:bodyTxt, acks:[] });
+  lsDevWrite(topics);
+  forceSaveKeys([LS_DEV_KEY]);
+  document.getElementById('ls-dev-title').value = '';
+  document.getElementById('ls-dev-body-txt').value = '';
+  lsRenderDevelopment();
+}
+
+function lsAckTopic(topicId, name) {
+  var topics = lsDevLoad();
+  var idx = topics.findIndex(function(t) { return t.id === topicId; });
+  if (idx >= 0) {
+    if (!topics[idx].acks) topics[idx].acks = [];
+    if (topics[idx].acks.indexOf(name) < 0) topics[idx].acks.push(name);
+  }
+  lsDevWrite(topics);
+  forceSaveKeys([LS_DEV_KEY]);
+  lsRenderDevelopment();
+}
+
+// ======== END LEADERSHIP & SERVICE STANDARDS ========
+
 const VERSION_NOTES = {
+  '2.5.74': ['🔲 QR code self-describing BOD sheet — the printed Inventory activity sheet now has a QR code in the footer encoding the full item list (and exact column split) at print time. When scanning, jsQR decodes the QR from the photo; if decoded, the cloud function uses the sheet\'s own embedded item list instead of the current Firestore state. Sheet is now self-describing: scanning always works correctly even if items are added/removed/reordered after printing. No manual reprinting required. Fallback: if QR can\'t be decoded, behavior is unchanged (uses current Firestore items). CDN libs: qrcode@1.5.3 (print window), jsQR@1.4.0 (lazy-loaded at scan time).'],
+  '2.5.73': ['§9 Costing + Leadership & Service Standards. (§9) Supply Board cost visibility: stock cards show ~$X/wk badge when weekly usage × price/gram is known; order cards show ~$X to restock badge based on par deficit; board header shows total estimated weekly raw material cost across all tracked items. (Leadership) New Standards tab (Owner-only) with 3 sub-tabs: (1) Standards Library — 15 pre-seeded standards across 9 categories (Customer Engagement, Professional Conduct, Product Knowledge, Attentiveness, Cleanliness, Personal Conversations, Management Communication, Leading by Example, Employee Coaching); full CRUD; each standard has Expected, Why It Matters, Acceptable/Unacceptable examples, How to Teach. (2) Observations — submit positive or coaching notes linked to a standard, assign to manager, acknowledge workflow with timestamp. (3) Development — post weekly topics with per-staff acknowledgment tracking. Data in bk_standards, bk_observations, bk_dev_topics (all synced to Firebase).'],
+  '2.5.72': ['Design Phase 3 — Remaining modals. Applied .modal-card/header/body/footer structure, .modal-close-btn, .btn-* classes, .label-sm, .form-input, and .divider-label to: pl-edit-modal (ingredient editor — full conversion), rr-modal (Restock Request — full conversion), sb-unmatched-modal, add-ingredient-modal, new-recipe-modal, ch-import-modal, manage-cats-modal, ch-edit-line-modal, ch-recipe-link-modal, Supply List panel header, deploy-modal. Dough Timer and Bake Board retain their intentional high-contrast touchscreen design.'],
+  '2.5.71': ['§8 Auto Status (two-way) + Design Phase 2 (Supply Board). (§8) Central sbEvalAutoStatus() evaluates par vs on-hand in both directions: qty ≥ par → in_stock (auto-clears order flags); 0.5×par ≤ qty < par → order_soon; qty < 0.5×par → order_now. Wired into on-hand qty edits, par edits, manual receive, and AI receipt apply — so receiving above par automatically moves the item back to In Stock, and dropping below par auto-flags without manual drag. (Design Ph.2) Supply Board toolbar buttons converted to .btn-* design system classes: Receive Delivery (btn-primary), Report/Supply List (btn-secondary), Reset/Select (btn-ghost), Save/+Add Item (btn-success). Quick-add form buttons also converted.'],
+  '2.5.70': ['§3 Receive modal overhaul + §4 Smarter AI scanning + Design Phase 1. (§3) Modal rebuilt with design system classes; last-received tracking (shows when/how much last received); par vs on-hand display with stock-weeks estimate; price/pkg fields in grid layout. (§4) Supplier hint field on receipt upload — pre-enter supplier name before scanning; known supplier→ingredient mappings fed to AI prompt so item names match your ingredient list from first scan; mappings grow automatically with every delivery. (Design) Centralized component utility classes: .btn-primary/secondary/ghost/success/danger, .label-sm, .form-input, .modal-card/header/body/footer, .info-banner, .status-chip — reference implementation in receive + photo modals.'],
+  '2.5.69': ['🔗 Supplier Mapping + Unmatched Queue — (1) Supplier Mapping: every confirmed receipt match auto-saves a supplier→description→ingredient mapping (bk_supplier_mappings); future deliveries from the same supplier auto-match by exact description before fuzzy logic, so the system gets smarter with every delivery. (2) Unmatched Queue: receipt items with no ingredient match are saved to bk_unmatched_queue instead of being silently dropped; an amber badge in the Supply Board header shows pending count; click to open the queue and resolve each item by searching for a match or creating a new ingredient. (3) Unit conflict hardening: manual receive modal now also alerts and cancels (instead of replacing) when unit types are incompatible. (4) Auto-status: items received via scan auto-move to in_stock.'],
+  '2.5.68': ['⚖️ Unit Conversion Engine + Additive Inventory — (1) Central UC engine: ucToBase/ucAdd/ucConvert/ucFmt handles weight (g/kg/oz/lb), volume (ml/L/fl oz/qt/gal), count (each/dozen/bag/case/bottle/…); replaces scattered inline math. (2) Receiving is now additive: 10 lbs on hand + 36 lbs received = 46 lbs (both manual receive and receipt scan); incompatible units fall back to replace. (3) Receive modal preview shows "X on hand + Y received = Z total" in blue. (4) Reserve lot routing still fires for expiry-tracked items with active stock (FIFO preserved). (5) sbGetOnHandGrams and sbGetWeeklyGrams now use UC engine.'],
   '2.5.67': ['📦 Manual receive modal also supports reserve lot routing — if item already has active stock + expiry, the modal shows a blue notice, clears the qty fields (so you enter the new delivery amount), and the confirm button changes to "Received → Reserve Lot"; same routing as receipt scan flow'],
   '2.5.66': ['📦 Two-lot (active + reserve) inventory tracking — when receiving a delivery for an item that already has active stock with an expiry date, the new delivery is stored as a "Reserve Lot" instead of overwriting the active lot; receipt review shows "→ reserve lot" badge to indicate routing; stock cards show a blue Reserve Lot section with qty, unit, expiry, Promote button (promote reserve → active), and ✕ (clear reserve); FIFO is maintained — promote manually when active lot depletes'],
   '2.5.65': ['⚠️ BOD scan staleness warning — when items are added or removed after the last print, an amber warning appears below the SCAN button: "Item list changed since last print — reprint before scanning"; stamp is saved per-freezer at print time; warning clears when item list matches last print snapshot again'],
@@ -30497,6 +31484,13 @@ const VERSION_NOTES = {
 };
 
 const VERSION_DATES = {
+  '2.5.74': '2026-12-06',
+  '2.5.73': '2026-12-06',
+  '2.5.72': '2026-12-06',
+  '2.5.71': '2026-12-06',
+  '2.5.70': '2026-12-06',
+  '2.5.69': '2026-12-06',
+  '2.5.68': '2026-12-06',
   '2.5.67': '2026-12-06',
   '2.5.66': '2026-12-06',
   '2.5.65': '2026-12-05',
@@ -30856,7 +31850,7 @@ async function _loadFirebase() {
 <!-- Recipe-link prompt: shown after adding a channel order line with no recipe mapping -->
 <div id="manage-cats-modal" style="display:none;position:fixed;inset:0;z-index:99991;background:rgba(0,0,0,0.65)" onclick="if(event.target===this)closeManageCatsModal()">
   <div style="background:var(--card);border-radius:14px;padding:24px 24px 18px;max-width:460px;width:90%;margin:8% auto;position:relative;box-shadow:0 8px 32px rgba(0,0,0,0.4)">
-    <button onclick="closeManageCatsModal()" style="position:absolute;top:10px;right:14px;background:none;border:none;font-size:18px;cursor:pointer;color:var(--muted)">✕</button>
+    <button onclick="closeManageCatsModal()" class="modal-close-btn" style="position:absolute;top:10px;right:14px">✕</button>
     <div style="font-weight:700;font-size:16px;margin-bottom:4px">Recipe Categories</div>
     <div style="font-size:12px;color:var(--muted);margin-bottom:14px">Categories apply to both the Recipe Library and the Channels order view.</div>
     <div id="manage-cats-list" style="display:flex;flex-direction:column;gap:6px;margin-bottom:14px"></div>
@@ -30867,7 +31861,7 @@ async function _loadFirebase() {
           style="flex:1;padding:7px 10px;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:6px;font-size:13px">
         <input id="new-cat-color" type="color" value="#c8902a"
           style="width:38px;height:34px;border:1px solid var(--border);border-radius:6px;background:none;cursor:pointer;padding:2px">
-        <button onclick="addRecipeCat()" style="padding:7px 14px;background:var(--accent);color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600">Add</button>
+        <button onclick="addRecipeCat()" class="btn btn-success btn-sm">Add</button>
       </div>
     </div>
   </div>
@@ -30875,7 +31869,7 @@ async function _loadFirebase() {
 
 <div id="ch-edit-line-modal" style="display:none;position:fixed;inset:0;z-index:99991;background:rgba(0,0,0,0.65)" onclick="if(event.target===this)closeEditLineModal()">
   <div style="background:var(--card);border-radius:14px;padding:24px 24px 18px;max-width:440px;width:90%;margin:10% auto;position:relative;box-shadow:0 8px 32px rgba(0,0,0,0.4)">
-    <button onclick="closeEditLineModal()" style="position:absolute;top:10px;right:14px;background:none;border:none;font-size:18px;cursor:pointer;color:var(--muted)">✕</button>
+    <button onclick="closeEditLineModal()" class="modal-close-btn" style="position:absolute;top:10px;right:14px">✕</button>
     <div style="font-weight:700;font-size:16px;margin-bottom:14px">Edit order line</div>
     <div style="display:flex;flex-direction:column;gap:12px">
       <label style="font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:4px">Product
@@ -30905,15 +31899,15 @@ async function _loadFirebase() {
       </label>
     </div>
     <div style="display:flex;gap:10px;margin-top:18px;justify-content:flex-end">
-      <button onclick="closeEditLineModal()" style="padding:7px 16px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;cursor:pointer;color:var(--text);font-size:13px">Cancel</button>
-      <button onclick="saveEditLine()" style="padding:7px 18px;background:var(--accent);color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600">Save</button>
+      <button onclick="closeEditLineModal()" class="btn btn-secondary btn-sm">Cancel</button>
+      <button onclick="saveEditLine()" class="btn btn-primary btn-sm">Save</button>
     </div>
   </div>
 </div>
 
 <div id="ch-recipe-link-modal" style="display:none;position:fixed;inset:0;z-index:99991;background:rgba(0,0,0,0.65)" onclick="if(event.target===this)closeRecipeLinkModal()">
   <div style="background:var(--card);border-radius:14px;padding:24px 24px 18px;max-width:420px;width:90%;margin:12% auto;position:relative;box-shadow:0 8px 32px rgba(0,0,0,0.4)">
-    <button onclick="closeRecipeLinkModal()" style="position:absolute;top:10px;right:14px;background:none;border:none;font-size:18px;cursor:pointer;color:var(--muted);line-height:1">✕</button>
+    <button onclick="closeRecipeLinkModal()" class="modal-close-btn" style="position:absolute;top:10px;right:14px">✕</button>
     <div style="font-weight:700;font-size:16px;margin-bottom:4px">Link a recipe</div>
     <div id="ch-rlink-product-name" style="color:var(--accent);font-weight:600;font-size:14px;margin-bottom:12px"></div>
     <div style="font-size:13px;color:var(--muted);margin-bottom:16px">No recipe is linked for this product — demand won't roll into the bake board without one.</div>
@@ -30922,11 +31916,11 @@ async function _loadFirebase() {
       <select id="ch-rlink-recipe-select" style="width:100%;margin-top:6px;padding:9px 10px;border-radius:8px;border:1px solid var(--border);background:var(--input-bg,var(--card));color:var(--text);font-size:14px">
         <option value="">— choose a recipe —</option>
       </select>
-      <button onclick="chRlinkSaveLink()" style="margin-top:8px;width:100%;background:var(--accent);color:#fff;border:none;border-radius:8px;padding:10px;font-weight:600;cursor:pointer;font-size:13px">Link recipe</button>
+      <button onclick="chRlinkSaveLink()" class="btn btn-primary" style="margin-top:8px;width:100%">Link recipe</button>
     </div>
     <div style="text-align:center;color:var(--muted);font-size:12px;margin:10px 0">— or —</div>
-    <button onclick="chRlinkCreatePlaceholder()" style="width:100%;background:var(--border);color:var(--text);border:none;border-radius:8px;padding:10px;font-weight:600;cursor:pointer;font-size:13px">Create placeholder recipe</button>
-    <button onclick="closeRecipeLinkModal()" style="width:100%;background:none;border:none;padding:8px;color:var(--muted);cursor:pointer;font-size:12px;margin-top:4px">Skip for now</button>
+    <button onclick="chRlinkCreatePlaceholder()" class="btn btn-secondary" style="width:100%">Create placeholder recipe</button>
+    <button onclick="closeRecipeLinkModal()" class="btn btn-ghost" style="width:100%;margin-top:4px">Skip for now</button>
   </div>
 </div>
 </body>
