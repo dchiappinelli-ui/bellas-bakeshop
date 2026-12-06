@@ -3549,7 +3549,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.5.65';
+const APP_VERSION      = '2.5.66';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -26866,6 +26866,7 @@ function sbRcvCalcPpg(item) {
 function sbRcvBuildMatches(items) {
   const SKIP_WORDS = /glove|nitrile|latex|mask|apron|sanitiz|soap|cleaner|deterg|towel|wrap|bag|box|container|lid|napkin|straw|foam|plastic|paper|tissue|rubber|band|clip|twist|tie|marker|pen|label|tape|film|foil|wax|parchment/i;
   const all = plGetAll();
+  const sb = sbLoad();
   const claimedEntries = new Set();
   const claimedOhEntries = new Set();
   return items.map(item => {
@@ -26911,6 +26912,7 @@ function sbRcvBuildMatches(items) {
       dupWarning: null, isEditing: false, editName: '', editCat: 'Other',
       qtyVal: String(qty), unitVal: unitStr, expiry: '', updatePrice: false,
       _packSource: packSource, _packEdited: false,
+      sbEntry: entry ? (sb[String(entry.id)] || null) : null,
     };
   });
 }
@@ -27102,6 +27104,7 @@ function sbRcvRender() {
             onchange="_sbRcvMatches[${i}].expiry=this.value;sbRcvRender()"
             style="padding:4px 7px;background:var(--surface);border:1px solid ${missingExpiry ? '#c87a4a' : 'var(--border)'};border-radius:4px;color:var(--text);font-size:12px">
         </label>`; })() : ''}
+        ${!m.isLikelyNonFood && m.entry && m.sbEntry && m.sbEntry.onHandQty && parseFloat(m.sbEntry.onHandQty) > 0 && m.sbEntry.expiry ? `<span style="font-size:10px;font-weight:700;color:#7a9acc;border:1px solid #7a9acc44;border-radius:3px;padding:2px 7px;flex-shrink:0;background:color-mix(in srgb,#7a9acc 8%,transparent)" title="Active lot already in stock (${m.sbEntry.onHandQty} ${m.sbEntry.onHandUnit||''}, exp ${m.sbEntry.expiry}) — this delivery will be stored as a reserve lot">📦 → reserve lot</span>` : ''}
       </div>
       ${ri.price != null && !m.isLikelyNonFood ? `<div style="margin-top:6px;padding-left:27px">
         <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:11px;color:var(--muted)">
@@ -27142,16 +27145,31 @@ function sbRcvApply() {
     if (m.included && m.entry) {
       const id = String(m.entry.id);
       const existing = sb[id] || {};
-      sb[id] = {
-        ...existing,
-        status: 'in_stock',
-        onHandQty: m.qtyVal,
-        onHandUnit: m.unitVal,
-        expiry: m.expiry || existing.expiry || '',
-        returnBy: sbGetCurrentUser().name,
-        returnRole: sbGetCurrentUser().role,
-        returnAt: Date.now(),
-      };
+      const hasActiveLot = existing.onHandQty && parseFloat(existing.onHandQty) > 0 && existing.expiry;
+      if (hasActiveLot) {
+        // Reserve lot — active lot still has stock, store delivery in reserve
+        sb[id] = {
+          ...existing,
+          reserveQty: m.qtyVal,
+          reserveUnit: m.unitVal,
+          reserveExpiry: m.expiry || '',
+          returnBy: sbGetCurrentUser().name,
+          returnRole: sbGetCurrentUser().role,
+          returnAt: Date.now(),
+        };
+      } else {
+        // Active lot update (normal path)
+        sb[id] = {
+          ...existing,
+          status: 'in_stock',
+          onHandQty: m.qtyVal,
+          onHandUnit: m.unitVal,
+          expiry: m.expiry || existing.expiry || '',
+          returnBy: sbGetCurrentUser().name,
+          returnRole: sbGetCurrentUser().role,
+          returnAt: Date.now(),
+        };
+      }
       received++;
       // Save pack size — per-supplier if supplier known, else root-level
       if (m.receiptItem.unitsPerCase) {
@@ -29023,6 +29041,18 @@ function sbRenderStockCard(item) {
       '</label>' +
     '</div>' +
     stockBadge +
+    (entry.reserveQty ? (function() {
+      var resExpBadge = entry.reserveExpiry ? sbExpiryBadge(entry.reserveExpiry) : '';
+      return '<div style="margin-top:7px;margin-left:12px;padding:6px 10px;background:color-mix(in srgb,#7a9acc 7%,transparent);border:1px solid #7a9acc33;border-radius:6px" onclick="event.stopPropagation()">' +
+        '<div style="font-size:9px;font-weight:700;color:#7a9acc;text-transform:uppercase;letter-spacing:0.6px;margin-bottom:4px">📦 Reserve Lot</div>' +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">' +
+          '<span style="font-size:12px;font-weight:700;color:var(--text)">' + entry.reserveQty + (entry.reserveUnit ? ' ' + entry.reserveUnit : '') + resExpBadge + '</span>' +
+          (entry.reserveExpiry ? '<span style="font-size:11px;color:var(--muted)">exp ' + entry.reserveExpiry + '</span>' : '') +
+          '<button onclick="sbPromoteReserve(' + item.id + ')" style="font-size:11px;font-weight:700;padding:3px 9px;background:#7a9acc;color:#fff;border:none;border-radius:3px;cursor:pointer;touch-action:manipulation" title="Move reserve lot to active — do this when active lot is depleted">↑ Promote to active</button>' +
+          '<button onclick="sbClearReserve(' + item.id + ')" style="font-size:11px;padding:3px 7px;background:none;border:1px solid var(--border);color:var(--muted);border-radius:3px;cursor:pointer;touch-action:manipulation" title="Clear reserve lot">✕</button>' +
+        '</div>' +
+      '</div>';
+    })() : '') +
     (function() {
       if (!entry.returnBy) return '';
       var area = sbRoleArea(entry.returnRole || '');
@@ -29034,6 +29064,33 @@ function sbRenderStockCard(item) {
       '</div>';
     })() +
     '</div>';
+}
+
+function sbPromoteReserve(itemId) {
+  var data = sbLoad();
+  var key = String(itemId);
+  if (!data[key] || !data[key].reserveQty) return;
+  data[key].onHandQty  = data[key].reserveQty;
+  data[key].onHandUnit = data[key].reserveUnit || data[key].onHandUnit;
+  data[key].expiry     = data[key].reserveExpiry || '';
+  data[key].status     = 'in_stock';
+  delete data[key].reserveQty;
+  delete data[key].reserveUnit;
+  delete data[key].reserveExpiry;
+  sbSave(data);
+  renderSupplyBoard();
+}
+
+function sbClearReserve(itemId) {
+  if (!confirm('Clear the reserve lot?')) return;
+  var data = sbLoad();
+  var key = String(itemId);
+  if (!data[key]) return;
+  delete data[key].reserveQty;
+  delete data[key].reserveUnit;
+  delete data[key].reserveExpiry;
+  sbSave(data);
+  renderSupplyBoard();
 }
 
 function sbRenderOrderCard(item, col) {
@@ -29937,6 +29994,7 @@ function stationReset() {
 // ======== END STATION MODE ========
 
 const VERSION_NOTES = {
+  '2.5.66': ['📦 Two-lot (active + reserve) inventory tracking — when receiving a delivery for an item that already has active stock with an expiry date, the new delivery is stored as a "Reserve Lot" instead of overwriting the active lot; receipt review shows "→ reserve lot" badge to indicate routing; stock cards show a blue Reserve Lot section with qty, unit, expiry, Promote button (promote reserve → active), and ✕ (clear reserve); FIFO is maintained — promote manually when active lot depletes'],
   '2.5.65': ['⚠️ BOD scan staleness warning — when items are added or removed after the last print, an amber warning appears below the SCAN button: "Item list changed since last print — reprint before scanning"; stamp is saved per-freezer at print time; warning clears when item list matches last print snapshot again'],
   '2.5.64': ['📋 Channels — spreadsheet-style grid: cells look like data (transparent border, accent ring on focus, text auto-selects); inactive days show — instead of dim inputs; keyboard nav: Tab/Shift-Tab across days, Enter/↑↓ between products, ←→ across days; day column headers show week dates (e.g. Mon 12/8); sticky product name column; spin buttons removed from number cells'],
   '2.5.63': ['📦 Per-supplier pack sizes — ingredient edit modal shows "Pack Sizes by Supplier" table (auto-populated from deliveries); receipt review shows ✓saved badge when pack size comes from saved supplier data; Apply always writes confirmed pack size to packSizes[supplier]; edit modal allows deleting individual supplier entries'],
@@ -30411,6 +30469,7 @@ const VERSION_NOTES = {
 };
 
 const VERSION_DATES = {
+  '2.5.66': '2026-12-06',
   '2.5.65': '2026-12-05',
   '2.5.64': '2026-12-04',
   '2.5.63': '2026-12-04',
