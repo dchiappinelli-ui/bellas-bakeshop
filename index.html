@@ -3932,7 +3932,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.5.83';
+const APP_VERSION      = '2.5.84';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -29759,6 +29759,12 @@ function _renderSupplyBoardInner() {
     selBtn.textContent      = _sbSelectMode ? '✓ Selecting'   : '☐ Select';
   }
 
+  // Save scroll positions before rebuilding innerHTML
+  var _sbScrolls = {};
+  ['in_stock','order_soon','order_now','ordered','backordered'].forEach(function(c) {
+    var el = document.getElementById('sb-body-' + c); if (el) _sbScrolls[c] = el.scrollTop;
+  });
+
   // Render In Stock column
   var stockHtml = '';
   if (sortBy === 'cat') {
@@ -29838,6 +29844,12 @@ function _renderSupplyBoardInner() {
   if (smtBO)    smtBO.textContent    = backordered.length ? backordered.length + ' items' : '';
 
   sbApplyMobileLayout();
+  sbApplyColWidths(); // re-apply after sbApplyMobileLayout overrides flex values
+
+  // Restore scroll positions
+  ['in_stock','order_soon','order_now','ordered','backordered'].forEach(function(c) {
+    var el = document.getElementById('sb-body-' + c); if (el && _sbScrolls[c]) el.scrollTop = _sbScrolls[c];
+  });
 }
 
 function sbSetMobileTab(tab) {
@@ -31391,6 +31403,7 @@ function lsAckTopic(topicId, name) {
 // ======== END LEADERSHIP & SERVICE STANDARDS ========
 
 const VERSION_NOTES = {
+  '2.5.84': ['🐛 Supply Board — fixed two regressions on every render: (1) column widths were reset because sbApplyMobileLayout() was overwriting flex values AFTER sbApplyColWidths(); now sbApplyColWidths() runs last so saved widths always win. (2) scroll position in each column body was lost on every update because innerHTML replacement resets scrollTop; now scroll positions are saved before render and restored after.'],
   '2.5.83': ['🐛 Supply Board — fixed crash "Cannot read properties of undefined (reading \'localeCompare\')" when any price library item is missing a category or name. All three sort paths (Category, A–Z, Most Common) now guard against undefined cat/name with fallback to empty string.'],
   '2.5.82': ['🔧 Supply Board — error toast now shows the actual JS error message to help diagnose the render crash.'],
   '2.5.81': ['🐛 Supply Board — fixed silent crash when bk_price_lib localStorage is corrupted/invalid JSON (plLoad now has try-catch that removes corrupted data and re-seeds from defaults). Wrapped renderSupplyBoard in a try-catch that shows a toast on error instead of failing silently and leaving the board blank with "—" counts.'],
@@ -31883,6 +31896,7 @@ const VERSION_NOTES = {
 };
 
 const VERSION_DATES = {
+  '2.5.84': '2026-12-07',
   '2.5.83': '2026-12-07',
   '2.5.82': '2026-12-07',
   '2.5.81': '2026-12-07',
