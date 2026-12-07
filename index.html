@@ -3919,7 +3919,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.5.75';
+const APP_VERSION      = '2.5.76';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -27003,7 +27003,8 @@ function sbRcvFileChosen(event) {
   event.target.value = '';
   if (!file) return;
   const mimeType = file.type || 'image/jpeg';
-  freezerScanDownscale(file).then(base64 => {
+  freezerScanDownscale(file).then(result => {
+    const base64 = result && result.base64 ? result.base64 : result;
     _sbStagedPhotos.push({ base64, mimeType, thumb: 'data:' + mimeType + ';base64,' + base64 });
     sbStageRender();
   }).catch(e => alert('Could not read photo: ' + e.message));
@@ -31294,6 +31295,7 @@ function lsAckTopic(topicId, name) {
 // ======== END LEADERSHIP & SERVICE STANDARDS ========
 
 const VERSION_NOTES = {
+  '2.5.76': ['🐛 Fix receipt photo thumbnail — broken image ([object Object]) after adding a photo to Receive Delivery; root cause: freezerScanDownscale now returns {base64, qrPayload} since v2.5.74 but sbRcvFileChosen was not updated to destructure it; fixed to extract result.base64 before building the data URL'],
   '2.5.75': ['📋 Supply Board lifecycle expansion — 5-column Kanban (In Stock → Order Soon → Order Now → Ordered → Backordered). New flows: (1) Ordered lane — tap "📋 Ordered" on any Order Now card after placing the order; card moves to blue Ordered column with expected delivery date field, B/O and Re-order buttons. (2) Backordered lane — tap "⏳ B/O" to flag supplier can\'t fill; card moves to purple Backordered column with Re-order button. (3) Wastage/Write-Off — 🗑 button on In Stock cards opens write-off modal; logs qty/unit/reason/note to bk_wastage_log and deducts from on-hand (if units compatible). (4) Lead time warning — set leadTimeDays on ingredient; In Stock card shows amber/red warning badge when days-of-stock ≤ lead time + 1 day. (5) Supplier phone — supplierPhone field in ingredient edit; shown on order-side cards. (6) Receive modal shows what was ordered (qty, by whom, expected delivery) when item is in Ordered/Backordered state. All drag-and-drop extended to all 5 columns. bk_wastage_log synced to Firebase.'],
   '2.5.74': ['🔲 QR code self-describing BOD sheet — the printed Inventory activity sheet now has a QR code in the footer encoding the full item list (and exact column split) at print time. When scanning, jsQR decodes the QR from the photo; if decoded, the cloud function uses the sheet\'s own embedded item list instead of the current Firestore state. Sheet is now self-describing: scanning always works correctly even if items are added/removed/reordered after printing. No manual reprinting required. Fallback: if QR can\'t be decoded, behavior is unchanged (uses current Firestore items). CDN libs: qrcode@1.5.3 (print window), jsQR@1.4.0 (lazy-loaded at scan time).'],
   '2.5.73': ['§9 Costing + Leadership & Service Standards. (§9) Supply Board cost visibility: stock cards show ~$X/wk badge when weekly usage × price/gram is known; order cards show ~$X to restock badge based on par deficit; board header shows total estimated weekly raw material cost across all tracked items. (Leadership) New Standards tab (Owner-only) with 3 sub-tabs: (1) Standards Library — 15 pre-seeded standards across 9 categories (Customer Engagement, Professional Conduct, Product Knowledge, Attentiveness, Cleanliness, Personal Conversations, Management Communication, Leading by Example, Employee Coaching); full CRUD; each standard has Expected, Why It Matters, Acceptable/Unacceptable examples, How to Teach. (2) Observations — submit positive or coaching notes linked to a standard, assign to manager, acknowledge workflow with timestamp. (3) Development — post weekly topics with per-staff acknowledgment tracking. Data in bk_standards, bk_observations, bk_dev_topics (all synced to Firebase).'],
@@ -31778,6 +31780,7 @@ const VERSION_NOTES = {
 };
 
 const VERSION_DATES = {
+  '2.5.76': '2026-12-06',
   '2.5.75': '2026-12-06',
   '2.5.74': '2026-12-06',
   '2.5.73': '2026-12-06',
