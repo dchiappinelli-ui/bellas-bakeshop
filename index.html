@@ -137,6 +137,14 @@ document.addEventListener('DOMContentLoaded', function() {
   }
   .sb-col-body::-webkit-scrollbar-thumb:hover { background: var(--muted2); }
 
+  .sb-col { position: relative; }
+  .sb-col-resizer {
+    position: absolute; right: -4px; top: 0; bottom: 0; width: 8px;
+    cursor: col-resize; z-index: 20; background: transparent;
+    touch-action: none;
+  }
+  .sb-col-resizer:hover, .sb-col-resizer.sb-rsz-active { background: rgba(232,160,69,0.35); }
+
   .nav-btn {
     padding: 8px 16px;
     border: 1px solid transparent;
@@ -1503,6 +1511,7 @@ document.addEventListener('DOMContentLoaded', function() {
         <span id="sb-cnt-in_stock" style="font-size:11px;color:var(--muted)">—</span>
       </div>
       <div id="sb-body-in_stock" class="sb-col-body"></div>
+      <div class="sb-col-resizer" title="Drag to resize column"></div>
     </div>
     <div class="sb-col" data-col="order_soon" style="flex:0 0 210px;display:flex;flex-direction:column;border-right:2px solid var(--border)">
       <div style="padding:10px 14px;background:rgba(232,160,69,0.12);border-bottom:2px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0">
@@ -1510,6 +1519,7 @@ document.addEventListener('DOMContentLoaded', function() {
         <span id="sb-cnt-order_soon" style="font-size:11px;color:#d4890a">—</span>
       </div>
       <div id="sb-body-order_soon" class="sb-col-body"></div>
+      <div class="sb-col-resizer" title="Drag to resize column"></div>
     </div>
     <div class="sb-col" data-col="order_now" style="flex:0 0 210px;display:flex;flex-direction:column;border-right:2px solid var(--border)">
       <div style="padding:10px 14px;background:rgba(200,50,50,0.12);border-bottom:2px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0">
@@ -1517,6 +1527,7 @@ document.addEventListener('DOMContentLoaded', function() {
         <span id="sb-cnt-order_now" style="font-size:11px;color:#cc4444">—</span>
       </div>
       <div id="sb-body-order_now" class="sb-col-body"></div>
+      <div class="sb-col-resizer" title="Drag to resize column"></div>
     </div>
     <div class="sb-col" data-col="ordered" style="flex:0 0 210px;display:flex;flex-direction:column;border-right:2px solid var(--border)">
       <div style="padding:10px 14px;background:rgba(50,100,220,0.1);border-bottom:2px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0">
@@ -1524,6 +1535,7 @@ document.addEventListener('DOMContentLoaded', function() {
         <span id="sb-cnt-ordered" style="font-size:11px;color:#3366cc">—</span>
       </div>
       <div id="sb-body-ordered" class="sb-col-body"></div>
+      <div class="sb-col-resizer" title="Drag to resize column"></div>
     </div>
     <div class="sb-col" data-col="backordered" style="flex:0 0 210px;display:flex;flex-direction:column">
       <div style="padding:10px 14px;background:rgba(140,70,180,0.1);border-bottom:2px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0">
@@ -3919,7 +3931,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.5.77';
+const APP_VERSION      = '2.5.78';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -4777,7 +4789,7 @@ function showPageDirect(page) {
   if (page === 'weekplan') { renderWeekPlan(); wpInitGestures(); }
   if (page === 'stationguide') renderStationGuide();
   if (page === 'displaystock') renderDisplayStock();
-  if (page === 'pricelib') renderSupplyBoard();
+  if (page === 'pricelib') { renderSupplyBoard(); setTimeout(renderSupplyBoard, 800); }
   if (page === 'doughplan') renderDoughPlanPage();
 }
 
@@ -4801,7 +4813,7 @@ function showPage(page) {
   if (page === 'freezer') renderFreezerPage();
   if (page === 'yield') renderYieldPage();
   if (page === 'opening') renderOpeningPage();
-  if (page === 'pricelib') renderSupplyBoard();
+  if (page === 'pricelib') { renderSupplyBoard(); setTimeout(renderSupplyBoard, 800); }
   if (page === 'leadership') lsInitPage();
   if (page === 'staffboard') renderStaffBoard();
   if (page === 'doughtimer') { renderDoughTimer(); dtStartTick(); }
@@ -24991,7 +25003,9 @@ function secureRefresh(key) {
     case 'bk_vis_checks': tlChecked = new Set(parsed || []); break;
   }
   // Do not rebuild a form while somebody is typing. Models are already current.
-  if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) return;
+  // Exception: sb-search is safe to re-render through (renderSupplyBoard reads it on every call).
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')
+      && (document.activeElement?.id || '') !== 'sb-search') return;
   const renderers = { freezer: () => renderFreezerPage(), ingredients: () => renderIngredientsPage(), opening: () => renderOpeningPage(), staffboard: () => renderStaffBoard(), doughtimer: () => renderDoughTimer(), weekplan: () => renderWeekPlan(), dayview: () => renderDayView(), staff: () => renderStaffPage(), eod: () => renderEodPage(), displaystock: () => renderDisplayStock(), inventory: () => runInventoryCalc(), orders: () => renderOrdersPage(), pricelib: () => renderSupplyBoard() };
   try { renderers[activePage()]?.(); } catch(e) { console.warn('Page refresh deferred', e); }
 }
@@ -29782,6 +29796,7 @@ function renderSupplyBoard() {
   }
 
   sbInitDrag();
+  sbInitColResize();
 
   // Board-level weekly cost summary
   var _sbTotalWeeklyCost = 0;
@@ -30165,6 +30180,50 @@ function sbReorder(itemId) {
 }
 
 // ─── Supply Board drag ────────────────────────────────────────────────────────
+var _sbColWidths = (function() { try { return JSON.parse(localStorage.getItem('bk_sb_col_widths') || '{}'); } catch(e) { return {}; } })();
+function sbSaveColWidths() { try { localStorage.setItem('bk_sb_col_widths', JSON.stringify(_sbColWidths)); } catch(e) {} }
+function sbApplyColWidths() {
+  document.querySelectorAll('#sb-board .sb-col[data-col]').forEach(function(col) {
+    var w = _sbColWidths[col.dataset.col];
+    if (w) { col.style.width = w + 'px'; col.style.flex = '0 0 ' + w + 'px'; }
+  });
+}
+function sbInitColResize() {
+  document.querySelectorAll('.sb-col-resizer').forEach(function(handle) {
+    if (handle._sbRsz) return;
+    handle._sbRsz = true;
+    var startX, startW, col;
+    var onMove = function(e) {
+      var x = e.touches ? e.touches[0].clientX : e.clientX;
+      var newW = Math.max(140, startW + (x - startX));
+      col.style.width = newW + 'px'; col.style.flex = '0 0 ' + newW + 'px';
+      e.preventDefault();
+    };
+    var onUp = function() {
+      if (col) { _sbColWidths[col.dataset.col] = parseInt(col.style.width); sbSaveColWidths(); }
+      handle.classList.remove('sb-rsz-active');
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+      document.removeEventListener('touchmove', onMove);
+      document.removeEventListener('touchend', onUp);
+    };
+    var onDown = function(e) {
+      col = handle.closest('.sb-col');
+      startX = e.touches ? e.touches[0].clientX : e.clientX;
+      startW = col.getBoundingClientRect().width;
+      handle.classList.add('sb-rsz-active');
+      document.addEventListener('mousemove', onMove);
+      document.addEventListener('mouseup', onUp);
+      document.addEventListener('touchmove', onMove, { passive: false });
+      document.addEventListener('touchend', onUp);
+      e.preventDefault(); e.stopPropagation();
+    };
+    handle.addEventListener('mousedown', onDown);
+    handle.addEventListener('touchstart', onDown, { passive: false });
+  });
+  sbApplyColWidths();
+}
+
 function sbInitDrag() {
   var board = document.getElementById('sb-board');
   if (!board || board._sbDrag) return;
@@ -31318,6 +31377,7 @@ function lsAckTopic(topicId, name) {
 // ======== END LEADERSHIP & SERVICE STANDARDS ========
 
 const VERSION_NOTES = {
+  '2.5.78': ['🐛 Supply Board blank on load — fixed timing race where Firebase sync arrived while user was typing in the search box; secureRefresh now allows re-renders when the focused element is the board search field (safe: renderSupplyBoard already reads the search value). Also added 800ms safety-net re-render on tab switch so the board never stays blank due to slow Firebase connection. ↔️ Column resize — drag the border between any two columns to resize them; widths saved to localStorage (bk_sb_col_widths) and restored on each load. Resizer is an 8px amber highlight strip on each column border.'],
   '2.5.77': ['🐛 Supply Board quantity input — two fixes: (1) scroll no longer resets to top when typing on tablet; (2) items no longer auto-move out of IN STOCK mid-keystroke (e.g. typing "5" of "51" no longer triggers par check). Root cause: oninput was calling renderSupplyBoard() + sbEvalAutoStatus() on every character. Fixed by moving both to onblur — the board only re-evaluates par and re-renders when the user moves focus away from the field, not while actively typing. Border color still updates live on input.'],
   '2.5.76': ['🐛 Fix receipt photo thumbnail — broken image ([object Object]) after adding a photo to Receive Delivery; root cause: freezerScanDownscale now returns {base64, qrPayload} since v2.5.74 but sbRcvFileChosen was not updated to destructure it; fixed to extract result.base64 before building the data URL'],
   '2.5.75': ['📋 Supply Board lifecycle expansion — 5-column Kanban (In Stock → Order Soon → Order Now → Ordered → Backordered). New flows: (1) Ordered lane — tap "📋 Ordered" on any Order Now card after placing the order; card moves to blue Ordered column with expected delivery date field, B/O and Re-order buttons. (2) Backordered lane — tap "⏳ B/O" to flag supplier can\'t fill; card moves to purple Backordered column with Re-order button. (3) Wastage/Write-Off — 🗑 button on In Stock cards opens write-off modal; logs qty/unit/reason/note to bk_wastage_log and deducts from on-hand (if units compatible). (4) Lead time warning — set leadTimeDays on ingredient; In Stock card shows amber/red warning badge when days-of-stock ≤ lead time + 1 day. (5) Supplier phone — supplierPhone field in ingredient edit; shown on order-side cards. (6) Receive modal shows what was ordered (qty, by whom, expected delivery) when item is in Ordered/Backordered state. All drag-and-drop extended to all 5 columns. bk_wastage_log synced to Firebase.'],
@@ -31804,6 +31864,7 @@ const VERSION_NOTES = {
 };
 
 const VERSION_DATES = {
+  '2.5.78': '2026-12-07',
   '2.5.77': '2026-12-07',
   '2.5.76': '2026-12-06',
   '2.5.75': '2026-12-06',
