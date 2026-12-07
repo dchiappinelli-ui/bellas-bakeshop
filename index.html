@@ -1481,34 +1481,56 @@ document.addEventListener('DOMContentLoaded', function() {
         ⏰ Order Soon<br><span id="smt-cnt-order_soon" style="font-size:11px;font-weight:400"></span>
       </button>
       <button class="sb-mob-tab" data-tab="order_now" onclick="sbSetMobileTab('order_now')"
-        style="flex:1;padding:11px 6px;border:none;font-size:12px;font-weight:700;cursor:pointer;touch-action:manipulation;background:var(--surface2);color:var(--muted)">
+        style="flex:1;padding:11px 6px;border:none;border-right:1px solid var(--border);font-size:12px;font-weight:700;cursor:pointer;touch-action:manipulation;background:var(--surface2);color:var(--muted)">
         🚨 Order Now<br><span id="smt-cnt-order_now" style="font-size:11px;font-weight:400"></span>
+      </button>
+      <button class="sb-mob-tab" data-tab="ordered" onclick="sbSetMobileTab('ordered')"
+        style="flex:1;padding:11px 6px;border:none;border-right:1px solid var(--border);font-size:12px;font-weight:700;cursor:pointer;touch-action:manipulation;background:var(--surface2);color:var(--muted)">
+        📋 Ordered<br><span id="smt-cnt-ordered" style="font-size:11px;font-weight:400"></span>
+      </button>
+      <button class="sb-mob-tab" data-tab="backordered" onclick="sbSetMobileTab('backordered')"
+        style="flex:1;padding:11px 6px;border:none;font-size:12px;font-weight:700;cursor:pointer;touch-action:manipulation;background:var(--surface2);color:var(--muted)">
+        ⏳ B/O<br><span id="smt-cnt-backordered" style="font-size:11px;font-weight:400"></span>
       </button>
     </div>
   </div>
 
-  <!-- 3-column Kanban board -->
-  <div id="sb-board" style="display:flex;gap:0;border:2px solid var(--border);border-radius:8px;overflow:hidden;height:calc(100vh - 260px);min-height:380px">
-    <div class="sb-col" data-col="in_stock" style="flex:1 1 48%;min-width:190px;display:flex;flex-direction:column;border-right:2px solid var(--border)">
+  <!-- 5-column Kanban board -->
+  <div id="sb-board" style="display:flex;gap:0;border:2px solid var(--border);border-radius:8px;overflow-x:auto;height:calc(100vh - 260px);min-height:380px">
+    <div class="sb-col" data-col="in_stock" style="flex:0 0 auto;width:clamp(280px,38%,420px);display:flex;flex-direction:column;border-right:2px solid var(--border)">
       <div style="padding:10px 14px;background:var(--surface2);border-bottom:2px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0">
         <span style="font-size:12px;font-weight:900;letter-spacing:.06em;color:var(--text)">📦 IN STOCK</span>
         <span id="sb-cnt-in_stock" style="font-size:11px;color:var(--muted)">—</span>
       </div>
       <div id="sb-body-in_stock" class="sb-col-body"></div>
     </div>
-    <div class="sb-col" data-col="order_soon" style="flex:0 0 26%;min-width:160px;display:flex;flex-direction:column;border-right:2px solid var(--border)">
+    <div class="sb-col" data-col="order_soon" style="flex:0 0 210px;display:flex;flex-direction:column;border-right:2px solid var(--border)">
       <div style="padding:10px 14px;background:rgba(232,160,69,0.12);border-bottom:2px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0">
         <span style="font-size:12px;font-weight:900;letter-spacing:.06em;color:#d4890a">⏰ ORDER SOON</span>
         <span id="sb-cnt-order_soon" style="font-size:11px;color:#d4890a">—</span>
       </div>
       <div id="sb-body-order_soon" class="sb-col-body"></div>
     </div>
-    <div class="sb-col" data-col="order_now" style="flex:0 0 26%;min-width:160px;display:flex;flex-direction:column">
+    <div class="sb-col" data-col="order_now" style="flex:0 0 210px;display:flex;flex-direction:column;border-right:2px solid var(--border)">
       <div style="padding:10px 14px;background:rgba(200,50,50,0.12);border-bottom:2px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0">
         <span style="font-size:12px;font-weight:900;letter-spacing:.06em;color:#cc4444">🚨 ORDER NOW</span>
         <span id="sb-cnt-order_now" style="font-size:11px;color:#cc4444">—</span>
       </div>
       <div id="sb-body-order_now" class="sb-col-body"></div>
+    </div>
+    <div class="sb-col" data-col="ordered" style="flex:0 0 210px;display:flex;flex-direction:column;border-right:2px solid var(--border)">
+      <div style="padding:10px 14px;background:rgba(50,100,220,0.1);border-bottom:2px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0">
+        <span style="font-size:12px;font-weight:900;letter-spacing:.06em;color:#3366cc">📋 ORDERED</span>
+        <span id="sb-cnt-ordered" style="font-size:11px;color:#3366cc">—</span>
+      </div>
+      <div id="sb-body-ordered" class="sb-col-body"></div>
+    </div>
+    <div class="sb-col" data-col="backordered" style="flex:0 0 210px;display:flex;flex-direction:column">
+      <div style="padding:10px 14px;background:rgba(140,70,180,0.1);border-bottom:2px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0">
+        <span style="font-size:12px;font-weight:900;letter-spacing:.06em;color:#8c46b4">⏳ BACKORDERED</span>
+        <span id="sb-cnt-backordered" style="font-size:11px;color:#8c46b4">—</span>
+      </div>
+      <div id="sb-body-backordered" class="sb-col-body"></div>
     </div>
   </div>
 
@@ -1518,6 +1540,7 @@ document.addEventListener('DOMContentLoaded', function() {
     <button onclick="sbMoveSelected('order_soon')" style="background:rgba(0,0,0,0.2);color:#1a1209;border:none;border-radius:4px;padding:7px 14px;font-size:13px;font-weight:700;cursor:pointer">⏰ Order Soon</button>
     <button onclick="sbMoveSelected('order_now')" style="background:#880000;color:#fff;border:none;border-radius:4px;padding:7px 14px;font-size:13px;font-weight:700;cursor:pointer">🚨 Order Now</button>
     <button onclick="sbMoveSelected('in_stock')" style="background:none;border:1px solid rgba(0,0,0,0.3);color:#1a1209;border-radius:4px;padding:7px 10px;font-size:13px;cursor:pointer">↩ Back to Stock</button>
+    <button onclick="sbMoveSelected('ordered')" style="background:#2244aa;color:#fff;border:none;border-radius:4px;padding:7px 14px;font-size:13px;font-weight:700;cursor:pointer">📋 Ordered</button>
     <button onclick="sbClearSelection()" style="background:none;border:none;color:#1a120980;font-size:18px;cursor:pointer;margin-left:auto">✕</button>
   </div>
 
@@ -3401,6 +3424,22 @@ document.addEventListener('DOMContentLoaded', function() {
           <span>Require expiry on receipt <span style="font-size:11px;color:var(--muted)">(flags expiry as required when scanning deliveries)</span></span>
         </label>
       </div>
+      <!-- Ordering: lead time + supplier contact -->
+      <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border)">
+        <div class="divider-label">Ordering</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px">
+          <div>
+            <div class="label-sm">Lead time (days)</div>
+            <input id="pl-edit-lead-time" type="number" min="0" step="1" placeholder="e.g. 2"
+              class="form-input" style="font-size:13px">
+          </div>
+          <div>
+            <div class="label-sm">Supplier phone / contact</div>
+            <input id="pl-edit-supplier-phone" type="text" placeholder="555-1234 / name"
+              class="form-input" style="font-size:13px">
+          </div>
+        </div>
+      </div>
       <!-- Merge panel -->
       <div id="pl-edit-merge-panel" style="display:none;margin-top:18px;padding:14px;background:var(--surface2);border:1px solid var(--border);border-radius:8px">
         <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:10px">Merge into another entry</div>
@@ -3488,6 +3527,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     <div class="modal-body">
       <div id="sb-recv-active-lot-notice" style="display:none" class="info-banner info-blue" style="margin-bottom:14px"></div>
+      <div id="sb-recv-ordered-info" style="display:none;font-size:12px;color:#3366cc;background:rgba(50,100,220,0.08);border:1px solid rgba(50,100,220,0.2);border-radius:5px;padding:7px 10px;margin-bottom:8px"></div>
 
       <label class="label-sm" for="sb-recv-smart">Quantity received</label>
       <input id="sb-recv-smart" type="text" placeholder="6 gallons · 35 lbs · 15 bags · 15 bags 4.5 lbs" autocomplete="off"
@@ -3685,6 +3725,50 @@ document.addEventListener('DOMContentLoaded', function() {
   </div>
 </div>
 
+<!-- ── Write-Off / Wastage modal ── -->
+<div id="sb-writeoff-modal" style="display:none;position:fixed;inset:0;z-index:99990;background:rgba(0,0,0,0.7);align-items:center;justify-content:center" onclick="if(event.target===this)sbCloseWriteoffModal()">
+  <div class="modal-card" style="width:min(420px,96vw)">
+    <div class="modal-header" style="background:var(--surface2)">
+      <div>
+        <div class="modal-title" style="font-size:17px">Write Off Stock</div>
+        <div id="sb-wo-name" style="font-size:13px;color:var(--muted)"></div>
+      </div>
+      <button onclick="sbCloseWriteoffModal()" class="modal-close-btn">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="label-sm" style="margin-bottom:4px">Current on-hand: <span id="sb-wo-current" style="font-weight:700"></span></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;margin-top:12px">
+        <div>
+          <div class="label-sm">Quantity to write off</div>
+          <input id="sb-wo-qty" type="number" min="0" step="any" class="form-input" placeholder="Amount…">
+        </div>
+        <div>
+          <div class="label-sm">Unit</div>
+          <input id="sb-wo-unit" type="text" class="form-input" placeholder="lbs, bags…">
+        </div>
+      </div>
+      <div style="margin-bottom:12px">
+        <div class="label-sm">Reason</div>
+        <select id="sb-wo-reason" class="form-input">
+          <option value="Spoilage">Spoilage / Expired</option>
+          <option value="Breakage">Breakage / Spillage</option>
+          <option value="Over-production">Over-production</option>
+          <option value="Quality issue">Quality issue</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+      <div>
+        <div class="label-sm">Note (optional)</div>
+        <input id="sb-wo-note" type="text" class="form-input" placeholder="Details…">
+      </div>
+    </div>
+    <div class="modal-footer" style="justify-content:flex-end;gap:8px;background:var(--surface2)">
+      <button onclick="sbCloseWriteoffModal()" class="btn btn-ghost">Cancel</button>
+      <button onclick="sbConfirmWriteoff()" class="btn btn-danger">Write Off</button>
+    </div>
+  </div>
+</div>
+
 <!-- ======== SCRIPT ======== -->
 <script>
 
@@ -3835,7 +3919,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.5.74';
+const APP_VERSION      = '2.5.75';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -24823,7 +24907,7 @@ function wpPrintBakerChecklists(dayData, dateStr) {
 }
 
 // SOURCE: sync.js
-const FB_SYNC_KEYS = new Set(["bk_staff","bk_recipes","bk_standing_tasks","bk_role_slots","bk_freezer_defs","bk_ing_defs","bk_cl_defs_opening","bk_cl_defs_closing","bk_cl_defs_baker","bk_side_tasks","bk_dough_recipes","bk_sandwich_recipes","bk_sg_recipes","bk_shift_templates","bk_display_defs","bk_channels","bk_ing_lib","bk_price_lib","bk_freezer","bk_freezer_pars","bk_freezer_last_submit","bk_freezer_last_scan","bk_ingredients","bk_ing_last_submit","bk_cl_state_opening","bk_cl_state_closing","bk_cl_state_baker","bk_cl_log_opening","bk_cl_log_closing","bk_cl_log_baker","bk_eod_log","bk_eod_locations","bk_side_task_log","bk_staff_board","bk_alert","bk_dough_batches","bk_week_plan","bk_display_log","bk_inv_state","bk_orders_state","bk_order_batches","bk_ingredient_status","bk_custom_ingredients","bk_hidden_ingredients","bk_prep_status","bk_custom_prep_items","bk_hidden_prep_items","bk_daily_sel","bk_weekly_buffers","bk_weekly_confirmed","bk_levain_pool","bk_closed_days","bk_dough_pool","bk_today_tasks","bk_crew_shifts","bk_vis_blocks","bk_vis_checks","bk_tl_templates","bk_supply_board","bk_restock_requests","bk_hub_state","bk_standards","bk_observations","bk_dev_topics"]);
+const FB_SYNC_KEYS = new Set(["bk_staff","bk_recipes","bk_standing_tasks","bk_role_slots","bk_freezer_defs","bk_ing_defs","bk_cl_defs_opening","bk_cl_defs_closing","bk_cl_defs_baker","bk_side_tasks","bk_dough_recipes","bk_sandwich_recipes","bk_sg_recipes","bk_shift_templates","bk_display_defs","bk_channels","bk_ing_lib","bk_price_lib","bk_freezer","bk_freezer_pars","bk_freezer_last_submit","bk_freezer_last_scan","bk_ingredients","bk_ing_last_submit","bk_cl_state_opening","bk_cl_state_closing","bk_cl_state_baker","bk_cl_log_opening","bk_cl_log_closing","bk_cl_log_baker","bk_eod_log","bk_eod_locations","bk_side_task_log","bk_staff_board","bk_alert","bk_dough_batches","bk_week_plan","bk_display_log","bk_inv_state","bk_orders_state","bk_order_batches","bk_ingredient_status","bk_custom_ingredients","bk_hidden_ingredients","bk_prep_status","bk_custom_prep_items","bk_hidden_prep_items","bk_daily_sel","bk_weekly_buffers","bk_weekly_confirmed","bk_levain_pool","bk_closed_days","bk_dough_pool","bk_today_tasks","bk_crew_shifts","bk_vis_blocks","bk_vis_checks","bk_tl_templates","bk_supply_board","bk_restock_requests","bk_hub_state","bk_standards","bk_observations","bk_dev_topics","bk_wastage_log"]);
 const _ls = { set: localStorage.setItem.bind(localStorage), get: localStorage.getItem.bind(localStorage) };
 let _fbDb = null, _fbFunctions = null, _fbLastSync = null;
 let _squareSyncLog = null; // last Square push result loaded from Firestore
@@ -28134,6 +28218,12 @@ function plOpenEdit(id) {
   // Tracking flags
   document.getElementById('pl-edit-track-expiry').checked = !!item.trackExpiry;
 
+  // Ordering fields
+  var ltEl = document.getElementById('pl-edit-lead-time');
+  if (ltEl) ltEl.value = item.leadTimeDays || '';
+  var spEl = document.getElementById('pl-edit-supplier-phone');
+  if (spEl) spEl.value = item.supplierPhone || '';
+
   plUpdateEditPreview();
   document.getElementById('pl-edit-modal').style.display = 'flex';
 }
@@ -28203,6 +28293,9 @@ function plSaveEdit() {
   item.caseWeightGrams = parseFloat(document.getElementById('pl-edit-casewt')?.value) || 0;
   item.notes          = (document.getElementById('pl-edit-notes')?.value || '').trim();
   item.trackExpiry    = document.getElementById('pl-edit-track-expiry')?.checked || false;
+  var ltSave = parseInt(document.getElementById('pl-edit-lead-time')?.value || '');
+  if (!isNaN(ltSave) && ltSave > 0) item.leadTimeDays = ltSave; else delete item.leadTimeDays;
+  item.supplierPhone  = (document.getElementById('pl-edit-supplier-phone')?.value || '').trim();
   item.updatedAt      = Date.now();
 
   plSave(all);
@@ -28370,6 +28463,16 @@ function sbSetEntry(itemId, fields) {
     const keep = { returnBy: user.name, returnRole: user.role, returnAt: Date.now() };
     ['par','expiry','onHandQty','onHandUnit'].forEach(function(f) { if (ex[f] !== undefined && ex[f] !== '') keep[f] = ex[f]; });
     data[key] = keep;
+  } else if (fields.status === 'ordered') {
+    var ord = Object.assign({}, data[key] || {});
+    Object.keys(fields).forEach(function(f) { ord[f] = fields[f]; });
+    ord.orderedAt = Date.now(); ord.orderedBy = user.name; ord.orderedByRole = user.role; ord.updatedAt = Date.now();
+    data[key] = ord;
+  } else if (fields.status === 'backordered') {
+    var bo = Object.assign({}, data[key] || {});
+    Object.keys(fields).forEach(function(f) { bo[f] = fields[f]; });
+    bo.backorderedAt = Date.now(); bo.updatedAt = Date.now();
+    data[key] = bo;
   } else {
     const existing = data[key] || {};
     const wasInStock = !existing.status || existing.status === 'in_stock';
@@ -28855,6 +28958,22 @@ function sbOpenReceiveModal(itemId) {
       if (smartEl) smartEl.placeholder = '6 gallons · 35 lbs · 15 bags · 15 bags 4.5 lbs';
     }
   }
+  // Show ordered info (what was ordered) when item is in ordered/backordered state
+  var orderedInfoEl = document.getElementById('sb-recv-ordered-info');
+  if (orderedInfoEl) {
+    if (entry.status === 'ordered' || entry.status === 'backordered') {
+      var oiParts = [];
+      if (entry.qty) oiParts.push('Ordered: ' + entry.qty);
+      if (entry.orderedBy) oiParts.push('by ' + entry.orderedBy);
+      if (entry.orderedAt) oiParts.push(sbFmtAttr(entry.orderedAt));
+      if (entry.expectedDelivery) oiParts.push('Expected: ' + entry.expectedDelivery);
+      if (entry.status === 'backordered') oiParts.unshift('⏳ BACKORDERED');
+      orderedInfoEl.textContent = oiParts.join(' · ');
+      orderedInfoEl.style.display = '';
+    } else {
+      orderedInfoEl.style.display = 'none';
+    }
+  }
   sbSmartQtyInput();
   var modal = document.getElementById('sb-receive-modal');
   if (modal) modal.style.display = 'flex';
@@ -28865,6 +28984,74 @@ function sbCloseReceiveModal() {
   var modal = document.getElementById('sb-receive-modal');
   if (modal) modal.style.display = 'none';
   _sbReceiveItemId = null;
+}
+
+var _sbWriteoffItemId = null;
+var _SB_WASTAGE_KEY = 'bk_wastage_log';
+
+function sbOpenWriteoffModal(itemId) {
+  if (event) event.stopPropagation();
+  _sbWriteoffItemId = itemId;
+  var items = plGetAll();
+  var item = items.find(function(i) { return String(i.id) === String(itemId); });
+  if (!item) return;
+  var data = sbLoad();
+  var entry = data[String(itemId)] || {};
+  var el = document.getElementById('sb-writeoff-modal');
+  if (!el) return;
+  document.getElementById('sb-wo-name').textContent = item.name;
+  document.getElementById('sb-wo-current').textContent = entry.onHandQty ? (entry.onHandQty + ' ' + (entry.onHandUnit || '')) : '—';
+  document.getElementById('sb-wo-qty').value = '';
+  var unitSel = document.getElementById('sb-wo-unit');
+  if (unitSel) unitSel.value = entry.onHandUnit || '';
+  document.getElementById('sb-wo-reason').value = '';
+  document.getElementById('sb-wo-note').value = '';
+  el.style.display = 'flex';
+}
+
+function sbCloseWriteoffModal() {
+  var el = document.getElementById('sb-writeoff-modal');
+  if (el) el.style.display = 'none';
+  _sbWriteoffItemId = null;
+}
+
+function sbConfirmWriteoff() {
+  if (!_sbWriteoffItemId) return;
+  var itemId = _sbWriteoffItemId;
+  var qty = parseFloat((document.getElementById('sb-wo-qty') || {}).value || '');
+  var unit = ((document.getElementById('sb-wo-unit') || {}).value || '').trim();
+  var reason = ((document.getElementById('sb-wo-reason') || {}).value || '').trim();
+  var note = ((document.getElementById('sb-wo-note') || {}).value || '').trim();
+  if (!qty || qty <= 0) { alert('Enter a valid quantity.'); return; }
+
+  var items = plGetAll();
+  var item = items.find(function(i) { return String(i.id) === String(itemId); });
+  var data = sbLoad();
+  var entry = data[String(itemId)] || {};
+
+  // Deduct on-hand qty if units are compatible
+  var currentQty = parseFloat(entry.onHandQty);
+  var currentUnit = (entry.onHandUnit || '').trim();
+  if (!isNaN(currentQty) && currentUnit && unit) {
+    var convertedWaste = ucAdd ? ucAdd(0, currentUnit, qty, unit) : null;
+    if (convertedWaste !== null) {
+      var newQty = currentQty - convertedWaste;
+      entry.onHandQty = String(Math.max(0, Math.round(newQty * 100) / 100));
+      data[String(itemId)] = entry;
+      sbEvalAutoStatus(itemId, data);
+    }
+  }
+
+  // Log to wastage log
+  var log = JSON.parse(localStorage.getItem(_SB_WASTAGE_KEY) || '[]');
+  var user = sbGetCurrentUser();
+  log.unshift({ itemId: itemId, itemName: item ? item.name : String(itemId), qty: qty, unit: unit, reason: reason, note: note, at: Date.now(), by: user.name, byRole: user.role });
+  localStorage.setItem(_SB_WASTAGE_KEY, JSON.stringify(log));
+
+  sbSave(data);
+  forceSaveKeys([_SB_WASTAGE_KEY, _SB_SUPPLY_KEY]);
+  sbCloseWriteoffModal();
+  renderSupplyBoard();
 }
 
 function sbConfirmReceive() {
@@ -28946,8 +29133,16 @@ function sbEvalAutoStatus(id, data) {
   var qty = parseFloat(data[key].onHandQty);
   var par = parseFloat(data[key].par);
   if (isNaN(qty) || isNaN(par) || par <= 0) return;
-  var newStatus = qty >= par ? 'in_stock' : qty >= par * 0.5 ? 'order_soon' : 'order_now';
   var cur = data[key].status || 'in_stock';
+  if (cur === 'ordered' || cur === 'backordered') {
+    if (qty >= par) {
+      data[key].status = 'in_stock';
+      delete data[key].at; delete data[key].by; delete data[key].byRole;
+      delete data[key].orderedAt; delete data[key].orderedBy; delete data[key].orderedByRole; delete data[key].backorderedAt;
+    }
+    return;
+  }
+  var newStatus = qty >= par ? 'in_stock' : qty >= par * 0.5 ? 'order_soon' : 'order_now';
   if (newStatus === cur) return;
   data[key].status = newStatus;
   if (newStatus !== 'in_stock') {
@@ -29458,13 +29653,15 @@ function renderSupplyBoard() {
   var search    = ((document.getElementById('sb-search') || {}).value || '').toLowerCase();
   var sortBy    = (document.getElementById('sb-sort') || {}).value || 'cat';
 
-  var inStock = [], orderSoon = [], orderNow = [];
+  var inStock = [], orderSoon = [], orderNow = [], ordered = [], backordered = [];
   allItems.forEach(function(item) {
     var entry  = boardData[String(item.id)];
     var status = entry && entry.status;
-    if (status === 'order_soon')     orderSoon.push(Object.assign({}, item, { _entry: entry }));
-    else if (status === 'order_now') orderNow.push(Object.assign({}, item, { _entry: entry }));
-    else                             inStock.push(Object.assign({}, item, { _entry: entry || {} }));
+    if (status === 'order_soon')        orderSoon.push(Object.assign({}, item, { _entry: entry }));
+    else if (status === 'order_now')    orderNow.push(Object.assign({}, item, { _entry: entry }));
+    else if (status === 'ordered')      ordered.push(Object.assign({}, item, { _entry: entry }));
+    else if (status === 'backordered')  backordered.push(Object.assign({}, item, { _entry: entry }));
+    else                                inStock.push(Object.assign({}, item, { _entry: entry || {} }));
   });
 
   var filteredStock = inStock.filter(function(item) {
@@ -29493,6 +29690,8 @@ function renderSupplyBoard() {
   if (cEl('sb-cnt-in_stock'))    cEl('sb-cnt-in_stock').textContent    = filteredStock.length + (filteredStock.length !== inStock.length ? ' of ' + inStock.length : '');
   if (cEl('sb-cnt-order_soon'))  cEl('sb-cnt-order_soon').textContent  = orderSoon.length  || '—';
   if (cEl('sb-cnt-order_now'))   cEl('sb-cnt-order_now').textContent   = orderNow.length   || '—';
+  if (cEl('sb-cnt-ordered'))     cEl('sb-cnt-ordered').textContent     = ordered.length     || '—';
+  if (cEl('sb-cnt-backordered')) cEl('sb-cnt-backordered').textContent = backordered.length || '—';
 
   // Nav badge for Order Now count
   var badge = document.getElementById('sb-nav-badge');
@@ -29543,6 +29742,22 @@ function renderSupplyBoard() {
       '<button onclick="sbPrintReport()" style="width:100%;margin-top:8px;padding:9px;background:rgba(200,50,50,0.12);border:1px dashed #cc4444;border-radius:4px;color:#cc4444;font-size:12px;font-weight:700;cursor:pointer">🖨 Print Order Report</button>'
     : '<div style="text-align:center;color:var(--muted);padding:40px 10px;font-size:13px">Drag urgent items here</div>';
 
+  // Render Ordered column
+  var orderedBody = document.getElementById('sb-body-ordered');
+  if (orderedBody) {
+    orderedBody.innerHTML = ordered.length
+      ? ordered.map(function(item) { return sbRenderOrderedCard(item, 'ordered'); }).join('')
+      : '<div style="text-align:center;color:var(--muted);padding:40px 10px;font-size:13px">Items move here after order placed</div>';
+  }
+
+  // Render Backordered column
+  var backorderedBody = document.getElementById('sb-body-backordered');
+  if (backorderedBody) {
+    backorderedBody.innerHTML = backordered.length
+      ? backordered.map(function(item) { return sbRenderOrderedCard(item, 'backordered'); }).join('')
+      : '<div style="text-align:center;color:var(--muted);padding:40px 10px;font-size:13px">Supplier can\'t fill — track here</div>';
+  }
+
   sbInitDrag();
 
   // Board-level weekly cost summary
@@ -29567,9 +29782,13 @@ function renderSupplyBoard() {
   var smtStock = document.getElementById('smt-cnt-in_stock');
   var smtSoon  = document.getElementById('smt-cnt-order_soon');
   var smtNow   = document.getElementById('smt-cnt-order_now');
+  var smtOrd   = document.getElementById('smt-cnt-ordered');
+  var smtBO    = document.getElementById('smt-cnt-backordered');
   if (smtStock) smtStock.textContent = filteredStock.length ? filteredStock.length + ' items' : '';
   if (smtSoon)  smtSoon.textContent  = orderSoon.length  ? orderSoon.length  + ' items' : '';
   if (smtNow)   smtNow.textContent   = orderNow.length   ? orderNow.length   + ' items' : '';
+  if (smtOrd)   smtOrd.textContent   = ordered.length    ? ordered.length    + ' items' : '';
+  if (smtBO)    smtBO.textContent    = backordered.length ? backordered.length + ' items' : '';
 
   sbApplyMobileLayout();
 }
@@ -29689,6 +29908,7 @@ function sbRenderStockCard(item) {
           '<button onclick="sbQuickMove(' + item.id + ',\'order_now\')" title="Order Now!" style="background:none;border:1px solid #cc4444;border-radius:3px;color:#cc4444;cursor:pointer;font-size:11px;font-weight:900;padding:4px 6px;touch-action:manipulation;line-height:1">🚨</button>' +
         '</div>' +
         '<div style="display:flex;gap:3px;justify-content:flex-end">' +
+          '<button onclick="event.stopPropagation();sbOpenWriteoffModal(' + item.id + ')" title="Write-off / Wastage" style="background:none;border:1px solid var(--border);border-radius:3px;color:var(--muted);cursor:pointer;font-size:12px;padding:4px 6px;touch-action:manipulation;line-height:1">🗑</button>' +
           '<button onclick="event.stopPropagation();sbEditItem(' + item.id + ')" title="Edit item details" style="background:none;border:1px solid var(--border);border-radius:3px;color:var(--muted);cursor:pointer;font-size:12px;padding:4px 6px;touch-action:manipulation;line-height:1">✎</button>' +
           '<div class="sb-drag-handle" style="font-size:14px;color:var(--muted);padding:4px 3px;touch-action:none;letter-spacing:-1px;line-height:1">⠿</div>' +
         '</div>' +
@@ -29716,6 +29936,16 @@ function sbRenderStockCard(item) {
     '</div>' +
     stockBadge +
     weeklyCostBadge +
+    (function() {
+      var ltDays = parseInt(item.leadTimeDays);
+      if (!ltDays || ltDays <= 0 || onHandG === null || weeklyG <= 0) return '';
+      var daysLeft = (onHandG / weeklyG) * 7;
+      if (daysLeft <= ltDays + 1) {
+        var urgColor = daysLeft <= ltDays ? '#cc4444' : '#c87a00';
+        return '<div style="margin-top:4px;margin-left:12px;font-size:10px;font-weight:700;color:' + urgColor + '">⚠️ ~' + Math.round(daysLeft) + ' days stock · ' + ltDays + '-day lead time</div>';
+      }
+      return '';
+    })() +
     (entry.reserveQty ? (function() {
       var resExpBadge = entry.reserveExpiry ? sbExpiryBadge(entry.reserveExpiry) : '';
       return '<div style="margin-top:7px;margin-left:12px;padding:6px 10px;background:color-mix(in srgb,#7a9acc 7%,transparent);border:1px solid #7a9acc33;border-radius:6px" onclick="event.stopPropagation()">' +
@@ -29825,6 +30055,7 @@ function sbRenderOrderCard(item, col) {
       '</div>' +
       '<div style="display:flex;flex-direction:column;gap:4px;flex-shrink:0;align-items:flex-end">' +
         '<button onclick="event.stopPropagation();sbOpenReceiveModal(' + item.id + ')" title="Mark as received" style="background:#2a7d4f;border:none;color:#fff;cursor:pointer;font-size:12px;font-weight:700;padding:6px 10px;border-radius:5px;touch-action:manipulation;line-height:1;white-space:nowrap">📦 Receive</button>' +
+        (col === 'order_now' ? '<button onclick="event.stopPropagation();sbMarkOrdered(' + item.id + ')" title="Order placed — move to Ordered" style="background:#3366cc;border:none;color:#fff;cursor:pointer;font-size:11px;font-weight:700;padding:5px 8px;border-radius:5px;touch-action:manipulation;line-height:1;white-space:nowrap">📋 Ordered</button>' : '') +
         '<div style="display:flex;gap:3px">' +
           '<button onclick="event.stopPropagation();sbEditItem(' + item.id + ')" title="Edit item details" style="background:none;border:1px solid var(--border);border-radius:3px;color:var(--muted);cursor:pointer;font-size:12px;padding:4px 6px;touch-action:manipulation;line-height:1">✎</button>' +
           '<button onclick="sbReturnToStock(' + item.id + ')" title="Back to In Stock" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:15px;padding:4px 5px;touch-action:manipulation;line-height:1">↩</button>' +
@@ -29842,9 +30073,71 @@ function sbRenderOrderCard(item, col) {
         ' style="flex:1;padding:7px 8px;background:var(--surface2);border:1px solid var(--border);border-radius:5px;color:var(--text);font-size:13px' + (expiryVal ? ';border-color:#888' : '') + '"' +
         ' onchange="sbUpdateExpiry(' + item.id + ',this.value)">' +
     '</div>' +
+    ((item.supplier || item.supplierPhone) ? '<div style="margin-top:6px;font-size:10px;color:var(--muted)">📞 ' + (item.supplier || '') + (item.supplier && item.supplierPhone ? ' · ' : '') + (item.supplierPhone || '') + '</div>' : '') +
     costToParBadge +
     attrStr +
     '</div>';
+}
+
+function sbRenderOrderedCard(item, col) {
+  var cc       = (PL_CAT_COLORS && PL_CAT_COLORS[item.cat]) || '#888';
+  var entry    = item._entry || {};
+  var isBO     = col === 'backordered';
+  var borderC  = isBO ? 'rgba(140,70,180,0.35)' : 'rgba(51,102,204,0.35)';
+  var bgBase   = isBO ? 'rgba(140,70,180,0.08)' : 'rgba(51,102,204,0.08)';
+  var timeStr  = isBO ? (entry.backorderedAt ? sbFmtAttr(entry.backorderedAt) : '') : (entry.orderedAt ? sbFmtAttr(entry.orderedAt) : '');
+  var noteVal  = (entry.note || '').replace(/"/g, '&quot;');
+  var qtyVal   = (entry.qty || '').replace(/"/g, '&quot;');
+  var delivVal = (entry.expectedDelivery || '').replace(/"/g, '&quot;');
+  var supplierLine = (item.supplier || item.supplierPhone)
+    ? '<div style="margin-top:6px;font-size:10px;color:var(--muted)">📞 ' + (item.supplier || '') + (item.supplier && item.supplierPhone ? ' · ' : '') + (item.supplierPhone || '') + '</div>'
+    : '';
+  var ordByStr = entry.orderedBy ? '<div style="margin-top:5px;font-size:10px;color:' + (isBO ? '#9966cc' : '#5588dd') + '">👤 ' + entry.orderedBy + (timeStr ? ' · ' + timeStr : '') + '</div>' : '';
+  var actionBtn = isBO
+    ? '<button onclick="event.stopPropagation();sbReorder(' + item.id + ')" style="background:#3366cc;border:none;color:#fff;cursor:pointer;font-size:11px;font-weight:700;padding:5px 8px;border-radius:5px;touch-action:manipulation;line-height:1;white-space:nowrap">🔄 Re-order</button>'
+    : '<button onclick="event.stopPropagation();sbMarkBackordered(' + item.id + ')" style="background:#8c46b4;border:none;color:#fff;cursor:pointer;font-size:11px;font-weight:700;padding:5px 8px;border-radius:5px;touch-action:manipulation;line-height:1;white-space:nowrap">⏳ B/O</button>';
+  return '<div class="sb-item" data-item-id="' + item.id + '" data-col="' + col + '"' +
+    ' style="padding:10px;margin-bottom:6px;border-radius:8px;border:1px solid ' + borderC + ';background:' + bgBase + ';cursor:grab;touch-action:pan-y;user-select:none">' +
+    '<div style="display:flex;align-items:flex-start;gap:8px;margin-bottom:8px">' +
+      '<div style="width:4px;border-radius:2px;background:' + cc + ';flex-shrink:0;align-self:stretch;min-height:36px"></div>' +
+      '<div style="flex:1;min-width:0">' +
+        '<div style="font-size:15px;font-weight:700;color:var(--text);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word;line-height:1.3">' + item.name + '</div>' +
+        '<div style="font-size:11px;color:var(--muted);margin-top:3px">' + item.cat + (qtyVal ? ' · ' + qtyVal : '') + '</div>' +
+      '</div>' +
+      '<div style="display:flex;flex-direction:column;gap:4px;flex-shrink:0;align-items:flex-end">' +
+        '<button onclick="event.stopPropagation();sbOpenReceiveModal(' + item.id + ')" style="background:#2a7d4f;border:none;color:#fff;cursor:pointer;font-size:12px;font-weight:700;padding:6px 10px;border-radius:5px;touch-action:manipulation;line-height:1;white-space:nowrap">📦 Receive</button>' +
+        actionBtn +
+        '<div style="display:flex;gap:3px">' +
+          '<button onclick="event.stopPropagation();sbEditItem(' + item.id + ')" style="background:none;border:1px solid var(--border);border-radius:3px;color:var(--muted);cursor:pointer;font-size:12px;padding:4px 6px;touch-action:manipulation;line-height:1">✎</button>' +
+          '<button onclick="sbReturnToStock(' + item.id + ')" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:15px;padding:4px 5px;touch-action:manipulation;line-height:1">↩</button>' +
+          '<div class="sb-drag-handle" style="font-size:14px;color:var(--muted);padding:4px 3px;touch-action:none;letter-spacing:-1px;line-height:1">⠿</div>' +
+        '</div>' +
+      '</div>' +
+    '</div>' +
+    '<div style="display:flex;gap:4px;align-items:center;margin-bottom:6px" onclick="event.stopPropagation()">' +
+      '<span style="font-size:11px;color:var(--muted);white-space:nowrap">Exp. delivery:</span>' +
+      '<input type="date" value="' + delivVal + '" style="flex:1;padding:6px 8px;background:var(--surface2);border:1px solid var(--border);border-radius:5px;color:var(--text);font-size:13px' + (delivVal ? ';border-color:#5588dd' : '') + '" onchange="sbUpdateOrderField(' + item.id + ',\'expectedDelivery\',this.value)">' +
+    '</div>' +
+    '<input type="text" value="' + noteVal + '" placeholder="Note…" style="width:100%;box-sizing:border-box;padding:7px 8px;background:var(--surface2);border:1px solid var(--border);border-radius:5px;color:var(--text);font-size:13px" oninput="sbUpdateOrderField(' + item.id + ',\'note\',this.value)" onclick="event.stopPropagation()">' +
+    supplierLine +
+    ordByStr +
+    '</div>';
+}
+
+function sbMarkOrdered(itemId) {
+  if (event) event.stopPropagation();
+  sbSetEntry(itemId, { status: 'ordered' });
+  renderSupplyBoard();
+}
+function sbMarkBackordered(itemId) {
+  if (event) event.stopPropagation();
+  sbSetEntry(itemId, { status: 'backordered' });
+  renderSupplyBoard();
+}
+function sbReorder(itemId) {
+  if (event) event.stopPropagation();
+  sbSetEntry(itemId, { status: 'ordered' });
+  renderSupplyBoard();
 }
 
 // ─── Supply Board drag ────────────────────────────────────────────────────────
@@ -29917,7 +30210,7 @@ function sbDragMove(e) {
     _sbDragGhost.style.left = (e.clientX - _sbDragGest.offX) + 'px';
   }
   var targetCol = null;
-  ['in_stock', 'order_soon', 'order_now'].forEach(function(col) {
+  ['in_stock', 'order_soon', 'order_now', 'ordered', 'backordered'].forEach(function(col) {
     var body = document.getElementById('sb-body-' + col);
     if (!body) return;
     var hdr = body.parentElement && body.parentElement.querySelector('div:first-child');
@@ -29925,7 +30218,7 @@ function sbDragMove(e) {
     var r = body.getBoundingClientRect();
     if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= top - 8 && e.clientY <= r.bottom + 60) targetCol = col;
   });
-  ['in_stock', 'order_soon', 'order_now'].forEach(function(col) {
+  ['in_stock', 'order_soon', 'order_now', 'ordered', 'backordered'].forEach(function(col) {
     var body = document.getElementById('sb-body-' + col);
     if (body) body.style.background = (col === targetCol && col !== _sbDragGest.fromCol) ? 'rgba(232,160,69,0.1)' : '';
   });
@@ -29954,7 +30247,7 @@ function sbDragCancel() {
 function sbDragCleanup() {
   if (_sbDragGhost) { _sbDragGhost.remove(); _sbDragGhost = null; }
   if (_sbDragGest && _sbDragGest.item) _sbDragGest.item.style.opacity = '';
-  ['in_stock', 'order_soon', 'order_now'].forEach(function(col) {
+  ['in_stock', 'order_soon', 'order_now', 'ordered', 'backordered'].forEach(function(col) {
     var body = document.getElementById('sb-body-' + col);
     if (body) body.style.background = '';
   });
@@ -31001,6 +31294,7 @@ function lsAckTopic(topicId, name) {
 // ======== END LEADERSHIP & SERVICE STANDARDS ========
 
 const VERSION_NOTES = {
+  '2.5.75': ['📋 Supply Board lifecycle expansion — 5-column Kanban (In Stock → Order Soon → Order Now → Ordered → Backordered). New flows: (1) Ordered lane — tap "📋 Ordered" on any Order Now card after placing the order; card moves to blue Ordered column with expected delivery date field, B/O and Re-order buttons. (2) Backordered lane — tap "⏳ B/O" to flag supplier can\'t fill; card moves to purple Backordered column with Re-order button. (3) Wastage/Write-Off — 🗑 button on In Stock cards opens write-off modal; logs qty/unit/reason/note to bk_wastage_log and deducts from on-hand (if units compatible). (4) Lead time warning — set leadTimeDays on ingredient; In Stock card shows amber/red warning badge when days-of-stock ≤ lead time + 1 day. (5) Supplier phone — supplierPhone field in ingredient edit; shown on order-side cards. (6) Receive modal shows what was ordered (qty, by whom, expected delivery) when item is in Ordered/Backordered state. All drag-and-drop extended to all 5 columns. bk_wastage_log synced to Firebase.'],
   '2.5.74': ['🔲 QR code self-describing BOD sheet — the printed Inventory activity sheet now has a QR code in the footer encoding the full item list (and exact column split) at print time. When scanning, jsQR decodes the QR from the photo; if decoded, the cloud function uses the sheet\'s own embedded item list instead of the current Firestore state. Sheet is now self-describing: scanning always works correctly even if items are added/removed/reordered after printing. No manual reprinting required. Fallback: if QR can\'t be decoded, behavior is unchanged (uses current Firestore items). CDN libs: qrcode@1.5.3 (print window), jsQR@1.4.0 (lazy-loaded at scan time).'],
   '2.5.73': ['§9 Costing + Leadership & Service Standards. (§9) Supply Board cost visibility: stock cards show ~$X/wk badge when weekly usage × price/gram is known; order cards show ~$X to restock badge based on par deficit; board header shows total estimated weekly raw material cost across all tracked items. (Leadership) New Standards tab (Owner-only) with 3 sub-tabs: (1) Standards Library — 15 pre-seeded standards across 9 categories (Customer Engagement, Professional Conduct, Product Knowledge, Attentiveness, Cleanliness, Personal Conversations, Management Communication, Leading by Example, Employee Coaching); full CRUD; each standard has Expected, Why It Matters, Acceptable/Unacceptable examples, How to Teach. (2) Observations — submit positive or coaching notes linked to a standard, assign to manager, acknowledge workflow with timestamp. (3) Development — post weekly topics with per-staff acknowledgment tracking. Data in bk_standards, bk_observations, bk_dev_topics (all synced to Firebase).'],
   '2.5.72': ['Design Phase 3 — Remaining modals. Applied .modal-card/header/body/footer structure, .modal-close-btn, .btn-* classes, .label-sm, .form-input, and .divider-label to: pl-edit-modal (ingredient editor — full conversion), rr-modal (Restock Request — full conversion), sb-unmatched-modal, add-ingredient-modal, new-recipe-modal, ch-import-modal, manage-cats-modal, ch-edit-line-modal, ch-recipe-link-modal, Supply List panel header, deploy-modal. Dough Timer and Bake Board retain their intentional high-contrast touchscreen design.'],
@@ -31484,6 +31778,7 @@ const VERSION_NOTES = {
 };
 
 const VERSION_DATES = {
+  '2.5.75': '2026-12-06',
   '2.5.74': '2026-12-06',
   '2.5.73': '2026-12-06',
   '2.5.72': '2026-12-06',
