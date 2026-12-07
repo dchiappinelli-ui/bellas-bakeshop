@@ -3932,7 +3932,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.5.82';
+const APP_VERSION      = '2.5.83';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -29725,11 +29725,11 @@ function _renderSupplyBoardInner() {
   });
 
   if (sortBy === 'alpha') {
-    filteredStock.sort(function(a, b) { return a.name.localeCompare(b.name); });
+    filteredStock.sort(function(a, b) { return (a.name || '').localeCompare(b.name || ''); });
   } else if (sortBy === 'common') {
-    filteredStock.sort(function(a, b) { return sbGetUsageCount(b) - sbGetUsageCount(a) || a.name.localeCompare(b.name); });
+    filteredStock.sort(function(a, b) { return sbGetUsageCount(b) - sbGetUsageCount(a) || (a.name || '').localeCompare(b.name || ''); });
   } else {
-    filteredStock.sort(function(a, b) { return a.cat !== b.cat ? a.cat.localeCompare(b.cat) : a.name.localeCompare(b.name); });
+    filteredStock.sort(function(a, b) { var ac = a.cat || '', bc = b.cat || ''; return ac !== bc ? ac.localeCompare(bc) : (a.name || '').localeCompare(b.name || ''); });
   }
 
   var cEl = function(id) { return document.getElementById(id); };
@@ -31391,6 +31391,7 @@ function lsAckTopic(topicId, name) {
 // ======== END LEADERSHIP & SERVICE STANDARDS ========
 
 const VERSION_NOTES = {
+  '2.5.83': ['🐛 Supply Board — fixed crash "Cannot read properties of undefined (reading \'localeCompare\')" when any price library item is missing a category or name. All three sort paths (Category, A–Z, Most Common) now guard against undefined cat/name with fallback to empty string.'],
   '2.5.82': ['🔧 Supply Board — error toast now shows the actual JS error message to help diagnose the render crash.'],
   '2.5.81': ['🐛 Supply Board — fixed silent crash when bk_price_lib localStorage is corrupted/invalid JSON (plLoad now has try-catch that removes corrupted data and re-seeds from defaults). Wrapped renderSupplyBoard in a try-catch that shows a toast on error instead of failing silently and leaving the board blank with "—" counts.'],
   '2.5.80': ['✨ Supply Board — added "All" button next to search box; clears search text and all active filter chips and re-renders the full list in one tap. Also added onchange handler to search input to fix search-stall bug where clearing the box on iOS/tablet kept the board at the previous filtered count instead of reverting to all items.'],
@@ -31882,6 +31883,7 @@ const VERSION_NOTES = {
 };
 
 const VERSION_DATES = {
+  '2.5.83': '2026-12-07',
   '2.5.82': '2026-12-07',
   '2.5.81': '2026-12-07',
   '2.5.80': '2026-12-07',
