@@ -1419,8 +1419,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
   <!-- Toolbar: search + filter chips + sort + select mode -->
   <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
-    <input id="sb-search" type="text" placeholder="🔍 Find ingredient…" oninput="renderSupplyBoard()"
+    <input id="sb-search" type="text" placeholder="🔍 Find ingredient…" oninput="renderSupplyBoard()" onchange="renderSupplyBoard()"
       style="flex:1;min-width:160px;max-width:240px;padding:8px 11px;background:var(--surface2);border:1px solid var(--border);border-radius:4px;color:var(--text);font-size:13px">
+    <button onclick="sbClearAll()" style="padding:5px 11px;border-radius:12px;font-size:11px;font-weight:700;background:var(--surface2);border:1px solid var(--border);color:var(--muted);cursor:pointer">All</button>
     <button class="sb-chip" data-filter="FOH" onclick="sbToggleFilter('FOH')" style="padding:5px 10px;border-radius:12px;font-size:11px;font-weight:700;background:var(--surface2);border:1px solid var(--border);color:var(--muted);cursor:pointer">FOH</button>
     <button class="sb-chip" data-filter="BOH" onclick="sbToggleFilter('BOH')" style="padding:5px 10px;border-radius:12px;font-size:11px;font-weight:700;background:var(--surface2);border:1px solid var(--border);color:var(--muted);cursor:pointer">BOH</button>
     <button class="sb-chip" data-filter="LIQUID" onclick="sbToggleFilter('LIQUID')" style="padding:5px 10px;border-radius:12px;font-size:11px;font-weight:700;background:var(--surface2);border:1px solid var(--border);color:var(--muted);cursor:pointer">Liquid</button>
@@ -3931,7 +3932,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.5.79';
+const APP_VERSION      = '2.5.80';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -28586,6 +28587,13 @@ function sbToggleFilter(f) {
   renderSupplyBoard();
 }
 
+function sbClearAll() {
+  _sbActiveFilters.clear();
+  var el = document.getElementById('sb-search');
+  if (el) el.value = '';
+  renderSupplyBoard();
+}
+
 function sbToggleSelectMode() {
   _sbSelectMode = !_sbSelectMode;
   _sbSelected.clear();
@@ -31382,6 +31390,7 @@ function lsAckTopic(topicId, name) {
 // ======== END LEADERSHIP & SERVICE STANDARDS ========
 
 const VERSION_NOTES = {
+  '2.5.80': ['✨ Supply Board — added "All" button next to search box; clears search text and all active filter chips and re-renders the full list in one tap. Also added onchange handler to search input to fix search-stall bug where clearing the box on iOS/tablet kept the board at the previous filtered count instead of reverting to all items.'],
   '2.5.79': ['🐛 "📋 Ordered" button — now shows a toast ("Order placed — moved to Ordered") when tapped and auto-scrolls the board to reveal the Ordered column; button made larger (34px min-height, more padding) for easier tapping on tablet. These changes also serve as diagnostics: if the toast appears but the item doesn\'t move, there is a data-layer bug; if neither happens, the tap is not reaching the button onclick.'],
   '2.5.78': ['🐛 Supply Board blank on load — fixed timing race where Firebase sync arrived while user was typing in the search box; secureRefresh now allows re-renders when the focused element is the board search field (safe: renderSupplyBoard already reads the search value). Also added 800ms safety-net re-render on tab switch so the board never stays blank due to slow Firebase connection. ↔️ Column resize — drag the border between any two columns to resize them; widths saved to localStorage (bk_sb_col_widths) and restored on each load. Resizer is an 8px amber highlight strip on each column border.'],
   '2.5.77': ['🐛 Supply Board quantity input — two fixes: (1) scroll no longer resets to top when typing on tablet; (2) items no longer auto-move out of IN STOCK mid-keystroke (e.g. typing "5" of "51" no longer triggers par check). Root cause: oninput was calling renderSupplyBoard() + sbEvalAutoStatus() on every character. Fixed by moving both to onblur — the board only re-evaluates par and re-renders when the user moves focus away from the field, not while actively typing. Border color still updates live on input.'],
@@ -31870,6 +31879,7 @@ const VERSION_NOTES = {
 };
 
 const VERSION_DATES = {
+  '2.5.80': '2026-12-07',
   '2.5.79': '2026-12-07',
   '2.5.78': '2026-12-07',
   '2.5.77': '2026-12-07',
