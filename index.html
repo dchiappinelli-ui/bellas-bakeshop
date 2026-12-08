@@ -550,13 +550,25 @@ document.addEventListener('DOMContentLoaded', function() {
     border-radius:4px;
     overflow:hidden;
     height:calc(100vh - 210px);
+    display:flex;
     background:#fff;
   }
   #tl-grid {
-    width:100%;
-    height:100%;
+    display:flex;
+    flex:1;
+    min-width:0;
+    min-height:0;
+  }
+  #tl-left-panel {
+    flex-shrink:0;
+    overflow:hidden;
+    border-right:2px solid #c4c9d4;
+    background:#fff;
+  }
+  #tl-right-panel {
+    flex:1;
     overflow:auto;
-    display:block;
+    min-width:0;
   }
   .tl-table {
     border-collapse:collapse;
@@ -4157,7 +4169,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.5.90';
+const APP_VERSION      = '2.5.92';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -14224,210 +14236,222 @@ function tlRows() {
   return [...slotRows, ...eqRows];
 }
 
+const TL_STEP_H = 20; // px per sub-step row inside a block
+
+function tlLaneH(rowId) {
+  // Lane height = enough to fit the block with the most sub-steps
+  const blocks = visBlocks.filter(b => b.rowId === rowId && !b.eqMirror);
+  const maxSteps = blocks.reduce((m, b) => Math.max(m, (b.subSteps || []).length), 0);
+  return TL_TRACK_H + maxSteps * TL_STEP_H + (maxSteps > 0 ? 8 : 0);
+}
+
 function renderTimeline() {
   const grid = document.getElementById('tl-grid');
   if (!grid) return;
 
   const { startMins, endMins } = tlGetRange();
-  const totalMins = endMins - startMins;
-  const PX_V      = TL_PX_PER_MIN;   // vertical px per minute (zoom slider reused)
-  const totalH    = totalMins * PX_V;
-  const LEFT_W    = 65;               // time ruler column width
-  const COL_W     = 170;              // min column width per baker/equipment
-  const HDR_H     = 54;               // header row height
+  const rows     = tlRows();
+  const barAreaW = (endMins - startMins) * TL_PX_PER_MIN;
 
-  const rows = tlRows();
+  const laneInfo = rows.map((row, ri) => {
+    const blocks = visBlocks.filter(b => b.rowId === row.id);
+    const laneH  = tlLaneH(row.id);
+    return { row, ri, blocks, laneH,
+             laneBg: ri % 2 === 0 ? '#fff' : '#f9fafb',
+             isStaff: row.group === 'STAFF' };
+  });
 
-  function rowBlocks(rowId) {
-    return visBlocks.filter(b => b.rowId === rowId && !b.eqMirror)
-                    .sort((a, b) => a.startMins - b.startMins);
-  }
-
-  // ── HEADER ROW (staff names across the top) ───────────
-  let hdr = `<div style="display:flex;position:sticky;top:0;z-index:12;background:#eef0f5;
-                          border-bottom:2px solid #c4c9d4;min-width:${LEFT_W + rows.length * COL_W}px">`;
-
-  hdr += `<div style="width:${LEFT_W}px;min-width:${LEFT_W}px;height:${HDR_H}px;flex-shrink:0;
-                      border-right:2px solid #c4c9d4;background:#e4e8f0;
-                      display:flex;align-items:center;justify-content:center">
-    <span style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:#7a8299">Time</span>
+  // ── LEFT PANEL ────────────────────────────────────────
+  let leftHtml = `<div style="height:${TL_RULER_H}px;background:#e4e8f0;
+      display:flex;align-items:center;padding:0 14px;border-bottom:2px solid #c4c9d4">
+    <span style="font-size:9px;font-weight:700;color:#7a8299;text-transform:uppercase;letter-spacing:0.7px">Role / Staff</span>
   </div>`;
 
-  rows.forEach((row, ri) => {
-    const isStaff  = row.group === 'STAFF';
-    const count    = rowBlocks(row.id).length;
-    const isNewGrp = ri > 0 && row.group !== rows[ri-1].group;
-    const bg       = isNewGrp ? '#dde1ec' : (ri % 2 === 0 ? '#eef0f5' : '#e8eaf0');
-    hdr += `<div style="flex:1;min-width:${COL_W}px;height:${HDR_H}px;
-                        border-right:1px solid ${isNewGrp?'#b0b7cc':'#c4c9d4'};
-                        padding:0 10px;display:flex;align-items:center;gap:7px;background:${bg}">
+  laneInfo.forEach(({ row, ri, laneH, laneBg, isStaff }) => {
+    if (ri > 0 && row.group !== rows[ri-1].group)
+      leftHtml += `<div style="height:3px;background:#c4c9d4"></div>`;
+    leftHtml += `<div style="height:${laneH}px;background:${laneBg};border-bottom:1px solid #e4e7ed;
+        display:flex;align-items:center;gap:9px;padding:0 14px;box-sizing:border-box">
       <div style="width:10px;height:10px;border-radius:50%;background:${row.color};flex-shrink:0"></div>
-      <div style="min-width:0;flex:1">
+      <div style="min-width:0">
         <div style="font-size:${isStaff?'12':'11'}px;font-weight:700;color:#1e2230;
-                    white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${row.label}</div>
-        ${row.sub ? `<div style="font-size:10px;color:#9aa0b0;white-space:nowrap;
-                        overflow:hidden;text-overflow:ellipsis">${row.sub}</div>` : ''}
+            white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${row.label}</div>
+        ${row.sub ? `<div style="font-size:10px;color:#9aa0b0;margin-top:1px;
+            white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${row.sub}</div>` : ''}
       </div>
-      ${count>0 ? `<span style="font-size:9px;color:#9aa0b0;background:#e4e7ed;
-                               border-radius:9px;padding:1px 6px;white-space:nowrap">${count}</span>` : ''}
     </div>`;
   });
-  hdr += `</div>`;
 
-  // ── BODY (time ruler left + one column per lane) ──────
-  let body = `<div style="display:flex;min-width:${LEFT_W + rows.length * COL_W}px;position:relative">`;
-
-  // Vertical time ruler
-  body += `<div style="width:${LEFT_W}px;min-width:${LEFT_W}px;position:relative;flex-shrink:0;
-                       height:${totalH}px;border-right:2px solid #c4c9d4;background:#f4f5f7">`;
+  // ── RIGHT PANEL ───────────────────────────────────────
+  // Time ruler
+  let rightHtml = `<div style="position:sticky;top:0;z-index:10;height:${TL_RULER_H}px;
+      background:#eef0f5;border-bottom:2px solid #c4c9d4">
+    <div style="position:relative;height:100%;width:${barAreaW}px">`;
   for (let m = startMins; m <= endMins; m += 30) {
-    const y      = (m - startMins) * PX_V;
+    const x = (m - startMins) * TL_PX_PER_MIN;
     const isHour = m % 60 === 0;
-    body += `<div style="position:absolute;top:${y}px;left:0;right:0;
-                         border-top:1px solid ${isHour?'#c4c9d4':'#e4e7ed'}"></div>`;
-    if (isHour) {
-      body += `<div style="position:absolute;top:${y+2}px;right:4px;
-                           font-size:10px;font-weight:700;color:#3a4055;
-                           font-family:'DM Mono',monospace;white-space:nowrap;text-align:right">
-                 ${fmtTime(m)}</div>`;
-    } else {
-      body += `<div style="position:absolute;top:${y+2}px;right:4px;
-                           font-size:9px;color:#bbbfc8;
-                           font-family:'DM Mono',monospace;white-space:nowrap;text-align:right">
-                 ${fmtTime(m)}</div>`;
-    }
+    rightHtml += `<div style="position:absolute;left:${x}px;top:0;bottom:0;
+        border-left:1px solid ${isHour?'#c4c9d4':'#dde0e8'};
+        display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:6px;padding-left:4px">
+      <span style="font-size:${isHour?'11':'9'}px;font-weight:${isHour?700:400};
+          color:${isHour?'#3a4055':'#aab0c0'};font-family:'DM Mono',monospace;white-space:nowrap">${fmtTime(m)}</span>
+    </div>`;
   }
-  body += `</div>`;
+  rightHtml += `</div></div>`;
 
-  // One column per row
-  rows.forEach((row, ri) => {
-    const blocks   = rowBlocks(row.id);
-    const colBg    = ri % 2 === 0 ? '#fff' : '#fafbfc';
-    const isNewGrp = ri > 0 && row.group !== rows[ri-1].group;
+  // Lane rows
+  laneInfo.forEach(({ row, ri, blocks, laneH, laneBg }) => {
+    if (ri > 0 && row.group !== rows[ri-1].group)
+      rightHtml += `<div style="height:3px;background:#c4c9d4"></div>`;
 
-    body += `<div style="flex:1;min-width:${COL_W}px;position:relative;height:${totalH}px;
-                         background:${colBg};
-                         border-right:1px solid ${isNewGrp?'#b0b7cc':'#e4e7ed'};
-                         border-left:${isNewGrp?'3px solid #b0b7cc':'none'};
-                         cursor:crosshair;box-sizing:border-box"
-                 onclick="tlBarClickV(event,'${row.id}',${startMins},${PX_V})"
-                 ondragover="tlDragOverV(event)"
-                 ondrop="tlDropV(event,'${row.id}',${startMins},${PX_V})">`;
+    rightHtml += `<div style="position:relative;width:${barAreaW}px;height:${laneH}px;
+        background:${laneBg};border-bottom:1px solid #e4e7ed;cursor:crosshair"
+        onclick="tlBarClick(event,'${row.id}',${startMins})"
+        ondragover="tlDragOver(event)" ondragenter="tlDragEnter(event)"
+        ondragleave="tlDragLeave(event)" ondrop="tlDrop(event,'${row.id}',${startMins})">`;
 
-    // Horizontal grid lines
+    // Vertical grid lines
     for (let m = startMins; m <= endMins; m += 30) {
-      const y      = (m - startMins) * PX_V;
+      const x = (m - startMins) * TL_PX_PER_MIN;
       const isHour = m % 60 === 0;
-      body += `<div style="position:absolute;top:${y}px;left:0;right:0;height:1px;
-                           background:${isHour?'#e4e7ed':'#f0f2f5'};pointer-events:none"></div>`;
+      rightHtml += `<div style="position:absolute;left:${x}px;top:0;bottom:0;width:1px;
+          background:${isHour?'#e4e7ed':'#f0f2f5'};pointer-events:none"></div>`;
     }
 
-    // Task blocks
+    // Blocks
     blocks.forEach(b => {
       if (b.startMins >= endMins || b.startMins + b.durationMins <= startMins) return;
-      const y    = Math.max(0, (b.startMins - startMins) * PX_V);
-      const h    = Math.max(4, b.durationMins * PX_V - 2);
-      const cat  = tlCat(b.cat);
-      const done = tlChecked.has(b.id);
+      const cat      = tlCat(b.cat);
+      const done     = tlChecked.has(b.id);
+      const isMirror = !!b.eqMirror;
+      const subSteps = b.subSteps || [];
+      const bx       = Math.max(0, (b.startMins - startMins) * TL_PX_PER_MIN);
+      const bw       = Math.max(4, b.durationMins * TL_PX_PER_MIN - 3);
+      const by       = 5;
+      const bh       = Math.max(TL_TRACK_H - 10, (TL_TRACK_H - 14) + subSteps.length * TL_STEP_H);
+      const srcBlock = isMirror ? visBlocks.find(x => x.eqMirrorId === b.id) : null;
+      const srcRow   = srcBlock ? laneInfo.find(l => l.row.id === srcBlock.rowId)?.row : null;
 
-      body += `<div data-bid="${b.id}"
-                   draggable="true"
-                   ondragstart="tlDragStartV(event,'${b.id}')"
-                   onclick="event.stopPropagation();tlOpenEdit('${b.id}')"
-                   title="${b.label} · ${fmtTime(b.startMins)}–${fmtTime(b.startMins+b.durationMins)} (${b.durationMins}m)"
-                   style="position:absolute;top:${y}px;left:3px;right:3px;height:${h}px;
-                          background:${done?cat.bg:cat.color};
-                          border:${done?'2px solid '+cat.color:'none'};
-                          border-radius:4px;padding:3px 6px 3px 6px;overflow:hidden;
-                          cursor:pointer;box-sizing:border-box;z-index:2;
-                          box-shadow:${done?'none':'0 1px 3px rgba(0,0,0,0.18)'};
-                          transition:filter 0.1s,box-shadow 0.1s"
-                   onmouseenter="this.style.filter='brightness(1.08)';this.style.boxShadow='0 2px 7px rgba(0,0,0,0.26)'"
-                   onmouseleave="this.style.filter='';this.style.boxShadow='${done?'none':'0 1px 3px rgba(0,0,0,0.18)'}'">`;
+      const doneCount = subSteps.filter(s => s.done).length;
+      const stepsDone = subSteps.length > 0 && doneCount === subSteps.length;
+      const blockDone = done || stepsDone;
 
-      // Checkbox (top-right corner)
-      body += `<div onclick="event.stopPropagation();tlToggleCheck('${b.id}')"
-                    ondragstart="event.preventDefault()"
-                    title="${done?'Mark incomplete':'Mark complete'}"
-                    style="position:absolute;top:3px;right:3px;width:14px;height:14px;
-                           border-radius:3px;border:2px solid ${done?cat.color:'rgba(255,255,255,0.7)'};
-                           background:${done?'rgba(255,255,255,0.9)':'transparent'};
-                           display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:3">
-        ${done?`<span style="font-size:9px;color:${cat.color};font-weight:900">✓</span>`:''}
-      </div>`;
+      rightHtml += `<div data-bid="${b.id}"
+          draggable="${isMirror?'false':'true'}"
+          ondragstart="${isMirror?'':  `tlDragStart(event,'${b.id}',${b.startMins})`}"
+          ondragend="${isMirror?'':'tlDragEnd()'}"
+          onclick="event.stopPropagation();tlOpenEdit('${isMirror&&srcBlock?srcBlock.id:b.id}')"
+          title="${b.label}${b.notes?' · '+b.notes:''}"
+          style="position:absolute;left:${bx}px;top:${by}px;width:${bw}px;height:${bh}px;
+                 background:${blockDone?cat.bg:isMirror?'transparent':cat.color};
+                 ${isMirror?`border:2px dashed ${cat.color};`:''}
+                 border-radius:5px;padding:5px 7px;cursor:pointer;overflow:hidden;
+                 box-sizing:border-box;
+                 box-shadow:${isMirror||blockDone?'none':'0 1px 4px rgba(0,0,0,0.2)'};
+                 transition:filter 0.1s,box-shadow 0.1s;opacity:${isMirror?'0.72':'1'}"
+          onmouseenter="this.style.filter='brightness(1.07)';if(!${isMirror}&&!${blockDone})this.style.boxShadow='0 2px 8px rgba(0,0,0,0.28)'"
+          onmouseleave="this.style.filter='';this.style.boxShadow='${isMirror||blockDone?'none':'0 1px 4px rgba(0,0,0,0.2)'}'">`;
 
-      if (h > 18) {
-        body += `<div style="font-size:${h>36?'11':'9'}px;font-weight:700;padding-right:16px;
-                             color:${done?cat.color:'#fff'};line-height:1.25;
-                             white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-                             text-shadow:${done?'none':'0 1px 2px rgba(0,0,0,0.3)'};
-                             ${done?'text-decoration:line-through;':''}">${b.label}</div>`;
+      // Header row: checkbox + label + time
+      if (!isMirror) {
+        rightHtml += `<div style="display:flex;align-items:center;gap:5px;min-width:0">
+          <div onclick="event.stopPropagation();tlToggleCheck('${b.id}')"
+               ondragstart="event.preventDefault()"
+               style="flex-shrink:0;width:14px;height:14px;border-radius:3px;
+                      border:2px solid ${blockDone?cat.color:'rgba(255,255,255,0.75)'};
+                      background:${blockDone?'rgba(255,255,255,0.9)':'transparent'};
+                      display:flex;align-items:center;justify-content:center;cursor:pointer">
+            ${blockDone?`<span style="font-size:9px;color:${cat.color};font-weight:900">✓</span>`:''}
+          </div>`;
+        if (bw > 60) {
+          rightHtml += `<span style="font-size:11px;font-weight:700;flex:1;white-space:nowrap;
+              overflow:hidden;text-overflow:ellipsis;
+              color:${blockDone?cat.color:'#fff'};
+              text-shadow:${blockDone?'none':'0 1px 2px rgba(0,0,0,0.3)'};
+              ${blockDone?'text-decoration:line-through;':''}">${b.label}</span>`;
+        }
+        if (bw > 120) {
+          rightHtml += `<span style="font-size:9px;flex-shrink:0;
+              color:${blockDone?cat.color:'rgba(255,255,255,0.8)'};
+              font-family:'DM Mono',monospace;white-space:nowrap">${fmtTime(b.startMins)}</span>`;
+        }
+        rightHtml += `</div>`;
+      } else {
+        rightHtml += `<span style="font-size:10px;font-weight:500;color:${cat.color}">${srcRow?srcRow.label:b.label}</span>`;
       }
-      if (h > 40) {
-        body += `<div style="font-size:9px;margin-top:1px;
-                             color:${done?cat.color:'rgba(255,255,255,0.8)'};
-                             font-family:'DM Mono',monospace;white-space:nowrap">
-                   ${fmtTime(b.startMins)}–${fmtTime(b.startMins+b.durationMins)}
-                 </div>`;
+
+      // Board item reference badge
+      if (!isMirror && b.boardItemRef && bw > 80) {
+        rightHtml += `<div style="font-size:9px;color:${blockDone?cat.color:'rgba(255,255,255,0.65)'};
+            white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px;
+            font-style:italic">${b.boardItemRef}</div>`;
       }
 
-      body += `</div>`;
+      // Sub-steps checklist
+      if (!isMirror && subSteps.length > 0 && bw > 50) {
+        rightHtml += `<div style="margin-top:4px;border-top:1px solid ${blockDone?cat.color+'44':'rgba(255,255,255,0.25)'};
+            padding-top:3px">`;
+        subSteps.forEach(step => {
+          const sDone = step.done;
+          rightHtml += `<div onclick="event.stopPropagation();tlToggleSubStep('${b.id}','${step.id}')"
+              style="display:flex;align-items:center;gap:5px;padding:1px 0;cursor:pointer;
+                     min-width:0;overflow:hidden">
+            <div style="flex-shrink:0;width:11px;height:11px;border-radius:2px;
+                border:1.5px solid ${blockDone?cat.color:sDone?'rgba(255,255,255,0.9)':'rgba(255,255,255,0.55)'};
+                background:${sDone?'rgba(255,255,255,0.9)':'transparent'};
+                display:flex;align-items:center;justify-content:center">
+              ${sDone?`<span style="font-size:8px;color:${cat.color};font-weight:900;line-height:1">✓</span>`:''}
+            </div>
+            <span style="font-size:10px;color:${blockDone?cat.color:sDone?'rgba(255,255,255,0.65)':'rgba(255,255,255,0.9)'};
+                ${sDone?'text-decoration:line-through;':''}
+                white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1">${step.label}</span>
+          </div>`;
+        });
+        // Progress bar when some steps done
+        if (subSteps.length > 1) {
+          const pct = Math.round(doneCount / subSteps.length * 100);
+          rightHtml += `<div style="margin-top:3px;height:2px;border-radius:1px;background:rgba(255,255,255,0.2);overflow:hidden">
+            <div style="width:${pct}%;height:100%;background:rgba(255,255,255,0.7)"></div>
+          </div>`;
+        }
+        rightHtml += `</div>`;
+      } else if (!isMirror && subSteps.length > 0 && bw <= 50) {
+        // Collapsed: just show step count badge
+        rightHtml += `<div style="font-size:8px;color:rgba(255,255,255,0.7);margin-top:2px">${doneCount}/${subSteps.length}</div>`;
+      }
+
+      rightHtml += `</div>`;
     });
 
-    body += `</div>`; // close column
+    rightHtml += `</div>`;
   });
-  body += `</div>`;
 
-  grid.innerHTML = hdr + body;
+  grid.innerHTML = `
+    <div id="tl-left-panel" style="width:${TL_LEFT_W}px">${leftHtml}</div>
+    <div id="tl-right-panel" onscroll="document.getElementById('tl-left-panel').scrollTop=this.scrollTop">${rightHtml}</div>`;
+
   tlRenderPalette('tl-palette', false);
 }
 
-function tlBarClickV(e, rowId, startMins, pxV) {
-  if (e.target !== e.currentTarget) return;
+function tlBarClick(e, rowId, startMins) {
   const rect    = e.currentTarget.getBoundingClientRect();
-  const rawMins = startMins + (e.clientY - rect.top) / pxV;
+  const rawMins = startMins + (e.clientX - rect.left) / TL_PX_PER_MIN;
   const snap    = Math.round(rawMins / TL_SLOT) * TL_SLOT;
   tlOpenAdd(rowId, snap);
 }
 
-function tlDragStartV(e, blockId) {
-  _tlDragId = blockId;
-  e.dataTransfer.effectAllowed = 'move';
-  e.dataTransfer.setData('text/plain', blockId);
-  setTimeout(() => {
-    const el = document.querySelector(`[data-bid="${blockId}"]`);
-    if (el) el.style.opacity = '0.35';
-  }, 0);
-}
-
-function tlDragOverV(e) {
-  if (!_tlDragId) return;
-  e.preventDefault();
-  e.dataTransfer.dropEffect = 'move';
-}
-
-function tlDropV(e, rowId, startMins, pxV) {
-  e.preventDefault();
-  if (!_tlDragId) return;
-  const b = visBlocks.find(x => x.id === _tlDragId);
-  if (!b) { _tlDragId = null; return; }
-
-  const rect    = e.currentTarget.getBoundingClientRect();
-  const rawMins = startMins + (e.clientY - rect.top) / pxV;
-  const snap    = Math.max(startMins, Math.round(rawMins / TL_SLOT) * TL_SLOT);
-
-  b.rowId     = rowId;
-  b.startMins = snap;
-
-  if (b.eqMirrorId) {
-    const m = visBlocks.find(x => x.id === b.eqMirrorId);
-    if (m) m.startMins = snap;
-  }
-
-  _tlDragId = null;
+function tlToggleSubStep(blockId, stepId) {
+  const b = visBlocks.find(x => x.id === blockId);
+  if (!b || !b.subSteps) return;
+  const step = b.subSteps.find(s => s.id === stepId);
+  if (step) step.done = !step.done;
   saveVisBlocks();
   renderTimeline();
 }
+
+function tlDragStartV(e, blockId) { tlDragStart(e, blockId, 0); }
+function tlDragOverV(e)            { tlDragOver(e); }
+function tlDropV(e, rowId, startMins, pxV) { /* legacy stub */ }
 
 function tlSetZoom(val) {
   TL_PX_PER_MIN = parseInt(val);
@@ -14998,38 +15022,61 @@ function tlGenerateFromBoard() {
     const rec = tlRecipeForBoardItem(item);
 
     if (rec) {
-      // Use bake-day stages (day === max day in recipe = the final bake day)
-      const allDays  = [...new Set((rec.stages || []).map(s => s.day || 1))].sort((a,b) => a-b);
-      const bakeDay  = allDays[allDays.length - 1] || 1;
-      const stages   = (rec.stages || []).filter(s => (s.day || 1) === bakeDay);
+      // Use bake-day stages (highest day number = final production day)
+      const allDays = [...new Set((rec.stages || []).map(s => s.day || 1))].sort((a,b) => a-b);
+      const bakeDay = allDays[allDays.length - 1] || 1;
+      const stages  = (rec.stages || []).filter(s => (s.day || 1) === bakeDay);
 
       if (stages.length > 0) {
-        let cursor = nextStart(rowId);
+        const cursor = nextStart(rowId);
+        let totalDur = 0;
+        const subSteps = [];
+        const stageTimings = [];
         stages.forEach(stage => {
           const activeDur = Math.max(15, Math.ceil((stage.activeMins || 15) / 15) * 15);
           const waitDur   = stage.waitMins ? Math.ceil(stage.waitMins / 15) * 15 : 0;
-          const totalDur  = activeDur + waitDur;
-          const noteParts = [];
-          if (stage.notes) noteParts.push(stage.notes);
-          if (waitDur > 0)  noteParts.push(`${stage.activeMins}m active + ${stage.waitMins}m wait`);
-          newBlocks.push({
-            id:           'vb' + Date.now() + '_' + Math.random().toString(36).slice(2,5),
-            rowId,
-            startMins:    cursor,
-            durationMins: totalDur,
-            label:        stage.name,
-            notes:        [item.name, ...noteParts].filter(Boolean).join(' · '),
-            cat:          tlStageToCat(stage),
+          const dur       = activeDur + waitDur;
+          stageTimings.push({ stage, stageStart: cursor + totalDur, dur });
+          totalDur += dur;
+          subSteps.push({
+            id:    'ss_' + Date.now() + '_' + Math.random().toString(36).slice(2,5),
+            label: stage.name + (waitDur > 0 ? ` (${stage.activeMins}m + ${stage.waitMins}m wait)` : (stage.activeMins ? ` (${stage.activeMins}m)` : '')),
+            done:  false,
           });
-          cursor += totalDur;
         });
-        laneCursor[rowId] = cursor;
+        const domCat = tlStageToCat(stages[0]);
+        newBlocks.push({
+          id:           'vb' + Date.now() + '_' + Math.random().toString(36).slice(2,5),
+          rowId,
+          startMins:    cursor,
+          durationMins: totalDur,
+          label:        item.name + (item.qty ? ' · ' + item.qty : ''),
+          notes:        item.note || '',
+          cat:          domCat,
+          boardItemRef: item.name,
+          subSteps,
+        });
+        // Equipment mirror blocks — one per stage that has equipment assigned
+        stageTimings.forEach(({ stage, stageStart, dur }) => {
+          if (!stage.equipment) return;
+          newBlocks.push({
+            id:           'vbeq' + Date.now() + '_' + Math.random().toString(36).slice(2,5),
+            rowId:        stage.equipment,
+            startMins:    stageStart,
+            durationMins: dur,
+            label:        item.name + ' — ' + stage.name,
+            notes:        '(equipment mirror)',
+            cat:          domCat,
+            eqMirror:     true,
+          });
+        });
+        laneCursor[rowId] = cursor + totalDur;
         generated++;
         return;
       }
     }
 
-    // No recipe or no stages — create a single block from item name + estMins
+    // No recipe or no stages — single block from item name + estMins
     const dur    = item.estMins || 60;
     const cursor = nextStart(rowId);
     newBlocks.push({
@@ -15037,9 +15084,10 @@ function tlGenerateFromBoard() {
       rowId,
       startMins:    cursor,
       durationMins: Math.max(15, Math.ceil(dur / 15) * 15),
-      label:        item.name,
-      notes:        item.qty || '',
+      label:        item.name + (item.qty ? ' · ' + item.qty : ''),
+      notes:        item.note || '',
       cat:          'other',
+      boardItemRef: item.name,
     });
     laneCursor[rowId] = cursor + Math.max(15, Math.ceil(dur / 15) * 15);
     noRecipe++;
@@ -32282,6 +32330,8 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.5.92': ['🔧 Schedule Builder — "📋 From Board" now generates equipment mirror blocks alongside grouped item blocks. For each recipe stage that has an equipment piece assigned (Deck Oven, Mixer, Proofer, etc.), a dashed mirror block appears in that equipment\'s lane at the exact time and duration of that stage. Baker rows stay clean with the grouped sub-step view; equipment rows now show conflicts accurately.'],
+  '2.5.91': ['🧩 Schedule Builder — horizontal layout (time left→right, bakers as rows) with expandable sub-step blocks. Each Bake Board item now generates a SINGLE grouped block spanning its full recipe duration, with all recipe stages listed as a tappable sub-step checklist inside the block. Sub-steps show stage name + timing (e.g. "Score loaves (10m)"); each can be checked off individually with a progress bar at the bottom. Lane height auto-expands to show all sub-steps. Board item name shown as italic reference badge on the block. Blocks with all sub-steps checked go into a strikethrough/done state.'],
   '2.5.90': ['🔗 Schedule Builder — "📋 From Board" button auto-generates the daily schedule from Bake Board items. For each item with a linked recipe, it expands the recipe\'s bake-day stages (activeMins + waitMins) into sequential task blocks in the right baker\'s column. Items without recipes get a single block using their estimated time (or 60 min). Baker columns are matched by primaryBaker / secondaryBaker name from the board item; falls back to the first role slot. 15-min gap between recipe batches. Existing schedule asks for confirmation before replacing.'],
   '2.5.89': ['🔄 Schedule Builder layout rotation — timeline now reads top-to-bottom (staff/equipment names are column headers across the top; time flows down the Y-axis). Each baker gets a column; task blocks are positioned vertically by start time and draggable between columns and time slots. Zoom slider now controls vertical scale (px/min). Click any empty slot in a column to add a task at that time.'],
   '2.5.88': ['✨ Schedule Builder + date-aware planning — new "Schedule" tab (between Bake Board and Daily Plan) brings back the full drag-and-drop Gantt timeline editor with date navigation. Each date stores its own independent set of task blocks (bk_vis_blocks_YYYY-MM-DD). Build schedules days in advance: use ← → arrows or the date picker to switch dates; existing blocks are preserved per date. Daily Plan also gains date navigation (← → + date picker + Today button) and reads the selected date\'s blocks. Legacy bk_vis_blocks data auto-migrated to today\'s key on first load. Schedule Builder features: + Recipe button imports a recipe\'s stages as sequential blocks into a baker lane; Save/Templates for reusable schedule patterns; zoom slider; print Gantt + per-baker checklist sheets.'],
@@ -32781,6 +32831,10 @@ const VERSION_NOTES = {
 };
 
 const VERSION_DATES = {
+  '2.5.92': '2026-12-08',
+  '2.5.91': '2026-12-08',
+  '2.5.90': '2026-12-08',
+  '2.5.89': '2026-12-08',
   '2.5.88': '2026-12-08',
   '2.5.87': '2026-12-08',
   '2.5.86': '2026-12-07',
