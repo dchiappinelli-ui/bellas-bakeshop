@@ -1141,6 +1141,7 @@ document.addEventListener('DOMContentLoaded', function() {
   <!-- All staff tabs -->
   <button class="nav-btn" onclick="showPage('doughtimer')">Dough Timer</button>
   <button class="nav-btn" onclick="showPage('weekplan')">Bake Board</button>
+  <button class="nav-btn" onclick="showPage('dailyplan')">Daily Plan</button>
   <button class="nav-btn" onclick="showPage('freezer')">Inventory</button>
 
   <button class="nav-btn" onclick="showPage('staffboard')">Hub</button>
@@ -2686,6 +2687,18 @@ document.addEventListener('DOMContentLoaded', function() {
   </div>
 </div>
 
+<!-- ======== DAILY PLAN PAGE ======== -->
+<div class="page staff-page" id="page-dailyplan">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px">
+    <div>
+      <h2 style="margin-bottom:4px">📋 Daily Plan</h2>
+      <p class="subtitle" style="margin:0">Today's production schedule per baker — built from the Bake Board</p>
+    </div>
+    <button onclick="renderDailyPlan()" class="btn btn-secondary">↺ Refresh</button>
+  </div>
+  <div id="dp-root"></div>
+</div>
+
 <!-- ======== DAY VIEW PAGE ======== -->
 <div class="page staff-page" id="page-dayview" style="padding:0;overflow:hidden">
   <div id="dv-root" style="height:100%;display:flex;flex-direction:column;overflow:hidden"></div>
@@ -3988,7 +4001,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.5.86';
+const APP_VERSION      = '2.5.87';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -4875,6 +4888,7 @@ function showPage(page) {
   if (page === 'staffboard') renderStaffBoard();
   if (page === 'doughtimer') { renderDoughTimer(); dtStartTick(); }
   if (page === 'weekplan') { renderWeekPlan(); wpInitGestures(); }
+  if (page === 'dailyplan') renderDailyPlan();
   if (page === 'stationguide') renderStationGuide();
   if (page === 'station') renderStation();
   if (page === 'dayview') renderDayView();
@@ -31760,7 +31774,141 @@ function lsAckTopic(topicId, name) {
 
 // ======== END LEADERSHIP & SERVICE STANDARDS ========
 
+// ============ DAILY PLAN ============
+function renderDailyPlan() {
+  const container = document.getElementById('dp-root');
+  if (!container) return;
+
+  const { startMins: dayStart, endMins: dayEnd } = tlGetRange();
+  const totalMins = Math.max(1, dayEnd - dayStart);
+  const PX = 3; // px per minute — 10h day = 1800px, scrollable
+
+  const catMap = Object.fromEntries(TL_CATEGORIES.map(c => [c.key, c]));
+  const rows   = tlRows().filter(r => r.group === 'STAFF');
+
+  const rowData = rows.map(row => {
+    const blocks = visBlocks
+      .filter(b => b.rowId === row.id && !b.eqMirror)
+      .sort((a, b) => a.startMins - b.startMins);
+    return { row, blocks };
+  }).filter(d => d.blocks.length > 0);
+
+  if (!rowData.length) {
+    container.innerHTML = `<div style="text-align:center;padding:60px 20px;color:var(--muted)">
+      <div style="font-size:36px;margin-bottom:14px">📋</div>
+      <div style="font-size:14px;font-weight:600;color:var(--text);margin-bottom:6px">No tasks scheduled</div>
+      <div style="font-size:12px">Assign tasks to bakers on the <strong>Bake Board</strong>, then come back here.</div>
+    </div>`;
+    return;
+  }
+
+  const barW = totalMins * PX;
+
+  let html = '';
+  rowData.forEach(({ row, blocks }) => {
+
+    // Build segments: tasks + gaps
+    const segments = [];
+    let cursor = dayStart;
+    blocks.forEach(b => {
+      const bStart = Math.max(b.startMins, dayStart);
+      const bEnd   = Math.min(b.startMins + b.durationMins, dayEnd);
+      if (bEnd <= bStart) return;
+      if (bStart > cursor + 1) segments.push({ type: 'gap', startMins: cursor, durationMins: bStart - cursor });
+      segments.push({ type: 'task', startMins: bStart, durationMins: bEnd - bStart, block: b });
+      cursor = Math.max(cursor, bEnd);
+    });
+    if (cursor < dayEnd) segments.push({ type: 'gap', startMins: cursor, durationMins: dayEnd - cursor });
+
+    // Stats
+    const activeMins  = blocks.reduce((s, b) => s + Math.max(0, Math.min(b.startMins + b.durationMins, dayEnd) - Math.max(b.startMins, dayStart)), 0);
+    const freeSegs    = segments.filter(s => s.type === 'gap' && s.durationMins >= 30);
+    const freeTotal   = freeSegs.reduce((s, g) => s + g.durationMins, 0);
+    const activeH     = Math.floor(activeMins / 60);
+    const activeM     = activeMins % 60;
+    const freeH       = Math.floor(freeTotal / 60);
+    const freeMin     = freeTotal % 60;
+
+    // Ruler
+    let rulerHtml = '';
+    for (let m = dayStart; m <= dayEnd; m += 60) {
+      const x = (m - dayStart) * PX;
+      rulerHtml += `<div style="position:absolute;left:${x}px;bottom:2px;font-size:9px;color:var(--muted);font-family:monospace;white-space:nowrap">${fmtTime(m)}</div>`;
+    }
+
+    // Bars
+    let barsHtml = '';
+    segments.forEach(seg => {
+      const x = (seg.startMins - dayStart) * PX;
+      const w = Math.max(2, seg.durationMins * PX);
+      if (seg.type === 'task') {
+        const cat   = catMap[seg.block.cat] || catMap['other'];
+        const label = w > 55 ? seg.block.label : '';
+        barsHtml += `<div style="position:absolute;left:${x}px;top:4px;width:${w - 2}px;height:32px;
+                      background:${cat.color};border-radius:4px;display:flex;align-items:center;
+                      padding:0 6px;overflow:hidden;box-sizing:border-box"
+                      title="${seg.block.label} · ${fmtTime(seg.block.startMins)}–${fmtTime(seg.block.startMins + seg.block.durationMins)} (${seg.block.durationMins}m)">
+          <span style="font-size:10px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;
+                       text-overflow:ellipsis;text-shadow:0 1px 2px rgba(0,0,0,0.3)">${label}</span>
+        </div>`;
+      } else if (seg.durationMins >= 15) {
+        const freeLabel = seg.durationMins >= 30
+          ? `🔓 ${seg.durationMins >= 60 ? (Math.round(seg.durationMins / 60 * 10) / 10) + 'h' : seg.durationMins + 'm'} free`
+          : '';
+        barsHtml += `<div style="position:absolute;left:${x}px;top:4px;width:${w - 1}px;height:32px;
+                      background:repeating-linear-gradient(45deg,transparent,transparent 5px,rgba(0,0,0,0.03) 5px,rgba(0,0,0,0.03) 10px);
+                      border:1px dashed var(--border);border-radius:4px;display:flex;align-items:center;
+                      padding:0 5px;box-sizing:border-box"
+                      title="Open window: ${seg.durationMins}m — available for other tasks">
+          <span style="font-size:9px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${freeLabel}</span>
+        </div>`;
+      }
+    });
+
+    // Task list
+    const taskListHtml = blocks.map(b => {
+      const cat = catMap[b.cat] || catMap['other'];
+      return `<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--border)">
+        <div style="width:8px;height:8px;border-radius:2px;background:${cat.color};flex-shrink:0"></div>
+        <span style="font-size:12px;color:var(--text);font-weight:600;flex:1">${b.label}</span>
+        <span style="font-size:11px;color:var(--muted);font-family:monospace">${fmtTime(b.startMins)}–${fmtTime(b.startMins + b.durationMins)}</span>
+        <span style="font-size:10px;color:var(--muted);font-family:monospace;min-width:28px;text-align:right">${b.durationMins}m</span>
+      </div>`;
+    }).join('');
+
+    html += `<div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;margin-bottom:16px;overflow:hidden">
+      <div style="display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--border)">
+        <div style="width:12px;height:12px;border-radius:50%;background:${row.color};flex-shrink:0"></div>
+        <div>
+          <div style="font-size:14px;font-weight:700;color:var(--text)">${row.label}</div>
+          ${row.sub && row.sub !== 'unassigned' ? `<div style="font-size:11px;color:var(--muted)">${row.sub}</div>` : ''}
+        </div>
+        <div style="margin-left:auto;display:flex;gap:20px;align-items:center">
+          <div style="text-align:right">
+            <div style="font-size:12px;font-weight:700;color:var(--text)">${blocks.length} task${blocks.length !== 1 ? 's' : ''}</div>
+            <div style="font-size:10px;color:var(--muted)">${activeH}h ${activeM}m active</div>
+          </div>
+          ${freeTotal > 0 ? `<div style="text-align:right">
+            <div style="font-size:12px;font-weight:700;color:#5a9e4a">${freeSegs.length} open window${freeSegs.length !== 1 ? 's' : ''}</div>
+            <div style="font-size:10px;color:var(--muted)">${freeH}h ${freeMin}m available</div>
+          </div>` : ''}
+        </div>
+      </div>
+      <div style="padding:12px 16px 8px;overflow-x:auto;-webkit-overflow-scrolling:touch">
+        <div style="width:${barW}px;min-width:${barW}px">
+          <div style="position:relative;height:20px;margin-bottom:4px">${rulerHtml}</div>
+          <div style="position:relative;height:40px">${barsHtml}</div>
+        </div>
+      </div>
+      <div style="padding:4px 16px 12px">${taskListHtml}</div>
+    </div>`;
+  });
+
+  container.innerHTML = html;
+}
+
 const VERSION_NOTES = {
+  '2.5.87': ['✨ Daily Plan tab — new tab between Bake Board and Inventory. Shows each baker\'s personal production schedule for the day, built live from the Bake Board. Per-baker card: color-coded task bars on a horizontal timeline with 30-min ruler ticks, hatched "open window" bands showing free time between tasks (≥15 min shown, ≥30 min labeled with duration), task list with start/end times and durations, header stats (task count, active hours, open windows + available time). Scales to full day range from Bake Board time settings. Refresh button re-reads the board on demand.'],
   '2.5.86': ['🔧 Supply Sheet — redesigned to match inventory sheet logic: On Hand (pre-filled from current board data, shaded column) + two blank Used columns (additive, deducted from BOD). Claude reads the two Used columns and calculates New On Hand = BOD − Used1 − Used2, then moves items to In Stock / Order Soon / Order Now. Receiving still flows through Receive Delivery (receipt scan) or manually.'],
   '2.5.85': ['✨ Supply Board — printable BOH/FOH count sheets + photo scan. Print Sheet (BOH or FOH) generates a two-column landscape sheet with par levels pre-filled and On Hand / Used Today columns for handwriting. Scan Sheet (📷) uploads a photo of the filled sheet — Claude vision reads each row\'s handwriting and auto-moves items to In Stock / Order Soon / Order Now based on on-hand vs par thresholds (≥par = In Stock, ≥50% = Order Soon, <50% = Order Now). Requires a cloud connection.'],
   '2.5.84': ['🐛 Supply Board — fixed two regressions on every render: (1) column widths were reset because sbApplyMobileLayout() was overwriting flex values AFTER sbApplyColWidths(); now sbApplyColWidths() runs last so saved widths always win. (2) scroll position in each column body was lost on every update because innerHTML replacement resets scrollTop; now scroll positions are saved before render and restored after.'],
@@ -32256,6 +32404,7 @@ const VERSION_NOTES = {
 };
 
 const VERSION_DATES = {
+  '2.5.87': '2026-12-08',
   '2.5.86': '2026-12-07',
   '2.5.85': '2026-12-07',
   '2.5.84': '2026-12-07',
