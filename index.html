@@ -3988,7 +3988,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.5.85';
+const APP_VERSION      = '2.5.86';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -30438,22 +30438,28 @@ function sbPrintSupplySheet(area) {
 
   var rows = items.map(function(item) {
     var entry = sb[String(item.id)] || {};
-    var par = entry.par != null && entry.par !== '' ? entry.par : '';
-    var parUnit = entry.onHandUnit || '';
-    var parStr = par !== '' ? (par + (parUnit ? ' ' + parUnit : '')) : '—';
-    return { id: item.id, name: item.name, cat: item.cat || '', parStr: parStr, par: par, parUnit: parUnit };
+    var unit    = entry.onHandUnit || '';
+    var par     = entry.par != null && entry.par !== '' ? entry.par : '';
+    var parStr  = par !== '' ? (par + (unit ? ' ' + unit : '')) : '—';
+    var bod     = entry.onHandQty != null && entry.onHandQty !== '' ? entry.onHandQty : '';
+    var bodStr  = bod !== '' ? (bod + (unit ? ' ' + unit : '')) : '—';
+    return { id: item.id, name: item.name, cat: item.cat || '', par: par, parUnit: unit, parStr: parStr, bod: bod, bodStr: bodStr };
   });
 
   var half = Math.ceil(rows.length / 2);
-  var leftRows = rows.slice(0, half);
+  var leftRows  = rows.slice(0, half);
   var rightRows = rows.slice(half);
   var maxLen = Math.max(leftRows.length, rightRows.length);
 
   var qrData = JSON.stringify({ v: 1, a: area });
 
   function cellRow(r) {
-    if (!r) return '<td colspan="4"></td>';
-    return '<td class="item">' + r.name.replace(/</g,'&lt;') + '</td><td class="par">' + r.parStr + '</td><td class="write"></td><td class="write"></td>';
+    if (!r) return '<td colspan="5"></td>';
+    return '<td class="item">' + r.name.replace(/</g,'&lt;') + '</td>' +
+           '<td class="pre">' + r.parStr + '</td>' +
+           '<td class="pre bod">' + r.bodStr + '</td>' +
+           '<td class="write"></td>' +
+           '<td class="write"></td>';
   }
 
   var tbody = '';
@@ -30465,26 +30471,27 @@ function sbPrintSupplySheet(area) {
   var dateStr = (today.getMonth()+1) + '/' + today.getDate() + '/' + today.getFullYear();
 
   var html = '<!DOCTYPE html><html><head><title>Supply Sheet - ' + area + ' - ' + dateStr + '</title><style>\n' +
-    '@page{margin:0.4in 0.5in}body{font-family:Arial,sans-serif;font-size:9.5px}\n' +
-    'h1{font-size:13px;margin:0 0 3px}p{margin:0 0 7px;font-size:9px;color:#555}\n' +
-    'table{width:100%;border-collapse:collapse}th{background:#ebebeb;border:1px solid #bbb;padding:3px 5px;font-size:8.5px;text-align:center}\n' +
-    'td{border:1px solid #bbb;padding:2px 4px}td.item{font-weight:600;white-space:nowrap;overflow:hidden;max-width:110px}\n' +
-    'td.par{text-align:center;color:#444;white-space:nowrap;width:55px}td.write{width:65px;height:18px}\n' +
-    'td.sep{border:none;background:#fff;width:10px}.footer{margin-top:10px;display:flex;align-items:flex-start;gap:10px}\n' +
-    '.footer-txt{font-size:7.5px;color:#888;flex:1;line-height:1.5}\n' +
+    '@page{size:landscape;margin:0.35in 0.45in}body{font-family:Arial,sans-serif;font-size:9px}\n' +
+    'h1{font-size:12px;margin:0 0 2px}p{margin:0 0 6px;font-size:8px;color:#555}\n' +
+    'table{width:100%;border-collapse:collapse}th{background:#ebebeb;border:1px solid #bbb;padding:2px 4px;font-size:8px;text-align:center}\n' +
+    'td{border:1px solid #bbb;padding:2px 4px}td.item{font-weight:600;white-space:nowrap;overflow:hidden;max-width:100px}\n' +
+    'td.pre{text-align:center;white-space:nowrap;width:52px;color:#333}td.bod{background:#f5f5f5}\n' +
+    'td.write{width:58px;height:18px}td.sep{border:none;background:#fff;width:8px}\n' +
+    '.footer{margin-top:8px;display:flex;align-items:flex-start;gap:10px}\n' +
+    '.footer-txt{font-size:7px;color:#888;flex:1;line-height:1.5}\n' +
     '</style></head><body>\n' +
-    '<h1>Supply Count Sheet — ' + area + '&nbsp;&nbsp;<span style="font-weight:400;font-size:11px">' + dateStr + '</span></h1>\n' +
-    '<p>Fill in On Hand and Used Today. Upload photo to Bakery App → Supply Board → Scan Sheet to auto-update statuses.</p>\n' +
+    '<h1>Supply Count Sheet — ' + area + '&nbsp;&nbsp;<span style="font-weight:400;font-size:10px">' + dateStr + '</span></h1>\n' +
+    '<p>Shaded <b>On Hand</b> column is pre-filled from the app. Write the two Used columns then upload photo → Supply Board → Scan Sheet.</p>\n' +
     '<table><thead><tr>\n' +
-    '<th style="text-align:left;width:110px">Item</th><th style="width:55px">Par</th><th style="width:65px">On Hand</th><th style="width:65px">Used Today</th>\n' +
-    '<th class="sep" style="border:none;width:10px"></th>\n' +
-    '<th style="text-align:left;width:110px">Item</th><th style="width:55px">Par</th><th style="width:65px">On Hand</th><th style="width:65px">Used Today</th>\n' +
+    '<th style="text-align:left;width:100px">Item</th><th style="width:52px">Par</th><th style="width:58px;background:#e8e8e8">On Hand</th><th style="width:52px">Used</th><th style="width:52px">Used</th>\n' +
+    '<th class="sep" style="border:none;width:8px"></th>\n' +
+    '<th style="text-align:left;width:100px">Item</th><th style="width:52px">Par</th><th style="width:58px;background:#e8e8e8">On Hand</th><th style="width:52px">Used</th><th style="width:52px">Used</th>\n' +
     '</tr></thead><tbody>' + tbody + '</tbody></table>\n' +
     '<div class="footer"><div class="footer-txt">' +
-    '<b>STATUS:</b> On Hand ≥ Par → In Stock &nbsp;|&nbsp; ≥ 50% Par → Order Soon &nbsp;|&nbsp; &lt; 50% Par → Order Now<br>' +
-    'Bella\'s Bakeshop App v' + APP_VERSION + '</div><div id="qr"></div></div>\n' +
+    'New On Hand = On Hand − Used − Used &nbsp;|&nbsp; ≥ Par → In Stock &nbsp;|&nbsp; ≥ 50% Par → Order Soon &nbsp;|&nbsp; &lt; 50% → Order Now<br>' +
+    'Receiving goes through Receive Delivery (receipt scan) or manually. Bella\'s Bakeshop App v' + APP_VERSION + '</div><div id="qr"></div></div>\n' +
     '<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"><\/script>\n' +
-    '<script>window.onload=function(){try{new QRCode(document.getElementById("qr"),{text:' + JSON.stringify(qrData) + ',width:72,height:72,correctLevel:QRCode.CorrectLevel.L});}catch(e){}setTimeout(function(){window.print();},600);};<\/script>\n' +
+    '<script>window.onload=function(){try{new QRCode(document.getElementById("qr"),{text:' + JSON.stringify(qrData) + ',width:68,height:68,correctLevel:QRCode.CorrectLevel.L});}catch(e){}setTimeout(function(){window.print();},600);};<\/script>\n' +
     '</body></html>';
 
   var win = window.open('', '_blank');
@@ -30606,7 +30613,12 @@ function sbScanSheetRun() {
     return ac !== bc ? ac.localeCompare(bc) : (a.name || '').localeCompare(b.name || '');
   }).map(function(item) {
     var entry = sb[String(item.id)] || {};
-    return { id: item.id, name: item.name, par: entry.par || 0, parUnit: entry.onHandUnit || '' };
+    var unit = entry.onHandUnit || '';
+    return {
+      id: item.id, name: item.name,
+      par: parseFloat(entry.par) || 0, parUnit: unit,
+      bod: parseFloat(entry.onHandQty) || 0, bodUnit: unit
+    };
   });
 
   if (!items.length) { toastSaved('No ' + _sbScanArea + ' items to scan'); return; }
@@ -30638,8 +30650,8 @@ function sbScanSheetShowResults() {
   var STATUS_COLOR = { in_stock: '#2a7d4f', order_soon: '#c87a00', order_now: '#cc3333' };
   var STATUS_LABEL = { in_stock: 'In Stock', order_soon: 'Order Soon', order_now: 'Order Now' };
 
-  var withData = (_sbScanResults || []).filter(function(r) { return r.onHand !== null; });
-  var noData = (_sbScanResults || []).filter(function(r) { return r.onHand === null; });
+  var withData = (_sbScanResults || []).filter(function(r) { return r.newOnHand !== null; });
+  var noData = (_sbScanResults || []).filter(function(r) { return r.newOnHand === null; });
 
   var html = '<div style="font-size:12px;color:var(--muted);margin-bottom:10px">' +
     '<b style="color:var(--text)">' + withData.length + ' items read</b>' +
@@ -30649,9 +30661,13 @@ function sbScanSheetShowResults() {
     var col = r.suggestedStatus ? STATUS_COLOR[r.suggestedStatus] : '#888';
     var lbl = r.suggestedStatus ? STATUS_LABEL[r.suggestedStatus] : 'No par set';
     var lowBadge = r.confidence === 'low' ? ' <span style="font-size:9px;color:#c87a00">⚠ low confidence</span>' : '';
+    var usedStr = '';
+    if (r.used1 > 0 || r.used2 > 0) {
+      usedStr = ' − ' + (r.used1 || 0) + (r.used2 > 0 ? ' − ' + r.used2 : '') + ' used';
+    }
     html += '<div style="display:flex;align-items:center;justify-content:space-between;padding:6px 8px;margin-bottom:4px;background:var(--surface2);border:1px solid var(--border);border-radius:5px">';
     html += '<div><div style="font-size:12px;font-weight:600;color:var(--text)">' + r.name.replace(/</g,'&lt;') + lowBadge + '</div>';
-    html += '<div style="font-size:11px;color:var(--muted)">On Hand: <b style="color:var(--text)">' + r.onHand + '</b>' + (r.usedToday !== null ? ' · Used: <b>' + r.usedToday + '</b>' : '') + '</div></div>';
+    html += '<div style="font-size:11px;color:var(--muted)">BOD <b style="color:var(--text)">' + r.bod + '</b>' + usedStr + ' → <b style="color:var(--text)">' + r.newOnHand + '</b>' + (r.unit ? ' ' + r.unit : '') + '</div></div>';
     html += '<span style="padding:3px 9px;border-radius:10px;font-size:11px;font-weight:700;background:' + col + '20;color:' + col + ';border:1px solid ' + col + '44">' + lbl + '</span>';
     html += '</div>';
   });
@@ -30669,23 +30685,25 @@ function sbScanSheetApply() {
   var sb = sbLoad();
   var applied = 0;
   _sbScanResults.forEach(function(r) {
-    if (r.onHand === null) return;
+    if (r.newOnHand === null) return;
     var key = String(r.id);
     var existing = sb[key] || {};
     var newStatus = r.suggestedStatus || existing.status || 'in_stock';
     if (newStatus === 'in_stock') {
-      var keep = { status: 'in_stock', onHandQty: r.onHand, returnBy: 'Sheet Scan', returnAt: Date.now() };
+      var keep = { status: 'in_stock', onHandQty: r.newOnHand, returnBy: 'Sheet Scan', returnAt: Date.now() };
       ['par','expiry','onHandUnit'].forEach(function(f) { if (existing[f] !== undefined && existing[f] !== '') keep[f] = existing[f]; });
+      if (r.unit) keep.onHandUnit = r.unit;
       sb[key] = keep;
     } else {
       sb[key] = Object.assign({}, existing, {
         status: newStatus,
-        onHandQty: r.onHand,
+        onHandQty: r.newOnHand,
         at: existing.at || Date.now(),
         updatedAt: Date.now(),
         by: 'Sheet Scan',
         byRole: 'Owner'
       });
+      if (r.unit) sb[key].onHandUnit = r.unit;
     }
     applied++;
   });
@@ -31743,6 +31761,7 @@ function lsAckTopic(topicId, name) {
 // ======== END LEADERSHIP & SERVICE STANDARDS ========
 
 const VERSION_NOTES = {
+  '2.5.86': ['🔧 Supply Sheet — redesigned to match inventory sheet logic: On Hand (pre-filled from current board data, shaded column) + two blank Used columns (additive, deducted from BOD). Claude reads the two Used columns and calculates New On Hand = BOD − Used1 − Used2, then moves items to In Stock / Order Soon / Order Now. Receiving still flows through Receive Delivery (receipt scan) or manually.'],
   '2.5.85': ['✨ Supply Board — printable BOH/FOH count sheets + photo scan. Print Sheet (BOH or FOH) generates a two-column landscape sheet with par levels pre-filled and On Hand / Used Today columns for handwriting. Scan Sheet (📷) uploads a photo of the filled sheet — Claude vision reads each row\'s handwriting and auto-moves items to In Stock / Order Soon / Order Now based on on-hand vs par thresholds (≥par = In Stock, ≥50% = Order Soon, <50% = Order Now). Requires a cloud connection.'],
   '2.5.84': ['🐛 Supply Board — fixed two regressions on every render: (1) column widths were reset because sbApplyMobileLayout() was overwriting flex values AFTER sbApplyColWidths(); now sbApplyColWidths() runs last so saved widths always win. (2) scroll position in each column body was lost on every update because innerHTML replacement resets scrollTop; now scroll positions are saved before render and restored after.'],
   '2.5.83': ['🐛 Supply Board — fixed crash "Cannot read properties of undefined (reading \'localeCompare\')" when any price library item is missing a category or name. All three sort paths (Category, A–Z, Most Common) now guard against undefined cat/name with fallback to empty string.'],
@@ -32237,6 +32256,7 @@ const VERSION_NOTES = {
 };
 
 const VERSION_DATES = {
+  '2.5.86': '2026-12-07',
   '2.5.85': '2026-12-07',
   '2.5.84': '2026-12-07',
   '2.5.83': '2026-12-07',
