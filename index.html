@@ -1141,6 +1141,7 @@ document.addEventListener('DOMContentLoaded', function() {
   <!-- All staff tabs -->
   <button class="nav-btn" onclick="showPage('doughtimer')">Dough Timer</button>
   <button class="nav-btn" onclick="showPage('weekplan')">Bake Board</button>
+  <button class="nav-btn" onclick="showPage('timeline')">Schedule</button>
   <button class="nav-btn" onclick="showPage('dailyplan')">Daily Plan</button>
   <button class="nav-btn" onclick="showPage('freezer')">Inventory</button>
 
@@ -2687,14 +2688,180 @@ document.addEventListener('DOMContentLoaded', function() {
   </div>
 </div>
 
+<!-- ======== SCHEDULE BUILDER PAGE (Timeline) ======== -->
+<div class="page staff-page" id="page-timeline" style="padding:16px 20px 0;display:flex;flex-direction:column;overflow:hidden;gap:0">
+
+  <!-- Date navigation bar -->
+  <div class="tl-white-bar" style="margin-bottom:10px;flex-shrink:0">
+    <button onclick="tlDateNav(-1)" class="btn btn-secondary" style="padding:6px 14px;font-size:16px;line-height:1">←</button>
+    <div style="flex:1;min-width:0">
+      <div id="tl-date-label" style="font-size:14px;font-weight:700;color:var(--text)"></div>
+      <div style="font-size:11px;color:#9aa0b0">Click a baker lane to add a task • drag blocks to move</div>
+    </div>
+    <input type="date" id="tl-date-input" onchange="tlSwitchDate(this.value)"
+      style="font-size:12px;padding:6px 8px;border:1px solid #dde;border-radius:4px;width:145px">
+    <button onclick="tlSwitchDate(new Date().toISOString().slice(0,10))" class="btn btn-secondary">Today</button>
+    <button onclick="tlDateNav(1)" class="btn btn-secondary" style="padding:6px 14px;font-size:16px;line-height:1">→</button>
+  </div>
+
+  <!-- Action / palette toolbar -->
+  <div class="tl-white-bar" style="margin-bottom:10px;flex-shrink:0">
+    <div id="tl-palette" style="display:flex;gap:6px;flex-wrap:wrap;flex:1"></div>
+    <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;flex-wrap:wrap">
+      <label style="font-size:11px;color:#888;white-space:nowrap">Start</label>
+      <select id="tl-start" style="font-size:11px;padding:4px 6px;border:1px solid #dde;border-radius:4px" onchange="renderTimeline()"></select>
+      <label style="font-size:11px;color:#888;white-space:nowrap">End</label>
+      <select id="tl-end" style="font-size:11px;padding:4px 6px;border:1px solid #dde;border-radius:4px" onchange="renderTimeline()"></select>
+      <input type="range" min="2" max="12" value="6" step="1" oninput="tlSetZoom(this.value)" style="width:65px;accent-color:var(--accent)">
+      <span id="tl-zoom-label" style="font-size:11px;color:#888;min-width:22px">1×</span>
+      <button onclick="tlOpenRecipeModal()" class="btn btn-secondary" style="font-size:12px">+ Recipe</button>
+      <button onclick="tlSaveAs()" class="btn btn-secondary" style="font-size:12px">💾 Save</button>
+      <button onclick="tlOpenLoadModal()" class="btn btn-secondary" style="font-size:12px">📂 Templates</button>
+      <button onclick="tlClearDay()" class="btn btn-ghost" style="font-size:12px">✕ Clear</button>
+      <button onclick="tlOpenExportModal()" class="btn btn-secondary" style="font-size:12px">🖨 Print</button>
+    </div>
+  </div>
+
+  <!-- Swim-lane grid -->
+  <div class="tl-wrap" style="flex:1;margin-bottom:16px">
+    <div id="tl-grid"></div>
+  </div>
+
+  <!-- Print-only header (hidden on screen) -->
+  <div id="tl-print-header" style="display:none"></div>
+</div>
+
+<!-- ── Task add/edit modal ── -->
+<div id="tl-modal" style="display:none;position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,0.5);align-items:center;justify-content:center">
+  <div style="background:#fff;border-radius:10px;width:360px;max-width:94vw;padding:22px;box-shadow:0 8px 32px rgba(0,0,0,0.18)">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+      <div id="tl-modal-title" style="font-size:16px;font-weight:700;color:#1e2230">Add Task</div>
+      <button onclick="tlCloseModal()" style="background:none;border:none;font-size:22px;cursor:pointer;color:#aaa;line-height:1">✕</button>
+    </div>
+    <div style="margin-bottom:12px">
+      <label style="display:block;font-size:11px;font-weight:700;text-transform:uppercase;color:#9aa0b0;margin-bottom:4px">Task Label</label>
+      <input id="tl-m-label" type="text" class="form-input" placeholder="e.g. Mix sourdough" autocomplete="off"
+        onkeydown="if(event.key==='Enter')tlSaveBlock()">
+    </div>
+    <div style="display:flex;gap:12px;margin-bottom:12px">
+      <div style="flex:1">
+        <label style="display:block;font-size:11px;font-weight:700;text-transform:uppercase;color:#9aa0b0;margin-bottom:4px">Start</label>
+        <input id="tl-m-start" type="time" class="form-input" step="900">
+      </div>
+      <div style="flex:1">
+        <label style="display:block;font-size:11px;font-weight:700;text-transform:uppercase;color:#9aa0b0;margin-bottom:4px">Duration (min)</label>
+        <input id="tl-m-dur" type="number" class="form-input" min="5" step="5" value="30">
+      </div>
+    </div>
+    <div id="tl-m-eq-row" style="margin-bottom:12px">
+      <label style="display:block;font-size:11px;font-weight:700;text-transform:uppercase;color:#9aa0b0;margin-bottom:4px">Equipment</label>
+      <select id="tl-m-eq" class="form-input"></select>
+    </div>
+    <div style="margin-bottom:12px">
+      <label style="display:block;font-size:11px;font-weight:700;text-transform:uppercase;color:#9aa0b0;margin-bottom:4px">Category</label>
+      <div id="tl-m-palette" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+    </div>
+    <div style="margin-bottom:18px">
+      <label style="display:block;font-size:11px;font-weight:700;text-transform:uppercase;color:#9aa0b0;margin-bottom:4px">Notes</label>
+      <input id="tl-m-notes" type="text" class="form-input" placeholder="Optional">
+    </div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <button id="tl-m-delete" onclick="tlDeleteBlock()" style="display:none;background:none;border:1px solid #fcc;color:#c44;border-radius:6px;padding:7px 14px;cursor:pointer;font-size:13px;margin-right:auto">Delete</button>
+      <button onclick="tlCloseModal()" class="btn btn-ghost">Cancel</button>
+      <button onclick="tlSaveBlock()" class="btn btn-primary">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Load template modal ── -->
+<div id="tl-load-modal" style="display:none;position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,0.5);align-items:center;justify-content:center">
+  <div style="background:#fff;border-radius:10px;width:460px;max-width:94vw;max-height:80vh;display:flex;flex-direction:column;box-shadow:0 8px 32px rgba(0,0,0,0.18)">
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid #eee;flex-shrink:0">
+      <div>
+        <div style="font-size:15px;font-weight:700;color:#1e2230">Load Schedule Template</div>
+        <div id="tl-tpl-count" style="font-size:11px;color:#aaa;margin-top:2px">No saved schedules</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button id="tl-tpl-delete-all" onclick="tlDeleteAllTemplates()" style="display:none;font-size:11px;padding:4px 10px;border:1px solid #fcc;border-radius:4px;background:none;color:#c44;cursor:pointer">Delete All</button>
+        <button onclick="document.getElementById('tl-load-modal').style.display='none'" style="background:none;border:none;font-size:22px;cursor:pointer;color:#aaa;line-height:1">✕</button>
+      </div>
+    </div>
+    <div id="tl-load-list" style="overflow-y:auto;flex:1;padding:12px 16px"></div>
+  </div>
+</div>
+
+<!-- ── Export / print modal ── -->
+<div id="tl-export-modal" style="display:none;position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,0.5);align-items:center;justify-content:center">
+  <div style="background:#fff;border-radius:10px;width:420px;max-width:94vw;max-height:85vh;display:flex;flex-direction:column;box-shadow:0 8px 32px rgba(0,0,0,0.18)">
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid #eee;flex-shrink:0">
+      <div style="font-size:15px;font-weight:700;color:#1e2230">Print Schedule</div>
+      <button onclick="tlCloseExportModal()" style="background:none;border:none;font-size:22px;cursor:pointer;color:#aaa;line-height:1">✕</button>
+    </div>
+    <div style="padding:16px 20px;overflow-y:auto;flex:1">
+      <button onclick="tlCloseExportModal();tlPrintSheet('all')" class="btn btn-primary" style="width:100%;margin-bottom:12px">🖨 Print Full Schedule (All Bakers)</button>
+      <div style="font-size:11px;color:#aaa;text-align:center;margin-bottom:12px">— or print individual baker sheets —</div>
+      <div id="tl-export-people" style="display:flex;flex-direction:column;gap:6px"></div>
+    </div>
+    <div style="padding:12px 20px;border-top:1px solid #eee;flex-shrink:0">
+      <button onclick="tlCloseExportModal()" class="btn btn-ghost" style="width:100%">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Recipe import modal ── -->
+<div id="tl-recipe-modal" style="display:none;position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,0.5);align-items:center;justify-content:center">
+  <div style="background:#fff;border-radius:10px;width:480px;max-width:94vw;max-height:85vh;display:flex;flex-direction:column;box-shadow:0 8px 32px rgba(0,0,0,0.18)">
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid #eee;flex-shrink:0">
+      <div style="font-size:15px;font-weight:700;color:#1e2230">Add Recipe to Schedule</div>
+      <button onclick="tlCloseRecipeModal()" style="background:none;border:none;font-size:22px;cursor:pointer;color:#aaa;line-height:1">✕</button>
+    </div>
+    <div style="padding:16px 20px;overflow-y:auto;flex:1">
+      <div style="display:flex;gap:12px;margin-bottom:12px;flex-wrap:wrap">
+        <div style="flex:1;min-width:140px">
+          <label style="display:block;font-size:11px;font-weight:700;text-transform:uppercase;color:#9aa0b0;margin-bottom:4px">Recipe</label>
+          <select id="tl-r-recipe" class="form-input" onchange="tlRecipeModalChange()"></select>
+        </div>
+        <div id="tl-r-day-wrap" style="flex:0 0 150px">
+          <label style="display:block;font-size:11px;font-weight:700;text-transform:uppercase;color:#9aa0b0;margin-bottom:4px">Production Day</label>
+          <select id="tl-r-day" class="form-input" onchange="tlUpdateRecipePreview()"></select>
+        </div>
+      </div>
+      <div style="display:flex;gap:12px;margin-bottom:14px;flex-wrap:wrap">
+        <div style="flex:1;min-width:140px">
+          <label style="display:block;font-size:11px;font-weight:700;text-transform:uppercase;color:#9aa0b0;margin-bottom:4px">Baker Lane</label>
+          <select id="tl-r-lane" class="form-input"></select>
+        </div>
+        <div style="flex:0 0 120px">
+          <label style="display:block;font-size:11px;font-weight:700;text-transform:uppercase;color:#9aa0b0;margin-bottom:4px">Start Time</label>
+          <input id="tl-r-start" type="time" class="form-input" value="07:00" onchange="tlUpdateRecipePreview()">
+        </div>
+      </div>
+      <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#aaa;margin-bottom:6px;letter-spacing:0.5px">Stage Preview</div>
+      <div id="tl-r-preview" style="border:1px solid #eee;border-radius:4px;overflow:hidden;max-height:260px;overflow-y:auto;background:#fafafa"></div>
+      <div id="tl-r-total" style="font-size:11px;color:#9aa0b0;margin-top:8px;text-align:right"></div>
+    </div>
+    <div style="padding:12px 20px;border-top:1px solid #eee;display:flex;gap:8px;justify-content:flex-end;flex-shrink:0">
+      <button onclick="tlCloseRecipeModal()" class="btn btn-ghost">Cancel</button>
+      <button onclick="tlInsertRecipe()" class="btn btn-primary">Add to Schedule</button>
+    </div>
+  </div>
+</div>
+
 <!-- ======== DAILY PLAN PAGE ======== -->
 <div class="page staff-page" id="page-dailyplan">
   <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px">
     <div>
       <h2 style="margin-bottom:4px">📋 Daily Plan</h2>
-      <p class="subtitle" style="margin:0">Today's production schedule per baker — built from the Bake Board</p>
+      <div id="dp-date-label" style="font-size:12px;color:var(--muted);margin-top:2px"></div>
     </div>
-    <button onclick="renderDailyPlan()" class="btn btn-secondary">↺ Refresh</button>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <button onclick="tlDateNav(-1)" class="btn btn-secondary" style="padding:6px 12px;font-size:16px;line-height:1">←</button>
+      <input type="date" id="dp-date-input" onchange="tlSwitchDate(this.value)"
+        style="font-size:12px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface2);color:var(--text);width:140px">
+      <button onclick="tlSwitchDate(new Date().toISOString().slice(0,10))" class="btn btn-secondary">Today</button>
+      <button onclick="tlDateNav(1)" class="btn btn-secondary" style="padding:6px 12px;font-size:16px;line-height:1">→</button>
+      <button onclick="renderDailyPlan()" class="btn btn-secondary">↺ Refresh</button>
+    </div>
   </div>
   <div id="dp-root"></div>
 </div>
@@ -4001,7 +4168,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.5.87';
+const APP_VERSION      = '2.5.88';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -4857,6 +5024,15 @@ function showPageDirect(page) {
   if (page === 'staffboard') renderStaffBoard();
   if (page === 'doughtimer') { renderDoughTimer(); dtStartTick(); }
   if (page === 'weekplan') { renderWeekPlan(); wpInitGestures(); }
+  if (page === 'timeline') {
+    tlInitRangeSelectors();
+    const tlInp = document.getElementById('tl-date-input');
+    const tlLbl = document.getElementById('tl-date-label');
+    if (tlInp) tlInp.value = _tlCurrentDate;
+    if (tlLbl) tlLbl.textContent = tlFmtDateLabel(_tlCurrentDate);
+    renderTimeline();
+  }
+  if (page === 'dailyplan') renderDailyPlan();
   if (page === 'stationguide') renderStationGuide();
   if (page === 'displaystock') renderDisplayStock();
   if (page === 'pricelib') { renderSupplyBoard(); setTimeout(renderSupplyBoard, 800); }
@@ -4888,6 +5064,15 @@ function showPage(page) {
   if (page === 'staffboard') renderStaffBoard();
   if (page === 'doughtimer') { renderDoughTimer(); dtStartTick(); }
   if (page === 'weekplan') { renderWeekPlan(); wpInitGestures(); }
+  if (page === 'timeline') {
+    tlInitRangeSelectors();
+    // Set date picker and label to current date
+    const tlInp = document.getElementById('tl-date-input');
+    const tlLbl = document.getElementById('tl-date-label');
+    if (tlInp) tlInp.value = _tlCurrentDate;
+    if (tlLbl) tlLbl.textContent = tlFmtDateLabel(_tlCurrentDate);
+    renderTimeline();
+  }
   if (page === 'dailyplan') renderDailyPlan();
   if (page === 'stationguide') renderStationGuide();
   if (page === 'station') renderStation();
@@ -13905,9 +14090,53 @@ function tlLoadSample() {
   renderTimeline();
 }
 
-const _storedBlocks = localStorage.getItem('bk_vis_blocks');
-let visBlocks = _storedBlocks ? JSON.parse(_storedBlocks) : TL_SAMPLE_TUESDAY.map(b => ({ ...b }));
-function saveVisBlocks() { localStorage.setItem('bk_vis_blocks', JSON.stringify(visBlocks)); }
+// ── Date-aware schedule storage ───────────────────────────
+let _tlCurrentDate = new Date().toISOString().slice(0, 10); // 'YYYY-MM-DD'
+function tlDateKey(d) { return 'bk_vis_blocks_' + (d || _tlCurrentDate); }
+function tlLoadDateBlocks(d) {
+  const stored = localStorage.getItem(tlDateKey(d));
+  return stored ? JSON.parse(stored) : null;
+}
+function saveVisBlocks() { localStorage.setItem(tlDateKey(), JSON.stringify(visBlocks)); }
+
+// Migrate legacy single-key storage → today's date key
+(function() {
+  const old = localStorage.getItem('bk_vis_blocks');
+  if (old && !localStorage.getItem(tlDateKey())) {
+    localStorage.setItem(tlDateKey(), old);
+  }
+})();
+
+function tlFmtDateLabel(isoStr) {
+  const d     = new Date(isoStr + 'T12:00:00');
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const diff  = Math.round((new Date(isoStr + 'T00:00:00') - today) / 86400000);
+  const str   = d.toLocaleDateString('en-US', { weekday:'long', month:'short', day:'numeric' });
+  if (diff === 0) return 'Today · ' + str;
+  if (diff === 1) return 'Tomorrow · ' + str;
+  if (diff === -1) return 'Yesterday · ' + str;
+  return str;
+}
+
+function tlSwitchDate(newDate) {
+  if (!newDate) return;
+  _tlCurrentDate = newDate;
+  const loaded = tlLoadDateBlocks(newDate);
+  visBlocks = loaded !== null ? loaded : [];
+  ['tl-date-input','dp-date-input'].forEach(id => { const el = document.getElementById(id); if (el) el.value = newDate; });
+  ['tl-date-label','dp-date-label'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = tlFmtDateLabel(newDate); });
+  renderTimeline && renderTimeline();
+  if (document.getElementById('page-dailyplan')?.classList.contains('active')) renderDailyPlan();
+}
+
+function tlDateNav(delta) {
+  const d = new Date(_tlCurrentDate + 'T12:00:00');
+  d.setDate(d.getDate() + delta);
+  tlSwitchDate(d.toISOString().slice(0, 10));
+}
+
+const _initBlocks = tlLoadDateBlocks(_tlCurrentDate);
+let visBlocks = _initBlocks !== null ? _initBlocks : TL_SAMPLE_TUESDAY.map(b => ({ ...b }));
 
 let tlChecked = new Set(JSON.parse(localStorage.getItem('bk_vis_checks') || '[]'));
 function saveTlChecked() { localStorage.setItem('bk_vis_checks', JSON.stringify([...tlChecked])); }
@@ -31779,6 +32008,15 @@ function renderDailyPlan() {
   const container = document.getElementById('dp-root');
   if (!container) return;
 
+  // Sync date picker display
+  const dpInp = document.getElementById('dp-date-input');
+  const dpLbl = document.getElementById('dp-date-label');
+  if (dpInp && !dpInp.value) dpInp.value = _tlCurrentDate;
+  if (dpLbl && !dpLbl.textContent) dpLbl.textContent = tlFmtDateLabel(_tlCurrentDate);
+
+  // Load blocks for the selected date (may differ from global visBlocks if date changed)
+  const dateBlocks = tlLoadDateBlocks(_tlCurrentDate) || visBlocks;
+
   const { startMins: dayStart, endMins: dayEnd } = tlGetRange();
   const totalMins = Math.max(1, dayEnd - dayStart);
   const PX = 3; // px per minute — 10h day = 1800px, scrollable
@@ -31787,7 +32025,7 @@ function renderDailyPlan() {
   const rows   = tlRows().filter(r => r.group === 'STAFF');
 
   const rowData = rows.map(row => {
-    const blocks = visBlocks
+    const blocks = dateBlocks
       .filter(b => b.rowId === row.id && !b.eqMirror)
       .sort((a, b) => a.startMins - b.startMins);
     return { row, blocks };
@@ -31908,6 +32146,7 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.5.88': ['✨ Schedule Builder + date-aware planning — new "Schedule" tab (between Bake Board and Daily Plan) brings back the full drag-and-drop Gantt timeline editor with date navigation. Each date stores its own independent set of task blocks (bk_vis_blocks_YYYY-MM-DD). Build schedules days in advance: use ← → arrows or the date picker to switch dates; existing blocks are preserved per date. Daily Plan also gains date navigation (← → + date picker + Today button) and reads the selected date\'s blocks. Legacy bk_vis_blocks data auto-migrated to today\'s key on first load. Schedule Builder features: + Recipe button imports a recipe\'s stages as sequential blocks into a baker lane; Save/Templates for reusable schedule patterns; zoom slider; print Gantt + per-baker checklist sheets.'],
   '2.5.87': ['✨ Daily Plan tab — new tab between Bake Board and Inventory. Shows each baker\'s personal production schedule for the day, built live from the Bake Board. Per-baker card: color-coded task bars on a horizontal timeline with 30-min ruler ticks, hatched "open window" bands showing free time between tasks (≥15 min shown, ≥30 min labeled with duration), task list with start/end times and durations, header stats (task count, active hours, open windows + available time). Scales to full day range from Bake Board time settings. Refresh button re-reads the board on demand.'],
   '2.5.86': ['🔧 Supply Sheet — redesigned to match inventory sheet logic: On Hand (pre-filled from current board data, shaded column) + two blank Used columns (additive, deducted from BOD). Claude reads the two Used columns and calculates New On Hand = BOD − Used1 − Used2, then moves items to In Stock / Order Soon / Order Now. Receiving still flows through Receive Delivery (receipt scan) or manually.'],
   '2.5.85': ['✨ Supply Board — printable BOH/FOH count sheets + photo scan. Print Sheet (BOH or FOH) generates a two-column landscape sheet with par levels pre-filled and On Hand / Used Today columns for handwriting. Scan Sheet (📷) uploads a photo of the filled sheet — Claude vision reads each row\'s handwriting and auto-moves items to In Stock / Order Soon / Order Now based on on-hand vs par thresholds (≥par = In Stock, ≥50% = Order Soon, <50% = Order Now). Requires a cloud connection.'],
@@ -32404,6 +32643,7 @@ const VERSION_NOTES = {
 };
 
 const VERSION_DATES = {
+  '2.5.88': '2026-12-08',
   '2.5.87': '2026-12-08',
   '2.5.86': '2026-12-07',
   '2.5.85': '2026-12-07',
