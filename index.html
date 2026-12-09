@@ -2723,6 +2723,9 @@ document.addEventListener('DOMContentLoaded', function() {
     </div>
   </div>
 
+  <!-- Crew strip -->
+  <div id="tl-crew-strip" style="flex-shrink:0"></div>
+
   <!-- Swim-lane grid -->
   <div class="tl-wrap" style="flex:1;margin-bottom:16px">
     <div id="tl-grid"></div>
@@ -4169,7 +4172,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.5.92';
+const APP_VERSION      = '2.5.93';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -14100,6 +14103,11 @@ function tlLoadDateBlocks(d) {
 }
 function saveVisBlocks() { localStorage.setItem(tlDateKey(), JSON.stringify(visBlocks)); }
 
+// ── Crew-per-day storage ──────────────────────────────────
+function tlCrewKey(d)  { return 'bk_vis_crew_' + (d || _tlCurrentDate); }
+function tlLoadCrew(d) { const s = localStorage.getItem(tlCrewKey(d)); return s ? JSON.parse(s) : []; }
+function tlSaveCrew()  { localStorage.setItem(tlCrewKey(), JSON.stringify(_tlCrew)); }
+
 // Migrate legacy single-key storage → today's date key
 (function() {
   const old = localStorage.getItem('bk_vis_blocks');
@@ -14124,6 +14132,7 @@ function tlSwitchDate(newDate) {
   _tlCurrentDate = newDate;
   const loaded = tlLoadDateBlocks(newDate);
   visBlocks = loaded !== null ? loaded : [];
+  _tlCrew = tlLoadCrew(newDate);
   ['tl-date-input','dp-date-input'].forEach(id => { const el = document.getElementById(id); if (el) el.value = newDate; });
   ['tl-date-label','dp-date-label'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = tlFmtDateLabel(newDate); });
   renderTimeline && renderTimeline();
@@ -14138,6 +14147,7 @@ function tlDateNav(delta) {
 
 const _initBlocks = tlLoadDateBlocks(_tlCurrentDate);
 let visBlocks = _initBlocks !== null ? _initBlocks : TL_SAMPLE_TUESDAY.map(b => ({ ...b }));
+let _tlCrew = tlLoadCrew(_tlCurrentDate); // [{id, name, color, startMins, endMins}]
 
 let tlChecked = new Set(JSON.parse(localStorage.getItem('bk_vis_checks') || '[]'));
 function saveTlChecked() { localStorage.setItem('bk_vis_checks', JSON.stringify([...tlChecked])); }
@@ -14228,12 +14238,75 @@ function tlCat(key) {
 }
 
 function tlRows() {
+  const eqRows = TL_EQUIPMENT.map(e => ({ id: e.id, label: e.label, sub: '', group: 'EQUIPMENT', color: '#aaa' }));
+  if (_tlCrew && _tlCrew.length > 0) {
+    const crewRows = _tlCrew.map(c => ({ id: c.id, label: c.name, sub: tlTimeLbl(c.startMins) + '–' + tlTimeLbl(c.endMins), group: 'STAFF', color: c.color || '#5a8fc4' }));
+    return [...crewRows, ...eqRows];
+  }
   const slotRows = roleSlots.map(slot => {
     const assigned = slotStaff(slot);
     return { id: slot.id, label: slot.label, sub: assigned ? assigned.name : 'unassigned', group: 'STAFF', color: slot.color };
   });
-  const eqRows = TL_EQUIPMENT.map(e => ({ id: e.id, label: e.label, sub: '', group: 'EQUIPMENT', color: '#aaa' }));
   return [...slotRows, ...eqRows];
+}
+
+function tlMinsToTime(m) {
+  return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+}
+function tlTimeLbl(m) {
+  const h = Math.floor(m / 60), mn = m % 60;
+  return (h % 12 || 12) + (mn ? ':' + String(mn).padStart(2, '0') : '') + (h < 12 ? 'am' : 'pm');
+}
+
+function tlAddCrew(staffId) {
+  if (!staffId) return;
+  const member = (staff || []).find(s => s.id === staffId);
+  if (!member || _tlCrew.some(c => c.id === staffId)) return;
+  _tlCrew.push({ id: staffId, name: member.name, color: member.color || '#5a8fc4', startMins: 360, endMins: 840 });
+  tlSaveCrew();
+  tlRenderCrewStrip();
+  renderTimeline();
+}
+function tlRemoveCrew(idx) {
+  _tlCrew.splice(idx, 1);
+  tlSaveCrew();
+  tlRenderCrewStrip();
+  renderTimeline();
+}
+function tlUpdateCrew(idx, field, valStr) {
+  if (!_tlCrew[idx]) return;
+  const parts = valStr.split(':');
+  _tlCrew[idx][field] = parseInt(parts[0]) * 60 + parseInt(parts[1] || 0);
+  tlSaveCrew();
+}
+
+function tlRenderCrewStrip() {
+  const el = document.getElementById('tl-crew-strip');
+  if (!el) return;
+  const chips = _tlCrew.map((c, i) => {
+    const col = c.color || '#5a8fc4';
+    return `<div style="display:inline-flex;align-items:center;gap:5px;background:${col}22;border:1.5px solid ${col}66;border-radius:20px;padding:3px 10px;font-size:12px">
+      <span style="font-weight:600;color:${col};white-space:nowrap">${c.name}</span>
+      <input type="time" value="${tlMinsToTime(c.startMins)}" onchange="tlUpdateCrew(${i},'startMins',this.value)"
+        style="font-size:11px;border:none;background:transparent;width:68px;color:#666;padding:0;cursor:pointer">
+      <span style="color:#ccc;font-size:10px">–</span>
+      <input type="time" value="${tlMinsToTime(c.endMins)}" onchange="tlUpdateCrew(${i},'endMins',this.value)"
+        style="font-size:11px;border:none;background:transparent;width:68px;color:#666;padding:0;cursor:pointer">
+      <button onclick="tlRemoveCrew(${i})" style="background:none;border:none;cursor:pointer;color:#bbb;font-size:15px;line-height:1;padding:0 1px;margin-left:2px" title="Remove">\xd7</button>
+    </div>`;
+  }).join('');
+  const available = (staff || []).filter(s => s.role !== 'Anyone' && !_tlCrew.some(c => c.id === s.id));
+  const addSel = available.length > 0
+    ? `<select onchange="tlAddCrew(this.value);this.value=''" style="font-size:12px;padding:4px 10px;border:1px solid #dde;border-radius:20px;background:#fafafa;cursor:pointer;color:#555">
+        <option value="">+ Add person</option>
+        ${available.map(s => `<option value="${s.id}">${s.name}</option>`).join('')}
+      </select>` : '';
+  const noCrewNote = _tlCrew.length === 0
+    ? `<span style="font-size:12px;color:#bbb;font-style:italic">No crew set — using role lanes. Add people to enable auto-distribution.</span>` : '';
+  el.innerHTML = `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:5px 0 8px">
+    <span style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;color:#9aa0b0;white-space:nowrap">Who’s on:</span>
+    ${chips}${noCrewNote}${addSel}
+  </div>`;
 }
 
 const TL_STEP_H = 20; // px per sub-step row inside a block
@@ -14247,6 +14320,7 @@ function tlLaneH(rowId) {
 
 function renderTimeline() {
   const grid = document.getElementById('tl-grid');
+  tlRenderCrewStrip();
   if (!grid) return;
 
   const { startMins, endMins } = tlGetRange();
@@ -14975,135 +15049,140 @@ function tlRecipeForBoardItem(item) {
 }
 
 function tlGenerateFromBoard() {
-  // 1. Determine the day key for the currently selected date
-  const dateObj  = new Date(_tlCurrentDate + 'T12:00:00');
-  const dowKeys  = ['sun','mon','tue','wed','thu','fri','sat'];
-  const dayKey   = dowKeys[dateObj.getDay()];
-  const monday   = wpMondayOf(dateObj);
+  const dateObj   = new Date(_tlCurrentDate + 'T12:00:00');
+  const dowKeys   = ['sun','mon','tue','wed','thu','fri','sat'];
+  const dayKey    = dowKeys[dateObj.getDay()];
+  const monday    = wpMondayOf(dateObj);
   const mondayStr = wpMondayStr(monday);
-  const weekData = wpGetWeek(mondayStr);
-  const dayItems = (weekData[dayKey] || {}).items || [];
-
-  const realItems = dayItems.filter(i => !i._recurringId); // skip recurring placeholders
-  const allItems  = dayItems; // include everything
+  const weekData  = wpGetWeek(mondayStr);
+  const dayItems  = (weekData[dayKey] || {}).items || [];
+  const allItems  = dayItems;
 
   if (allItems.length === 0) {
     toastSaved('No items on the Bake Board for ' + tlFmtDateLabel(_tlCurrentDate) + '. Add items to the board first.');
     return;
   }
-
   if (visBlocks.length > 0) {
     if (!confirm(`Replace the current schedule for ${tlFmtDateLabel(_tlCurrentDate)} with items from the Bake Board?\n\n${allItems.length} item(s) found: ${allItems.map(i => i.name).join(', ')}`)) return;
   }
 
   const { startMins } = tlGetRange();
-  const laneCursor = {}; // rowId → current end time
-  const defaultLane = roleSlots[0]?.id || null;
-
-  function getLane(item) {
-    return tlFindLaneForBaker(item.primaryBaker)
-        || tlFindLaneForBaker(item.secondaryBaker)
-        || defaultLane;
-  }
-
-  function nextStart(rowId) {
-    if (!laneCursor[rowId]) return startMins;
-    return laneCursor[rowId] + 15; // 15-min gap between items
-  }
-
   const newBlocks = [];
-  let generated = 0;
-  let noRecipe  = 0;
+  let generated = 0, noRecipe = 0;
 
-  allItems.forEach(item => {
-    const rowId  = getLane(item);
-    if (!rowId) return;
-
+  // Pre-compute each item's duration + stage data; sort longest-first for greedy balance
+  const itemData = allItems.map(item => {
     const rec = tlRecipeForBoardItem(item);
-
+    let stages = [], totalDur = 0, subSteps = [], stageTimings = [];
     if (rec) {
-      // Use bake-day stages (highest day number = final production day)
       const allDays = [...new Set((rec.stages || []).map(s => s.day || 1))].sort((a,b) => a-b);
       const bakeDay = allDays[allDays.length - 1] || 1;
-      const stages  = (rec.stages || []).filter(s => (s.day || 1) === bakeDay);
-
-      if (stages.length > 0) {
-        const cursor = nextStart(rowId);
-        let totalDur = 0;
-        const subSteps = [];
-        const stageTimings = [];
-        stages.forEach(stage => {
-          const activeDur = Math.max(15, Math.ceil((stage.activeMins || 15) / 15) * 15);
-          const waitDur   = stage.waitMins ? Math.ceil(stage.waitMins / 15) * 15 : 0;
-          const dur       = activeDur + waitDur;
-          stageTimings.push({ stage, stageStart: cursor + totalDur, dur });
-          totalDur += dur;
-          subSteps.push({
-            id:    'ss_' + Date.now() + '_' + Math.random().toString(36).slice(2,5),
-            label: stage.name + (waitDur > 0 ? ` (${stage.activeMins}m + ${stage.waitMins}m wait)` : (stage.activeMins ? ` (${stage.activeMins}m)` : '')),
-            done:  false,
-          });
+      stages = (rec.stages || []).filter(s => (s.day || 1) === bakeDay);
+      stages.forEach(stage => {
+        const activeDur = Math.max(15, Math.ceil((stage.activeMins || 15) / 15) * 15);
+        const waitDur   = stage.waitMins ? Math.ceil(stage.waitMins / 15) * 15 : 0;
+        const dur       = activeDur + waitDur;
+        stageTimings.push({ stage, offset: totalDur, dur });
+        totalDur += dur;
+        subSteps.push({
+          id:    'ss_' + Date.now() + '_' + Math.random().toString(36).slice(2,5),
+          label: stage.name + (waitDur > 0 ? ` (${stage.activeMins}m + ${stage.waitMins}m wait)` : (stage.activeMins ? ` (${stage.activeMins}m)` : '')),
+          done:  false,
         });
-        const domCat = tlStageToCat(stages[0]);
+      });
+    }
+    if (totalDur === 0) totalDur = Math.max(15, Math.ceil((item.estMins || 60) / 15) * 15);
+    const domCat = stages.length > 0 ? tlStageToCat(stages[0]) : 'other';
+    return { item, rec, stages, stageTimings, totalDur, subSteps, domCat };
+  }).sort((a, b) => b.totalDur - a.totalDur);
+
+  if (_tlCrew && _tlCrew.length > 0) {
+    // ── CREW MODE: greedy time-balance distribution ──────────
+    const loads = _tlCrew.map(c => ({ crewId: c.id, totalMins: 0, cursor: c.startMins || startMins }));
+    itemData.forEach(({ item, stageTimings, totalDur, subSteps, domCat }) => {
+      const target = loads.reduce((min, l) => l.totalMins < min.totalMins ? l : min);
+      const cursor = target.cursor;
+      newBlocks.push({
+        id:           'vb' + Date.now() + '_' + Math.random().toString(36).slice(2,5),
+        rowId:        target.crewId,
+        startMins:    cursor,
+        durationMins: totalDur,
+        label:        item.name + (item.qty ? ' · ' + item.qty : ''),
+        notes:        item.note || '',
+        cat:          domCat,
+        boardItemRef: item.name,
+        subSteps:     subSteps.length > 0 ? subSteps : undefined,
+      });
+      stageTimings.forEach(({ stage, offset, dur }) => {
+        if (!stage.equipment) return;
+        newBlocks.push({
+          id:           'vbeq' + Date.now() + '_' + Math.random().toString(36).slice(2,5),
+          rowId:        stage.equipment,
+          startMins:    cursor + offset,
+          durationMins: dur,
+          label:        item.name + ' — ' + stage.name,
+          notes:        '(equipment mirror)',
+          cat:          domCat,
+          eqMirror:     true,
+        });
+      });
+      target.totalMins += totalDur + 15;
+      target.cursor     = cursor + totalDur + 15;
+      generated++;
+    });
+
+  } else {
+    // ── FALLBACK: original lane-per-baker logic ──────────────
+    const laneCursor = {};
+    const defaultLane = roleSlots[0]?.id || null;
+    function getLane(item) {
+      return tlFindLaneForBaker(item.primaryBaker) || tlFindLaneForBaker(item.secondaryBaker) || defaultLane;
+    }
+    function nextStart(rowId) { return laneCursor[rowId] ? laneCursor[rowId] + 15 : startMins; }
+    itemData.forEach(({ item, rec, stageTimings, totalDur, subSteps, domCat }) => {
+      const rowId = getLane(item);
+      if (!rowId) return;
+      const cursor = nextStart(rowId);
+      if (rec && stageTimings.length > 0) {
         newBlocks.push({
           id:           'vb' + Date.now() + '_' + Math.random().toString(36).slice(2,5),
-          rowId,
-          startMins:    cursor,
-          durationMins: totalDur,
+          rowId, startMins: cursor, durationMins: totalDur,
           label:        item.name + (item.qty ? ' · ' + item.qty : ''),
-          notes:        item.note || '',
-          cat:          domCat,
-          boardItemRef: item.name,
-          subSteps,
+          notes:        item.note || '', cat: domCat, boardItemRef: item.name,
+          subSteps:     subSteps.length > 0 ? subSteps : undefined,
         });
-        // Equipment mirror blocks — one per stage that has equipment assigned
-        stageTimings.forEach(({ stage, stageStart, dur }) => {
+        stageTimings.forEach(({ stage, offset, dur }) => {
           if (!stage.equipment) return;
           newBlocks.push({
-            id:           'vbeq' + Date.now() + '_' + Math.random().toString(36).slice(2,5),
-            rowId:        stage.equipment,
-            startMins:    stageStart,
-            durationMins: dur,
-            label:        item.name + ' — ' + stage.name,
-            notes:        '(equipment mirror)',
-            cat:          domCat,
-            eqMirror:     true,
+            id: 'vbeq' + Date.now() + '_' + Math.random().toString(36).slice(2,5),
+            rowId: stage.equipment, startMins: cursor + offset, durationMins: dur,
+            label: item.name + ' — ' + stage.name, notes: '(equipment mirror)', cat: domCat, eqMirror: true,
           });
         });
         laneCursor[rowId] = cursor + totalDur;
         generated++;
-        return;
+      } else {
+        newBlocks.push({
+          id:           'vb' + Date.now() + '_' + Math.random().toString(36).slice(2,5),
+          rowId, startMins: cursor, durationMins: totalDur,
+          label:        item.name + (item.qty ? ' · ' + item.qty : ''),
+          notes:        item.note || '', cat: 'other', boardItemRef: item.name,
+        });
+        laneCursor[rowId] = cursor + totalDur;
+        noRecipe++;
       }
-    }
-
-    // No recipe or no stages — single block from item name + estMins
-    const dur    = item.estMins || 60;
-    const cursor = nextStart(rowId);
-    newBlocks.push({
-      id:           'vb' + Date.now() + '_' + Math.random().toString(36).slice(2,5),
-      rowId,
-      startMins:    cursor,
-      durationMins: Math.max(15, Math.ceil(dur / 15) * 15),
-      label:        item.name + (item.qty ? ' · ' + item.qty : ''),
-      notes:        item.note || '',
-      cat:          'other',
-      boardItemRef: item.name,
     });
-    laneCursor[rowId] = cursor + Math.max(15, Math.ceil(dur / 15) * 15);
-    noRecipe++;
-  });
+  }
 
   if (newBlocks.length === 0) {
     toastSaved('Nothing to generate — no items have timing data. Add estimated minutes or link recipes on the Bake Board.');
     return;
   }
-
   visBlocks = newBlocks;
   saveVisBlocks();
   renderTimeline();
-
   const parts = [];
-  if (generated > 0) parts.push(`${generated} recipe(s) expanded into stages`);
+  if (generated > 0) parts.push(`${generated} item(s) distributed across ${_tlCrew.length > 0 ? _tlCrew.length + ' crew member(s)' : 'baker lanes'}`);
   if (noRecipe  > 0) parts.push(`${noRecipe} item(s) added as single blocks`);
   toastSaved('Schedule generated — ' + parts.join(', '));
 }
@@ -32330,6 +32409,7 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.5.93': ['👥 Schedule Builder — crew-per-day system. A "Who\'s on:" strip above the timeline lets you pick 1–4 staff members for the day (persisted per date under bk_vis_crew_YYYY-MM-DD). Each person becomes a lane with their own shift window (editable inline). "From Board" now distributes items across crew members by greedy time-balance (longest items assigned first to whoever has least total time), with equipment mirrors per stage as before. Falls back to role-slot lanes if no crew is set.'],
   '2.5.92': ['🔧 Schedule Builder — "📋 From Board" now generates equipment mirror blocks alongside grouped item blocks. For each recipe stage that has an equipment piece assigned (Deck Oven, Mixer, Proofer, etc.), a dashed mirror block appears in that equipment\'s lane at the exact time and duration of that stage. Baker rows stay clean with the grouped sub-step view; equipment rows now show conflicts accurately.'],
   '2.5.91': ['🧩 Schedule Builder — horizontal layout (time left→right, bakers as rows) with expandable sub-step blocks. Each Bake Board item now generates a SINGLE grouped block spanning its full recipe duration, with all recipe stages listed as a tappable sub-step checklist inside the block. Sub-steps show stage name + timing (e.g. "Score loaves (10m)"); each can be checked off individually with a progress bar at the bottom. Lane height auto-expands to show all sub-steps. Board item name shown as italic reference badge on the block. Blocks with all sub-steps checked go into a strikethrough/done state.'],
   '2.5.90': ['🔗 Schedule Builder — "📋 From Board" button auto-generates the daily schedule from Bake Board items. For each item with a linked recipe, it expands the recipe\'s bake-day stages (activeMins + waitMins) into sequential task blocks in the right baker\'s column. Items without recipes get a single block using their estimated time (or 60 min). Baker columns are matched by primaryBaker / secondaryBaker name from the board item; falls back to the first role slot. 15-min gap between recipe batches. Existing schedule asks for confirmation before replacing.'],
@@ -32831,6 +32911,7 @@ const VERSION_NOTES = {
 };
 
 const VERSION_DATES = {
+  '2.5.93': '2026-12-08',
   '2.5.92': '2026-12-08',
   '2.5.91': '2026-12-08',
   '2.5.90': '2026-12-08',
