@@ -2729,8 +2729,19 @@ document.addEventListener('DOMContentLoaded', function() {
   <div id="tl-crew-strip" style="flex-shrink:0"></div>
 
   <!-- Swim-lane grid -->
-  <div class="tl-wrap" style="flex:1;margin-bottom:16px">
+  <div class="tl-wrap" style="flex:1;margin-bottom:0">
     <div id="tl-grid"></div>
+  </div>
+
+  <!-- Live task list panel -->
+  <div id="tl-checklist-wrap" style="flex-shrink:0;border-top:2px solid #e0e3ea;background:#f9fafb;overflow:hidden;transition:height 0.18s ease">
+    <div onclick="tlToggleChecklist()" style="display:flex;align-items:center;gap:10px;padding:8px 14px;cursor:pointer;user-select:none;background:#f0f2f7;border-bottom:1px solid #e0e3ea">
+      <span style="font-size:12px;font-weight:700;color:#1e2230;text-transform:uppercase;letter-spacing:0.5px">📋 Task List</span>
+      <span id="tl-cl-count" style="font-size:11px;color:#9aa0b0"></span>
+      <span style="flex:1"></span>
+      <span id="tl-cl-chevron" style="font-size:12px;color:#9aa0b0;transition:transform 0.18s">▲</span>
+    </div>
+    <div id="tl-checklist" style="overflow-y:auto;max-height:260px;padding:4px 14px 10px"></div>
   </div>
 
   <!-- Print-only header (hidden on screen) -->
@@ -4174,7 +4185,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.5.98';
+const APP_VERSION      = '2.5.99';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -14556,6 +14567,96 @@ function renderTimeline() {
     <div id="tl-right-panel" onscroll="document.getElementById('tl-left-panel').scrollTop=this.scrollTop">${rightHtml}</div>`;
 
   tlRenderPalette('tl-palette', false);
+  renderTimelineChecklist();
+}
+
+let _tlChecklistOpen = JSON.parse(localStorage.getItem('bk_vis_cl_open') ?? 'true');
+
+function tlToggleChecklist() {
+  _tlChecklistOpen = !_tlChecklistOpen;
+  localStorage.setItem('bk_vis_cl_open', _tlChecklistOpen);
+  _applyChecklistHeight();
+}
+
+function _applyChecklistHeight() {
+  const wrap = document.getElementById('tl-checklist-wrap');
+  const inner = document.getElementById('tl-checklist');
+  const chevron = document.getElementById('tl-cl-chevron');
+  if (!wrap) return;
+  if (_tlChecklistOpen) {
+    wrap.style.height = '';   // let it size naturally (header + scrollable inner)
+    if (inner) inner.style.display = '';
+    if (chevron) chevron.style.transform = '';
+  } else {
+    wrap.style.height = '37px';
+    if (inner) inner.style.display = 'none';
+    if (chevron) chevron.style.transform = 'rotate(180deg)';
+  }
+}
+
+function renderTimelineChecklist() {
+  const el    = document.getElementById('tl-checklist');
+  const count = document.getElementById('tl-cl-count');
+  if (!el) return;
+
+  const rows = tlRows();
+  const { startMins, endMins } = tlGetRange();
+
+  let totalBlocks = 0;
+  let html = '<table style="width:100%;border-collapse:collapse;font-size:12px">';
+
+  rows.forEach(row => {
+    const blocks = visBlocks
+      .filter(b => b.rowId === row.id && !b.eqMirror)
+      .sort((a, b) => a.startMins - b.startMins);
+    if (!blocks.length) return;
+    totalBlocks += blocks.length;
+
+    html += `<tr><td colspan="5" style="padding:8px 4px 3px;font-weight:700;font-size:11px;color:#1e2230;border-bottom:2px solid #e0e3ea;text-transform:uppercase;letter-spacing:0.4px">
+      <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${row.color||'#9aa0b0'};margin-right:5px;vertical-align:middle"></span>
+      ${row.label}${row.sub ? `<span style="font-weight:400;color:#9aa0b0;margin-left:5px">${row.sub}</span>` : ''}
+    </td></tr>`;
+
+    blocks.forEach(b => {
+      const cat    = tlCat(b.cat);
+      const done   = tlChecked.has(b.id);
+      const endMin = b.startMins + b.durationMins;
+      const outOfRange = b.startMins >= endMins || endMin <= startMins;
+      const partialOut = !outOfRange && (b.startMins < startMins || endMin > endMins);
+
+      html += `<tr ondblclick="tlOpenEdit('${b.id}')" style="border-bottom:1px solid #eef0f4;cursor:pointer;background:${done?'#f7fff9':''};opacity:${done?0.65:1}"
+        onmouseenter="this.style.background='#eef3ff'" onmouseleave="this.style.background='${done?'#f7fff9':''}'">
+        <td style="padding:5px 6px 5px 4px;width:20px">
+          <div onclick="event.stopPropagation();tlToggleCheck('${b.id}')" style="width:14px;height:14px;border:2px solid ${done?cat.color:'#c8ccd8'};border-radius:3px;background:${done?cat.color:'#fff'};cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+            ${done?'<svg width="8" height="6" viewBox="0 0 8 6"><polyline points="1,3 3,5 7,1" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/></svg>':''}
+          </div>
+        </td>
+        <td style="padding:5px 8px 5px 0;white-space:nowrap;color:#666;font-size:11px;width:95px">
+          ${tlTimeLbl(b.startMins)} <span style="color:#bbb">→</span> ${tlTimeLbl(endMin)}
+        </td>
+        <td style="padding:5px 6px 5px 0;white-space:nowrap;color:#9aa0b0;font-size:11px;width:38px">
+          ${b.durationMins}m
+        </td>
+        <td style="padding:5px 6px 5px 0;min-width:0">
+          <span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${cat.color};margin-right:5px;flex-shrink:0;vertical-align:middle"></span>
+          <span style="font-weight:600;color:#1e2230">${b.label}</span>
+          ${b.notes?`<span style="color:#9aa0b0;margin-left:6px">${b.notes}</span>`:''}
+          ${outOfRange?'<span style="margin-left:6px;font-size:10px;background:#fff0f0;color:#c44;border-radius:3px;padding:1px 4px">outside view</span>':''}
+          ${partialOut?'<span style="margin-left:6px;font-size:10px;background:#fff8ec;color:#a63;border-radius:3px;padding:1px 4px">extends past view</span>':''}
+        </td>
+        <td style="padding:5px 0 5px 4px;text-align:right;white-space:nowrap">
+          <span style="font-size:10px;color:#c8ccd8">dbl-click to edit</span>
+        </td>
+      </tr>`;
+    });
+  });
+
+  html += '</table>';
+  if (!totalBlocks) html = '<div style="text-align:center;color:#bbb;padding:16px;font-size:12px">No tasks scheduled — use "From Board" or click a lane to add tasks</div>';
+
+  el.innerHTML = html;
+  if (count) count.textContent = totalBlocks ? `${totalBlocks} task${totalBlocks!==1?'s':''}` : '';
+  _applyChecklistHeight();
 }
 
 function tlBarClick(e, rowId, startMins) {
@@ -32604,6 +32705,7 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.5.99': ['✨ Live Task List panel — collapsible panel below the Schedule Gantt shows all tasks per baker sorted by time, including blocks outside the current view window (flagged "outside view" or "extends past view"); double-click any row to open the edit modal; checkbox column live-syncs with the Gantt; open/closed state persists to localStorage.'],
   '2.5.98': ['🐛 Fix Schedule page bleeding through on other tabs — inline display:flex on page-timeline overrode the .page{display:none} CSS rule, keeping the Schedule toolbar visible even after navigating away; fixed by moving display:flex into a CSS rule for #page-timeline.active; same fix applied to page-displaystock.'],
   '2.5.97': ['🖨 Schedule Builder print fixes — (1) Gantt chart now scales to fit the full shift range on a landscape page instead of overflowing/truncating; (2) "Print Full Schedule (All Bakers)" now works — it was calling the wrong type and silently returning; (3) each printout now includes an "End-of-Day Setup for Tomorrow" section showing bread (proofer/retarder) and pastry (prep/lamination) quantities pulled live from channel orders, with a Done checkbox column.'],
   '2.5.96': ['🐛 Schedule Builder — "From Board" now respects baker assignments. When a Bake Board item has a Primary Baker assigned, it goes into that person\'s lane (if they\'re in today\'s crew). Falls back to Secondary Baker, then greedy time-balance if neither is on the crew.'],
