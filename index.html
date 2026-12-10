@@ -174,6 +174,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
   .page { display: none; padding: 32px 36px; max-width: 1300px; margin: 0 auto; }
   .page.active { display: block; }
+  #page-timeline.active { display: flex; }
+  #page-displaystock.active { display: flex; }
 
   h2 {
     font-family: 'Playfair Display', serif;
@@ -2689,7 +2691,7 @@ document.addEventListener('DOMContentLoaded', function() {
 </div>
 
 <!-- ======== SCHEDULE BUILDER PAGE (Timeline) ======== -->
-<div class="page staff-page" id="page-timeline" style="padding:16px 20px 0;display:flex;flex-direction:column;overflow:hidden;gap:0">
+<div class="page staff-page" id="page-timeline" style="padding:16px 20px 0;flex-direction:column;overflow:hidden;gap:0">
 
   <!-- Date navigation bar -->
   <div class="tl-white-bar" style="margin-bottom:10px;flex-shrink:0">
@@ -2876,7 +2878,7 @@ document.addEventListener('DOMContentLoaded', function() {
 </div>
 
 <!-- ======== STAFF BOARD PAGE ======== -->
-<div class="page staff-page" id="page-displaystock" style="padding:0;display:flex;flex-direction:column;overflow:hidden">
+<div class="page staff-page" id="page-displaystock" style="padding:0;flex-direction:column;overflow:hidden">
   <div id="ds-banner-displaystock" style="flex-shrink:0"></div>
   <div id="dsp-root" style="display:flex;flex-direction:column;flex:1;overflow:hidden"></div>
 </div>
@@ -4172,7 +4174,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.5.97';
+const APP_VERSION      = '2.5.98';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -32602,6 +32604,7 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.5.98': ['🐛 Fix Schedule page bleeding through on other tabs — inline display:flex on page-timeline overrode the .page{display:none} CSS rule, keeping the Schedule toolbar visible even after navigating away; fixed by moving display:flex into a CSS rule for #page-timeline.active; same fix applied to page-displaystock.'],
   '2.5.97': ['🖨 Schedule Builder print fixes — (1) Gantt chart now scales to fit the full shift range on a landscape page instead of overflowing/truncating; (2) "Print Full Schedule (All Bakers)" now works — it was calling the wrong type and silently returning; (3) each printout now includes an "End-of-Day Setup for Tomorrow" section showing bread (proofer/retarder) and pastry (prep/lamination) quantities pulled live from channel orders, with a Done checkbox column.'],
   '2.5.96': ['🐛 Schedule Builder — "From Board" now respects baker assignments. When a Bake Board item has a Primary Baker assigned, it goes into that person\'s lane (if they\'re in today\'s crew). Falls back to Secondary Baker, then greedy time-balance if neither is on the crew.'],
   '2.5.95': ['📦 Bake Board — channel orders now auto-populate to every day column. Any channel with standing orders on a given day shows a purple "Channel Orders" card at the top of that day\'s column. Double-click the card to see the full order: each product, quantity, and unit count for that day. All channels, all days — always live from channel data.'],
