@@ -2735,11 +2735,17 @@ document.addEventListener('DOMContentLoaded', function() {
 
   <!-- Live task list panel -->
   <div id="tl-checklist-wrap" style="flex-shrink:0;border-top:2px solid #e0e3ea;background:#f9fafb;overflow:hidden;transition:height 0.18s ease">
-    <div onclick="tlToggleChecklist()" style="display:flex;align-items:center;gap:10px;padding:8px 14px;cursor:pointer;user-select:none;background:#f0f2f7;border-bottom:1px solid #e0e3ea">
-      <span style="font-size:12px;font-weight:700;color:#1e2230;text-transform:uppercase;letter-spacing:0.5px">📋 Task List</span>
+    <div style="display:flex;align-items:center;gap:10px;padding:8px 14px;user-select:none;background:#f0f2f7;border-bottom:1px solid #e0e3ea">
+      <span onclick="tlToggleChecklist()" style="font-size:12px;font-weight:700;color:#1e2230;text-transform:uppercase;letter-spacing:0.5px;cursor:pointer">📋 Task List</span>
+      <div style="display:flex;border:1px solid #d0d4e0;border-radius:4px;overflow:hidden;flex-shrink:0">
+        <button id="tl-cl-btn-timeline" onclick="event.stopPropagation();tlSetClView('timeline')"
+          style="padding:2px 8px;font-size:10px;font-weight:600;border:none;cursor:pointer;transition:background 0.1s">Timeline</button>
+        <button id="tl-cl-btn-tasks" onclick="event.stopPropagation();tlSetClView('tasks')"
+          style="padding:2px 8px;font-size:10px;font-weight:600;border:none;border-left:1px solid #d0d4e0;cursor:pointer;transition:background 0.1s">By Task</button>
+      </div>
       <span id="tl-cl-count" style="font-size:11px;color:#9aa0b0"></span>
-      <span style="flex:1"></span>
-      <span id="tl-cl-chevron" style="font-size:12px;color:#9aa0b0;transition:transform 0.18s">▲</span>
+      <span onclick="tlToggleChecklist()" style="flex:1;cursor:pointer"></span>
+      <span id="tl-cl-chevron" onclick="tlToggleChecklist()" style="font-size:12px;color:#9aa0b0;transition:transform 0.18s;cursor:pointer">▲</span>
     </div>
     <div id="tl-checklist" style="overflow-y:auto;max-height:260px;padding:4px 14px 10px"></div>
   </div>
@@ -4185,7 +4191,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.01';
+const APP_VERSION      = '2.6.02';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -14646,6 +14652,12 @@ function renderTimeline() {
 }
 
 let _tlChecklistOpen = JSON.parse(localStorage.getItem('bk_vis_cl_open') ?? 'true');
+let _tlClView = localStorage.getItem('bk_vis_cl_view') || 'timeline';
+function tlSetClView(v) {
+  _tlClView = v;
+  localStorage.setItem('bk_vis_cl_view', v);
+  renderTimelineChecklist();
+}
 
 function tlToggleChecklist() {
   _tlChecklistOpen = !_tlChecklistOpen;
@@ -14677,60 +14689,153 @@ function renderTimelineChecklist() {
   const rows = tlRows();
   const { startMins, endMins } = tlGetRange();
 
-  let totalBlocks = 0;
+  // Update toggle button styles
+  ['timeline','tasks'].forEach(v => {
+    const btn = document.getElementById('tl-cl-btn-' + v);
+    if (btn) {
+      btn.style.background = _tlClView === v ? '#3d5afe' : '#f0f2f7';
+      btn.style.color      = _tlClView === v ? '#fff'    : '#555';
+    }
+  });
+
+  // Helper: build a compact equipment badge
+  function eqBadge(eqId) {
+    if (!eqId) return '';
+    const lbl = (TL_EQUIPMENT.find(e => e.id === eqId) || {label: eqId}).label;
+    return `<span style="font-size:10px;background:#eef0ff;color:#3d5afe;border-radius:3px;padding:1px 5px;margin-left:4px">${lbl}</span>`;
+  }
+  function hfBadge(step) {
+    return (step.handsFree && step.waitMins > 0)
+      ? `<span style="font-size:10px;color:#2a7d4f;margin-left:3px" title="Baker free during wait — start next task">⟳</span>` : '';
+  }
+
+  // Collect entries: stages (if substep has offset) or top-level blocks
+  const entries = []; // {type, block, step?, row, absTime}
+  rows.forEach(row => {
+    visBlocks.filter(b => b.rowId === row.id && !b.eqMirror)
+      .sort((a, b) => a.startMins - b.startMins)
+      .forEach(b => {
+        const hasStages = b.subSteps && b.subSteps.length > 0 && b.subSteps[0].offset !== undefined;
+        if (hasStages) {
+          b.subSteps.forEach(step => entries.push({ type: 'stage', block: b, step, row, absTime: b.startMins + step.offset }));
+        } else {
+          entries.push({ type: 'block', block: b, row, absTime: b.startMins });
+        }
+      });
+  });
+
   let html = '<table style="width:100%;border-collapse:collapse;font-size:12px">';
 
-  rows.forEach(row => {
-    const blocks = visBlocks
-      .filter(b => b.rowId === row.id && !b.eqMirror)
-      .sort((a, b) => a.startMins - b.startMins);
-    if (!blocks.length) return;
-    totalBlocks += blocks.length;
+  if (_tlClView === 'timeline') {
+    // ── TIMELINE: flat chronological across all bakers ──────────────────────
+    const sorted = [...entries].sort((a, b) => a.absTime - b.absTime);
+    sorted.forEach(entry => {
+      const { block: b, row, step } = entry;
+      const isStage = entry.type === 'stage';
+      const cat     = tlCat(b.cat);
+      const done    = isStage ? !!step.done : tlChecked.has(b.id);
+      const absEnd  = isStage ? (entry.absTime + step.activeMins + step.waitMins) : (b.startMins + b.durationMins);
+      const outOfRange = entry.absTime >= endMins || absEnd <= startMins;
 
-    html += `<tr><td colspan="5" style="padding:8px 4px 3px;font-weight:700;font-size:11px;color:#1e2230;border-bottom:2px solid #e0e3ea;text-transform:uppercase;letter-spacing:0.4px">
-      <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${row.color||'#9aa0b0'};margin-right:5px;vertical-align:middle"></span>
-      ${row.label}${row.sub ? `<span style="font-weight:400;color:#9aa0b0;margin-left:5px">${row.sub}</span>` : ''}
-    </td></tr>`;
+      const checkHtml = isStage
+        ? `<div onclick="tlToggleSubStep('${b.id}','${step.id}')" style="width:14px;height:14px;border:2px solid ${done?cat.color:'#c8ccd8'};border-radius:3px;background:${done?cat.color:'#fff'};cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+             ${done?'<svg width="8" height="6" viewBox="0 0 8 6"><polyline points="1,3 3,5 7,1" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/></svg>':''}
+           </div>`
+        : `<div onclick="event.stopPropagation();tlToggleCheck('${b.id}')" style="width:14px;height:14px;border:2px solid ${done?cat.color:'#c8ccd8'};border-radius:3px;background:${done?cat.color:'#fff'};cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+             ${done?'<svg width="8" height="6" viewBox="0 0 8 6"><polyline points="1,3 3,5 7,1" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/></svg>':''}
+           </div>`;
 
-    blocks.forEach(b => {
-      const cat    = tlCat(b.cat);
-      const done   = tlChecked.has(b.id);
-      const endMin = b.startMins + b.durationMins;
-      const outOfRange = b.startMins >= endMins || endMin <= startMins;
-      const partialOut = !outOfRange && (b.startMins < startMins || endMin > endMins);
+      const timeLbl = tlTimeLbl(entry.absTime);
+      const durLbl  = isStage
+        ? (step.waitMins > 0 ? `${step.activeMins}m<span style="color:#bbb">+${step.waitMins}m</span>` : `${step.activeMins}m`)
+        : `${b.durationMins}m`;
+      const nameHtml = isStage
+        ? `<span style="font-size:10px;color:#9aa0b0;margin-right:3px">${row.label.split(' ')[0].toUpperCase()}:</span><span style="font-weight:600;color:#1e2230">${step.label}</span>${eqBadge(step.equipment)}${hfBadge(step)}`
+        : `<span style="font-weight:700;color:#1e2230">${b.label}</span>${b.notes?`<span style="color:#9aa0b0;margin-left:5px">${b.notes}</span>`:''}`;
 
-      html += `<tr ondblclick="tlOpenEdit('${b.id}')" style="border-bottom:1px solid #eef0f4;cursor:pointer;background:${done?'#f7fff9':''};opacity:${done?0.65:1}"
+      html += `<tr ondblclick="tlOpenEdit('${b.id}')" style="border-bottom:1px solid #eef0f4;cursor:pointer;background:${done?'#f7fff9':''};opacity:${done?0.6:1}"
         onmouseenter="this.style.background='#eef3ff'" onmouseleave="this.style.background='${done?'#f7fff9':''}'">
-        <td style="padding:5px 6px 5px 4px;width:20px">
-          <div onclick="event.stopPropagation();tlToggleCheck('${b.id}')" style="width:14px;height:14px;border:2px solid ${done?cat.color:'#c8ccd8'};border-radius:3px;background:${done?cat.color:'#fff'};cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0">
-            ${done?'<svg width="8" height="6" viewBox="0 0 8 6"><polyline points="1,3 3,5 7,1" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/></svg>':''}
-          </div>
+        <td style="padding:5px 6px 5px 4px;width:20px">${checkHtml}</td>
+        <td style="padding:5px 6px 5px 0;white-space:nowrap;width:60px">
+          <span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${row.color||cat.color};margin-right:4px;vertical-align:middle"></span>
+          <span style="color:#666;font-size:11px">${timeLbl}</span>
         </td>
-        <td style="padding:5px 8px 5px 0;white-space:nowrap;color:#666;font-size:11px;width:95px">
-          ${tlTimeLbl(b.startMins)} <span style="color:#bbb">→</span> ${tlTimeLbl(endMin)}
-        </td>
-        <td style="padding:5px 6px 5px 0;white-space:nowrap;color:#9aa0b0;font-size:11px;width:38px">
-          ${b.durationMins}m
-        </td>
-        <td style="padding:5px 6px 5px 0;min-width:0">
-          <span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${cat.color};margin-right:5px;flex-shrink:0;vertical-align:middle"></span>
-          <span style="font-weight:600;color:#1e2230">${b.label}</span>
-          ${b.notes?`<span style="color:#9aa0b0;margin-left:6px">${b.notes}</span>`:''}
-          ${outOfRange?'<span style="margin-left:6px;font-size:10px;background:#fff0f0;color:#c44;border-radius:3px;padding:1px 4px">outside view</span>':''}
-          ${partialOut?'<span style="margin-left:6px;font-size:10px;background:#fff8ec;color:#a63;border-radius:3px;padding:1px 4px">extends past view</span>':''}
-        </td>
-        <td style="padding:5px 0 5px 4px;text-align:right;white-space:nowrap">
-          <span style="font-size:10px;color:#c8ccd8">dbl-click to edit</span>
+        <td style="padding:5px 6px 5px 0;white-space:nowrap;color:#9aa0b0;font-size:11px;width:60px">${durLbl}</td>
+        <td style="padding:5px 0;min-width:0">${nameHtml}
+          ${outOfRange?'<span style="margin-left:4px;font-size:10px;background:#fff0f0;color:#c44;border-radius:3px;padding:1px 4px">outside view</span>':''}
         </td>
       </tr>`;
     });
-  });
+
+  } else {
+    // ── BY TASK: grouped by baker, stages expanded below each block ─────────
+    rows.forEach(row => {
+      const blocks = visBlocks.filter(b => b.rowId === row.id && !b.eqMirror)
+        .sort((a, b) => a.startMins - b.startMins);
+      if (!blocks.length) return;
+
+      html += `<tr><td colspan="4" style="padding:8px 4px 3px;font-weight:700;font-size:11px;color:#1e2230;border-bottom:2px solid #e0e3ea;text-transform:uppercase;letter-spacing:0.4px">
+        <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${row.color||'#9aa0b0'};margin-right:5px;vertical-align:middle"></span>
+        ${row.label}${row.sub?`<span style="font-weight:400;color:#9aa0b0;margin-left:5px">${row.sub}</span>`:''}
+      </td></tr>`;
+
+      blocks.forEach(b => {
+        const cat      = tlCat(b.cat);
+        const done     = tlChecked.has(b.id);
+        const endMin   = b.startMins + b.durationMins;
+        const hasStages = b.subSteps && b.subSteps.length > 0 && b.subSteps[0].offset !== undefined;
+        const outOfRange = b.startMins >= endMins || endMin <= startMins;
+        const partialOut = !outOfRange && (b.startMins < startMins || endMin > endMins);
+
+        html += `<tr ondblclick="tlOpenEdit('${b.id}')" style="border-bottom:${hasStages?'none':'1px solid #eef0f4'};cursor:pointer;background:${done?'#f7fff9':''};opacity:${done?0.65:1}"
+          onmouseenter="this.style.background='#eef3ff'" onmouseleave="this.style.background='${done?'#f7fff9':''}'">
+          <td style="padding:5px 6px 5px 4px;width:20px">
+            <div onclick="event.stopPropagation();tlToggleCheck('${b.id}')" style="width:14px;height:14px;border:2px solid ${done?cat.color:'#c8ccd8'};border-radius:3px;background:${done?cat.color:'#fff'};cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+              ${done?'<svg width="8" height="6" viewBox="0 0 8 6"><polyline points="1,3 3,5 7,1" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/></svg>':''}
+            </div>
+          </td>
+          <td style="padding:5px 6px 5px 0;white-space:nowrap;color:#666;font-size:11px;width:60px">${tlTimeLbl(b.startMins)}</td>
+          <td style="padding:5px 6px 5px 0;white-space:nowrap;color:#9aa0b0;font-size:11px;width:60px">${b.durationMins}m</td>
+          <td style="padding:5px 0;min-width:0">
+            <span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${cat.color};margin-right:5px;vertical-align:middle"></span>
+            <span style="font-weight:700;color:#1e2230">${b.label}</span>
+            ${outOfRange?'<span style="margin-left:4px;font-size:10px;background:#fff0f0;color:#c44;border-radius:3px;padding:1px 4px">outside view</span>':''}
+            ${partialOut?'<span style="margin-left:4px;font-size:10px;background:#fff8ec;color:#a63;border-radius:3px;padding:1px 4px">extends past view</span>':''}
+          </td>
+        </tr>`;
+
+        if (hasStages) {
+          b.subSteps.forEach((step, si) => {
+            const isLast  = si === b.subSteps.length - 1;
+            const sDone   = !!step.done;
+            const absTime = b.startMins + step.offset;
+            const durTxt  = step.waitMins > 0 ? `${step.activeMins}m<span style="color:#bbb">+${step.waitMins}m</span>` : `${step.activeMins}m`;
+
+            html += `<tr style="border-bottom:${isLast?'1px solid #eef0f4':'1px solid #f4f5f8'};background:${sDone?'#f7fff9':'#fafbfd'};opacity:${sDone?0.6:1}"
+              onmouseenter="this.style.background='#eef3ff'" onmouseleave="this.style.background='${sDone?'#f7fff9':'#fafbfd'}'">
+              <td style="padding:3px 6px 3px 6px;width:20px">
+                <div onclick="tlToggleSubStep('${b.id}','${step.id}')" style="width:12px;height:12px;border:1.5px solid ${sDone?cat.color:'#c8ccd8'};border-radius:2px;background:${sDone?cat.color:'#fff'};cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+                  ${sDone?'<svg width="7" height="5" viewBox="0 0 7 5"><polyline points="1,2.5 2.5,4 6,1" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/></svg>':''}
+                </div>
+              </td>
+              <td style="padding:3px 6px 3px 0;white-space:nowrap;color:#888;font-size:11px">${tlTimeLbl(absTime)}</td>
+              <td style="padding:3px 6px 3px 0;white-space:nowrap;color:#aaa;font-size:11px">${durTxt}</td>
+              <td style="padding:3px 0 3px 12px;min-width:0">
+                <span style="color:#444;font-size:11px">${step.label}</span>
+                ${eqBadge(step.equipment)}${hfBadge(step)}
+              </td>
+            </tr>`;
+          });
+        }
+      });
+    });
+  }
 
   html += '</table>';
-  if (!totalBlocks) html = '<div style="text-align:center;color:#bbb;padding:16px;font-size:12px">No tasks scheduled — use "From Board" or click a lane to add tasks</div>';
+  if (!entries.length) html = '<div style="text-align:center;color:#bbb;padding:16px;font-size:12px">No tasks scheduled — use "From Board" or click a lane to add tasks</div>';
 
   el.innerHTML = html;
-  if (count) count.textContent = totalBlocks ? `${totalBlocks} task${totalBlocks!==1?'s':''}` : '';
+  if (count) count.textContent = entries.length ? `${entries.length} step${entries.length!==1?'s':''}` : '';
   _applyChecklistHeight();
 }
 
@@ -15317,13 +15422,19 @@ function tlGenerateFromBoard() {
         const activeDur = Math.max(15, Math.ceil((stage.activeMins || 15) / 15) * 15);
         const waitDur   = stage.waitMins ? Math.ceil(stage.waitMins / 15) * 15 : 0;
         const dur       = activeDur + waitDur;
-        stageTimings.push({ stage, offset: totalDur, dur });
-        totalDur += dur;
+        const stageOffset = totalDur;
+        stageTimings.push({ stage, offset: stageOffset, dur });
         subSteps.push({
-          id:    'ss_' + Date.now() + '_' + Math.random().toString(36).slice(2,5),
-          label: stage.name + (waitDur > 0 ? ` (${stage.activeMins}m + ${stage.waitMins}m wait)` : (stage.activeMins ? ` (${stage.activeMins}m)` : '')),
-          done:  false,
+          id:        'ss_' + Date.now() + '_' + Math.random().toString(36).slice(2,5),
+          label:     stage.name,
+          done:      false,
+          offset:    stageOffset,
+          activeMins: activeDur,
+          waitMins:  waitDur,
+          equipment: stage.equipment || null,
+          handsFree: stage.handsFree !== false,
         });
+        totalDur += dur;
       });
     }
     if (totalDur === 0) totalDur = Math.max(15, Math.ceil((item.estMins || 60) / 15) * 15);
@@ -32824,6 +32935,7 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.02': ['📋 Task List panel overhauled: Timeline view (default) shows all stages across all bakers merged in chronological order — baker name prefix, equipment badge [Mixer], ⟳ hands-free indicator, time + active/wait duration per stage; By Task toggle shows stages grouped under each baker with expansion; both views have per-stage checkboxes; toggle persists via localStorage.'],
   '2.6.01': ['🔀 Concurrent task scheduling via handsFree wait windows: (1) migration marks all recipe stages with waitMins ≥ 10 as handsFree:true; (2) "From Board" now schedules each baker\'s items in Bake Board priority order and starts each subsequent item at the first handsFree wait window of the previous item (≥15 min), creating automatic concurrent cascades; (3) Recipe Library stage editor shows "Baker free during wait" checkbox on any stage with a wait time — uncheck to mark stages that need active monitoring (e.g. boiling).'],
   '2.6.00': ['🔗 Recipe → Schedule linking activated — (1) one-time migration injects equipment IDs (mixer/deck/bench/proofer/walkin/conv1) into all existing recipe stages in localStorage; (2) "From Board" now generates equipment mirror blocks on Mixer, Bench, Deck Oven etc. rows for every stage with an equipment assignment; (3) mirrors store srcBlockId back to their source block for render linkage; (4) added name-based recipe lookup fallback so items without a dtRecipeId chain still resolve to their recipe by name match.'],
   '2.5.99': ['✨ Live Task List panel — collapsible panel below the Schedule Gantt shows all tasks per baker sorted by time, including blocks outside the current view window (flagged "outside view" or "extends past view"); double-click any row to open the edit modal; checkbox column live-syncs with the Gantt; open/closed state persists to localStorage.'],
