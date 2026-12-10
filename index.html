@@ -4185,7 +4185,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.5.99';
+const APP_VERSION      = '2.6.00';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -4259,6 +4259,58 @@ function migrateSkillStrings() {
 
 // ============ DATA STORE ============
 let recipes = JSON.parse(localStorage.getItem('bk_recipes') || '[]');
+
+// One-time migration: inject equipment IDs into existing recipe stages that have none
+(function migrateRecipeEquipment() {
+  if (localStorage.getItem('bk_recipe_equip_v1')) return;
+  const EQ = {
+    // Classic Sourdough day-2 stages
+    1012:'mixer',1013:'mixer',1014:'bench',1015:'bench',1016:'bench',
+    1017:'bench',1018:'bench',1019:'bench',1020:'walkin',
+    // Baguette
+    1051:'mixer',1052:'mixer',1053:'bench',1054:'bench',1055:'bench',1056:'bench',1057:'walkin',
+    // Mast Baguette
+    1061:'mixer',1062:'mixer',1063:'bench',1064:'bench',1065:'bench',1066:'bench',1067:'walkin',
+    // Sourdough Bagels
+    1071:'mixer',1072:'mixer',1073:'bench',1074:'bench',1075:'bench',
+    1076:'bench',1077:'walkin',1079:'deck',
+    // Ciabatta
+    1081:'mixer',1082:'bench',1083:'bench',1084:'deck',
+    // Brioche
+    1091:'mixer',1092:'bench',1093:'mixer',1094:'mixer',1095:'bench',1096:'bench',
+    1097:'bench',1099:'bench',10910:'bench',10911:'proofer',10912:'conv1',10913:'conv1',
+    // Whole Wheat Sourdough
+    1101:'mixer',1102:'bench',1103:'bench',1104:'deck',
+    // Burger Bun
+    1111:'mixer',1112:'bench',1113:'conv1',
+    // Irish Soda Bread
+    1121:'mixer',1122:'bench',1123:'deck',
+    // Croissant Dough
+    2011:'mixer',2012:'bench',2015:'bench',2017:'walkin',2018:'bench',2019:'walkin',2020:'proofer',
+    // Chocolate Croissant
+    2021:'bench',2022:'proofer',2023:'conv1',
+    // Almond Croissant
+    2031:'mixer',2032:'bench',2033:'conv1',
+    // Cinnamon Bun
+    2041:'bench',2042:'proofer',2043:'conv1',
+    // Cheese Danish
+    2051:'mixer',2052:'proofer',2053:'conv1',
+    // Crookie
+    2061:'bench',2062:'proofer',2063:'conv1',
+    // Crobun
+    2071:'bench',2073:'conv1',
+    // Pull Apart
+    2081:'proofer',2082:'conv1',
+  };
+  let changed = false;
+  recipes.forEach(r => {
+    (r.stages || []).forEach(s => {
+      if (!s.equipment && EQ[s.id]) { s.equipment = EQ[s.id]; changed = true; }
+    });
+  });
+  if (changed) localStorage.setItem('bk_recipes', JSON.stringify(recipes));
+  localStorage.setItem('bk_recipe_equip_v1', '1');
+})();
 
 const DEFAULT_RECIPE_CATS = [
   { id:'bread',     name:'Bread',     color:'#c8902a' },
@@ -14465,7 +14517,7 @@ function renderTimeline() {
       const by       = 5 + trackIdx * (TL_TRACK_H + 2);
       const bh       = Math.max(TL_TRACK_H - 10, (TL_TRACK_H - 14) + (numTracks > 1 ? 0 : subSteps.length * TL_STEP_H));
       const blockColor = tlCatShade(cat.color, catIdx);
-      const srcBlock = isMirror ? visBlocks.find(x => x.eqMirrorId === b.id) : null;
+      const srcBlock = isMirror ? (visBlocks.find(x => x.id === b.srcBlockId) || visBlocks.find(x => x.eqMirrorId === b.id)) : null;
       const srcRow   = srcBlock ? laneInfo.find(l => l.row.id === srcBlock.rowId)?.row : null;
 
       const doneCount = subSteps.filter(s => s.done).length;
@@ -15192,12 +15244,20 @@ function tlFindLaneForBaker(bakerName) {
 }
 
 function tlRecipeForBoardItem(item) {
-  // item.dtRecipeId links to a DT recipe whose _sourceRecipeId links back to the main recipe
-  if (!item.dtRecipeId) return null;
-  const dtRecipes = dtGetRecipes ? dtGetRecipes() : (JSON.parse(localStorage.getItem('bk_dt_recipes') || '[]'));
-  const dtRec = dtRecipes.find(dr => dr.id === item.dtRecipeId);
-  if (!dtRec || !dtRec._sourceRecipeId) return null;
-  return recipes.find(r => r.id == dtRec._sourceRecipeId) || null;
+  // 1) DoughTimer chain: item.dtRecipeId → dtRecipe._sourceRecipeId → main recipe
+  if (item.dtRecipeId) {
+    const dtRecipes = dtGetRecipes ? dtGetRecipes() : (JSON.parse(localStorage.getItem('bk_dt_recipes') || '[]'));
+    const dtRec = dtRecipes.find(dr => dr.id === item.dtRecipeId);
+    if (dtRec?._sourceRecipeId) {
+      const r = recipes.find(r => r.id == dtRec._sourceRecipeId);
+      if (r) return r;
+    }
+  }
+  // 2) Name fallback: exact match, then prefix match (item names are often uppercase)
+  const name = (item.name || '').toLowerCase().replace(/\s*[·•]\s*.*$/, '').trim();
+  return recipes.find(r => (r.name || '').toLowerCase().trim() === name) ||
+         recipes.find(r => name.startsWith((r.name || '').toLowerCase().trim())) ||
+         null;
 }
 
 function tlGenerateFromBoard() {
@@ -15258,8 +15318,9 @@ function tlGenerateFromBoard() {
         (item.secondaryBaker && loads.find(l => l.crewId === item.secondaryBaker)) ||
         loads.reduce((min, l) => l.totalMins < min.totalMins ? l : min);
       const cursor = target.cursor;
+      const srcId = 'vb' + Date.now() + '_' + Math.random().toString(36).slice(2,5);
       newBlocks.push({
-        id:           'vb' + Date.now() + '_' + Math.random().toString(36).slice(2,5),
+        id:           srcId,
         rowId:        target.crewId,
         startMins:    cursor,
         durationMins: totalDur,
@@ -15280,6 +15341,7 @@ function tlGenerateFromBoard() {
           notes:        '(equipment mirror)',
           cat:          domCat,
           eqMirror:     true,
+          srcBlockId:   srcId,
         });
       });
       target.totalMins += totalDur + 15;
@@ -15300,8 +15362,9 @@ function tlGenerateFromBoard() {
       if (!rowId) return;
       const cursor = nextStart(rowId);
       if (rec && stageTimings.length > 0) {
+        const srcId2 = 'vb' + Date.now() + '_' + Math.random().toString(36).slice(2,5);
         newBlocks.push({
-          id:           'vb' + Date.now() + '_' + Math.random().toString(36).slice(2,5),
+          id:           srcId2,
           rowId, startMins: cursor, durationMins: totalDur,
           label:        item.name + (item.qty ? ' · ' + item.qty : ''),
           notes:        item.note || '', cat: domCat, boardItemRef: item.name,
@@ -15312,7 +15375,8 @@ function tlGenerateFromBoard() {
           newBlocks.push({
             id: 'vbeq' + Date.now() + '_' + Math.random().toString(36).slice(2,5),
             rowId: stage.equipment, startMins: cursor + offset, durationMins: dur,
-            label: item.name + ' — ' + stage.name, notes: '(equipment mirror)', cat: domCat, eqMirror: true,
+            label: item.name + ' — ' + stage.name, notes: '(equipment mirror)',
+            cat: domCat, eqMirror: true, srcBlockId: srcId2,
           });
         });
         laneCursor[rowId] = cursor + totalDur;
@@ -32705,6 +32769,7 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.00': ['🔗 Recipe → Schedule linking activated — (1) one-time migration injects equipment IDs (mixer/deck/bench/proofer/walkin/conv1) into all existing recipe stages in localStorage; (2) "From Board" now generates equipment mirror blocks on Mixer, Bench, Deck Oven etc. rows for every stage with an equipment assignment; (3) mirrors store srcBlockId back to their source block for render linkage; (4) added name-based recipe lookup fallback so items without a dtRecipeId chain still resolve to their recipe by name match.'],
   '2.5.99': ['✨ Live Task List panel — collapsible panel below the Schedule Gantt shows all tasks per baker sorted by time, including blocks outside the current view window (flagged "outside view" or "extends past view"); double-click any row to open the edit modal; checkbox column live-syncs with the Gantt; open/closed state persists to localStorage.'],
   '2.5.98': ['🐛 Fix Schedule page bleeding through on other tabs — inline display:flex on page-timeline overrode the .page{display:none} CSS rule, keeping the Schedule toolbar visible even after navigating away; fixed by moving display:flex into a CSS rule for #page-timeline.active; same fix applied to page-displaystock.'],
   '2.5.97': ['🖨 Schedule Builder print fixes — (1) Gantt chart now scales to fit the full shift range on a landscape page instead of overflowing/truncating; (2) "Print Full Schedule (All Bakers)" now works — it was calling the wrong type and silently returning; (3) each printout now includes an "End-of-Day Setup for Tomorrow" section showing bread (proofer/retarder) and pastry (prep/lamination) quantities pulled live from channel orders, with a Done checkbox column.'],
