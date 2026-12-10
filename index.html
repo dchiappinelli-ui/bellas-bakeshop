@@ -4185,7 +4185,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.00';
+const APP_VERSION      = '2.6.01';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -4310,6 +4310,22 @@ let recipes = JSON.parse(localStorage.getItem('bk_recipes') || '[]');
   });
   if (changed) localStorage.setItem('bk_recipes', JSON.stringify(recipes));
   localStorage.setItem('bk_recipe_equip_v1', '1');
+})();
+
+// One-time migration: mark wait windows as hands-free by default (≥10 min waits)
+(function migrateRecipeHandsFree() {
+  if (localStorage.getItem('bk_recipe_hf_v1')) return;
+  let changed = false;
+  recipes.forEach(r => {
+    (r.stages || []).forEach(s => {
+      if (s.handsFree === undefined && (s.waitMins || 0) >= 10) {
+        s.handsFree = true;
+        changed = true;
+      }
+    });
+  });
+  if (changed) localStorage.setItem('bk_recipes', JSON.stringify(recipes));
+  localStorage.setItem('bk_recipe_hf_v1', '1');
 })();
 
 const DEFAULT_RECIPE_CATS = [
@@ -6422,6 +6438,13 @@ function recipeStagesHtml(r, SKILLS) {
                   </optgroup>
                 </select></div>
             </div>
+            ${(s.waitMins||0) > 0 ? `<div style="display:flex;align-items:center;gap:8px;margin:4px 0 6px">
+              <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:11px;color:var(--muted)">
+                <input type="checkbox" ${s.handsFree!==false?'checked':''} style="cursor:pointer;accent-color:var(--accent)"
+                  onchange="updateStage(${r.id},${s.id},'handsFree',this.checked)">
+                <span>Baker free during wait — concurrent tasks OK</span>
+              </label>
+            </div>` : ''}
             <div style="display:grid;grid-template-columns:70px 1fr 2fr;gap:8px;align-items:end">
               <div class="form-group" style="margin:0"><label>Value %</label>
                 <input type="number" min="0" max="100" step="5" value="${s.valuePct||0}"
@@ -15306,47 +15329,79 @@ function tlGenerateFromBoard() {
     if (totalDur === 0) totalDur = Math.max(15, Math.ceil((item.estMins || 60) / 15) * 15);
     const domCat = stages.length > 0 ? tlStageToCat(stages[0]) : 'other';
     return { item, rec, stages, stageTimings, totalDur, subSteps, domCat };
-  }).sort((a, b) => b.totalDur - a.totalDur);
+  }); // keep Bake Board priority order — no duration sort
 
   if (_tlCrew && _tlCrew.length > 0) {
-    // ── CREW MODE: respect baker assignment, greedy fallback ──
-    const loads = _tlCrew.map(c => ({ crewId: c.id, totalMins: 0, cursor: c.startMins || startMins }));
-    itemData.forEach(({ item, stageTimings, totalDur, subSteps, domCat }) => {
-      // Honour primaryBaker / secondaryBaker if that person is on the crew today
+    // ── CREW MODE: assign items to bakers, then interleave by handsFree wait windows ──
+    const loads = _tlCrew.map(c => ({
+      crewId: c.id, totalMins: 0,
+      bakerStart: c.startMins || startMins, queue: []
+    }));
+
+    // Pass 1: assign each item to a baker (primary → secondary → least loaded)
+    itemData.forEach(datum => {
       const target =
-        (item.primaryBaker   && loads.find(l => l.crewId === item.primaryBaker))   ||
-        (item.secondaryBaker && loads.find(l => l.crewId === item.secondaryBaker)) ||
+        (datum.item.primaryBaker   && loads.find(l => l.crewId === datum.item.primaryBaker))   ||
+        (datum.item.secondaryBaker && loads.find(l => l.crewId === datum.item.secondaryBaker)) ||
         loads.reduce((min, l) => l.totalMins < min.totalMins ? l : min);
-      const cursor = target.cursor;
-      const srcId = 'vb' + Date.now() + '_' + Math.random().toString(36).slice(2,5);
-      newBlocks.push({
-        id:           srcId,
-        rowId:        target.crewId,
-        startMins:    cursor,
-        durationMins: totalDur,
-        label:        item.name + (item.qty ? ' · ' + item.qty : ''),
-        notes:        item.note || '',
-        cat:          domCat,
-        boardItemRef: item.name,
-        subSteps:     subSteps.length > 0 ? subSteps : undefined,
-      });
-      stageTimings.forEach(({ stage, offset, dur }) => {
-        if (!stage.equipment) return;
+      target.queue.push(datum);
+      target.totalMins += datum.totalDur + 15;
+    });
+
+    // Pass 2: schedule each baker's queue — start each item at the first
+    // handsFree wait window (≥15 min) of the previous item, or sequentially if none
+    loads.forEach(load => {
+      const scheduled = []; // {itemStart, totalDur, stageTimings}
+
+      load.queue.forEach(({ item, stageTimings, totalDur, subSteps, domCat }, idx) => {
+        let itemStart;
+        if (idx === 0 || scheduled.length === 0) {
+          itemStart = load.bakerStart;
+        } else {
+          const prev = scheduled[scheduled.length - 1];
+          itemStart = prev.itemStart + prev.totalDur + 15; // sequential fallback
+          // Find first handsFree wait window in prev item that is long enough
+          for (const { stage, offset } of prev.stageTimings) {
+            const activeDur = Math.max(15, Math.ceil((stage.activeMins || 15) / 15) * 15);
+            const waitDur   = stage.waitMins ? Math.ceil(stage.waitMins / 15) * 15 : 0;
+            if (stage.handsFree !== false && waitDur >= 15) {
+              const candidate = prev.itemStart + offset + activeDur;
+              if (candidate < itemStart) { itemStart = candidate; }
+              break; // use first qualifying window
+            }
+          }
+        }
+
+        scheduled.push({ itemStart, totalDur, stageTimings });
+
+        const srcId = 'vb' + Date.now() + '_' + Math.random().toString(36).slice(2,5);
         newBlocks.push({
-          id:           'vbeq' + Date.now() + '_' + Math.random().toString(36).slice(2,5),
-          rowId:        stage.equipment,
-          startMins:    cursor + offset,
-          durationMins: dur,
-          label:        item.name + ' — ' + stage.name,
-          notes:        '(equipment mirror)',
+          id:           srcId,
+          rowId:        load.crewId,
+          startMins:    itemStart,
+          durationMins: totalDur,
+          label:        item.name + (item.qty ? ' · ' + item.qty : ''),
+          notes:        item.note || '',
           cat:          domCat,
-          eqMirror:     true,
-          srcBlockId:   srcId,
+          boardItemRef: item.name,
+          subSteps:     subSteps.length > 0 ? subSteps : undefined,
         });
+        stageTimings.forEach(({ stage, offset, dur }) => {
+          if (!stage.equipment) return;
+          newBlocks.push({
+            id:           'vbeq' + Date.now() + '_' + Math.random().toString(36).slice(2,5),
+            rowId:        stage.equipment,
+            startMins:    itemStart + offset,
+            durationMins: dur,
+            label:        item.name + ' — ' + stage.name,
+            notes:        '(equipment mirror)',
+            cat:          domCat,
+            eqMirror:     true,
+            srcBlockId:   srcId,
+          });
+        });
+        generated++;
       });
-      target.totalMins += totalDur + 15;
-      target.cursor     = cursor + totalDur + 15;
-      generated++;
     });
 
   } else {
@@ -32769,6 +32824,7 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.01': ['🔀 Concurrent task scheduling via handsFree wait windows: (1) migration marks all recipe stages with waitMins ≥ 10 as handsFree:true; (2) "From Board" now schedules each baker\'s items in Bake Board priority order and starts each subsequent item at the first handsFree wait window of the previous item (≥15 min), creating automatic concurrent cascades; (3) Recipe Library stage editor shows "Baker free during wait" checkbox on any stage with a wait time — uncheck to mark stages that need active monitoring (e.g. boiling).'],
   '2.6.00': ['🔗 Recipe → Schedule linking activated — (1) one-time migration injects equipment IDs (mixer/deck/bench/proofer/walkin/conv1) into all existing recipe stages in localStorage; (2) "From Board" now generates equipment mirror blocks on Mixer, Bench, Deck Oven etc. rows for every stage with an equipment assignment; (3) mirrors store srcBlockId back to their source block for render linkage; (4) added name-based recipe lookup fallback so items without a dtRecipeId chain still resolve to their recipe by name match.'],
   '2.5.99': ['✨ Live Task List panel — collapsible panel below the Schedule Gantt shows all tasks per baker sorted by time, including blocks outside the current view window (flagged "outside view" or "extends past view"); double-click any row to open the edit modal; checkbox column live-syncs with the Gantt; open/closed state persists to localStorage.'],
   '2.5.98': ['🐛 Fix Schedule page bleeding through on other tabs — inline display:flex on page-timeline overrode the .page{display:none} CSS rule, keeping the Schedule toolbar visible even after navigating away; fixed by moving display:flex into a CSS rule for #page-timeline.active; same fix applied to page-displaystock.'],
