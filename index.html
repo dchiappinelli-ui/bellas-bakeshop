@@ -4172,7 +4172,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.5.95';
+const APP_VERSION      = '2.5.96';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -15146,10 +15146,14 @@ function tlGenerateFromBoard() {
   }).sort((a, b) => b.totalDur - a.totalDur);
 
   if (_tlCrew && _tlCrew.length > 0) {
-    // ── CREW MODE: greedy time-balance distribution ──────────
+    // ── CREW MODE: respect baker assignment, greedy fallback ──
     const loads = _tlCrew.map(c => ({ crewId: c.id, totalMins: 0, cursor: c.startMins || startMins }));
     itemData.forEach(({ item, stageTimings, totalDur, subSteps, domCat }) => {
-      const target = loads.reduce((min, l) => l.totalMins < min.totalMins ? l : min);
+      // Honour primaryBaker / secondaryBaker if that person is on the crew today
+      const target =
+        (item.primaryBaker   && loads.find(l => l.crewId === item.primaryBaker))   ||
+        (item.secondaryBaker && loads.find(l => l.crewId === item.secondaryBaker)) ||
+        loads.reduce((min, l) => l.totalMins < min.totalMins ? l : min);
       const cursor = target.cursor;
       newBlocks.push({
         id:           'vb' + Date.now() + '_' + Math.random().toString(36).slice(2,5),
@@ -32539,6 +32543,7 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.5.96': ['🐛 Schedule Builder — "From Board" now respects baker assignments. When a Bake Board item has a Primary Baker assigned, it goes into that person\'s lane (if they\'re in today\'s crew). Falls back to Secondary Baker, then greedy time-balance if neither is on the crew.'],
   '2.5.95': ['📦 Bake Board — channel orders now auto-populate to every day column. Any channel with standing orders on a given day shows a purple "Channel Orders" card at the top of that day\'s column. Double-click the card to see the full order: each product, quantity, and unit count for that day. All channels, all days — always live from channel data.'],
   '2.5.94': ['🎨 Schedule Builder — three visual improvements: (1) Cascading concurrent blocks — overlapping tasks in the same lane now stack vertically into sub-tracks instead of rendering on top of each other, so concurrent work is instantly visible; lane height auto-expands to fit. (2) Category color shading — multiple blocks of the same category in a lane use progressively darker shades of the category color, making each task visually distinct. (3) Resizable rows — hover the bottom edge of any baker/equipment row label and drag to resize; double-click to reset.'],
   '2.5.93': ['👥 Schedule Builder — crew-per-day system. A "Who\'s on:" strip above the timeline lets you pick 1–4 staff members for the day (persisted per date under bk_vis_crew_YYYY-MM-DD). Each person becomes a lane with their own shift window (editable inline). "From Board" now distributes items across crew members by greedy time-balance (longest items assigned first to whoever has least total time), with equipment mirrors per stage as before. Falls back to role-slot lanes if no crew is set.'],
