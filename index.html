@@ -2331,8 +2331,8 @@ document.addEventListener('DOMContentLoaded', function() {
         style="width:100%;font-size:16px;padding:12px 14px;border:2px solid #ccc;
           border-radius:4px;box-sizing:border-box;margin-bottom:18px">
       <label style="display:block;font-size:12px;font-weight:800;text-transform:uppercase;
-        letter-spacing:1px;color:#777;margin-bottom:8px">Dough Timer Recipe
-        <span style="font-weight:400;text-transform:none;letter-spacing:0">(optional — links to ⏱ timer)</span></label>
+        letter-spacing:1px;color:#777;margin-bottom:8px">Recipe Library Link
+        <span style="font-weight:400;text-transform:none;letter-spacing:0">(optional — links to stages, equipment &amp; schedule builder)</span></label>
       <select id="wp-item-dt-recipe"
         style="width:100%;font-size:15px;padding:11px 14px;border:2px solid #ccc;
           border-radius:4px;box-sizing:border-box;margin-bottom:18px;background:#fff;color:#333">
@@ -4191,7 +4191,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.02';
+const APP_VERSION      = '2.6.03';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -15372,8 +15372,11 @@ function tlFindLaneForBaker(bakerName) {
 }
 
 function tlRecipeForBoardItem(item) {
-  // 1) DoughTimer chain: item.dtRecipeId → dtRecipe._sourceRecipeId → main recipe
   if (item.dtRecipeId) {
+    // 1a) Direct main recipe match (new path: selected via Recipe Library dropdown)
+    const direct = recipes.find(r => String(r.id) === String(item.dtRecipeId));
+    if (direct) return direct;
+    // 1b) Legacy DoughTimer chain: dtRecipeId = 'dr_N' → dtRecipe._sourceRecipeId → main recipe
     const dtRecipes = dtGetRecipes ? dtGetRecipes() : (JSON.parse(localStorage.getItem('bk_dt_recipes') || '[]'));
     const dtRec = dtRecipes.find(dr => dr.id === item.dtRecipeId);
     if (dtRec?._sourceRecipeId) {
@@ -24904,12 +24907,14 @@ function wpOpenItemModal(day, itemId) {
   document.getElementById('wp-item-qty').value   = item?.qty   || '';
   document.getElementById('wp-item-note').value  = item?.note  || '';
   document.getElementById('wp-item-delete-btn').style.display = item ? '' : 'none';
-  // Populate Dough Timer recipe dropdown
+  // Populate recipe link dropdown from main Recipe Library
   const dtSel = document.getElementById('wp-item-dt-recipe');
   if (dtSel) {
-    const recipes = dtGetRecipes();
+    const currentVal = item?.dtRecipeId ?? '';
     dtSel.innerHTML = '<option value="">— Not linked —</option>' +
-      recipes.map(r => `<option value="${r.id}"${item?.dtRecipeId===r.id?' selected':''}>${r.name}</option>`).join('');
+      recipes.filter(r => r.active !== false).sort((a,b) => (a.name||'').localeCompare(b.name||'')).map(r =>
+        `<option value="${r.id}"${String(currentVal)===String(r.id)?' selected':''}>${r.name}</option>`
+      ).join('');
   }
   _wpEditCategory = item?.category || null;
   _wpEditPhase    = item?.phase    || null;
@@ -32935,6 +32940,7 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.03': ['🔗 Bake Board recipe link now shows full Recipe Library (not just DoughTimer recipes): any recipe can be linked to any board item; "From Board" resolves it instantly to stages + equipment; backward-compatible — existing DoughTimer-linked items still work.'],
   '2.6.02': ['📋 Task List panel overhauled: Timeline view (default) shows all stages across all bakers merged in chronological order — baker name prefix, equipment badge [Mixer], ⟳ hands-free indicator, time + active/wait duration per stage; By Task toggle shows stages grouped under each baker with expansion; both views have per-stage checkboxes; toggle persists via localStorage.'],
   '2.6.01': ['🔀 Concurrent task scheduling via handsFree wait windows: (1) migration marks all recipe stages with waitMins ≥ 10 as handsFree:true; (2) "From Board" now schedules each baker\'s items in Bake Board priority order and starts each subsequent item at the first handsFree wait window of the previous item (≥15 min), creating automatic concurrent cascades; (3) Recipe Library stage editor shows "Baker free during wait" checkbox on any stage with a wait time — uncheck to mark stages that need active monitoring (e.g. boiling).'],
   '2.6.00': ['🔗 Recipe → Schedule linking activated — (1) one-time migration injects equipment IDs (mixer/deck/bench/proofer/walkin/conv1) into all existing recipe stages in localStorage; (2) "From Board" now generates equipment mirror blocks on Mixer, Bench, Deck Oven etc. rows for every stage with an equipment assignment; (3) mirrors store srcBlockId back to their source block for render linkage; (4) added name-based recipe lookup fallback so items without a dtRecipeId chain still resolve to their recipe by name match.'],
