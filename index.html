@@ -2811,12 +2811,15 @@ document.addEventListener('DOMContentLoaded', function() {
       <label style="display:block;font-size:11px;font-weight:700;text-transform:uppercase;color:#9aa0b0;margin-bottom:4px">Category</label>
       <div id="tl-m-palette" style="display:flex;gap:6px;flex-wrap:wrap"></div>
     </div>
-    <div style="margin-bottom:18px">
+    <div style="margin-bottom:12px">
       <label style="display:block;font-size:11px;font-weight:700;text-transform:uppercase;color:#9aa0b0;margin-bottom:4px">Notes</label>
       <input id="tl-m-notes" type="text" class="form-input" placeholder="Optional">
     </div>
-    <div style="display:flex;gap:8px;align-items:center">
+    <!-- Break conflict warning + split -->
+    <div id="tl-m-break-warn" style="display:none;margin-bottom:12px"></div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
       <button id="tl-m-delete" onclick="tlDeleteBlock()" style="display:none;background:none;border:1px solid #fcc;color:#c44;border-radius:6px;padding:7px 14px;cursor:pointer;font-size:13px;margin-right:auto">Delete</button>
+      <button id="tl-m-dup" onclick="tlDuplicateBlock()" style="display:none;background:none;border:1px solid #bbd;color:#558;border-radius:6px;padding:7px 14px;cursor:pointer;font-size:13px">⧉ Duplicate</button>
       <button onclick="tlCloseModal()" class="btn btn-ghost">Cancel</button>
       <button onclick="tlSaveBlock()" class="btn btn-primary">Save</button>
     </div>
@@ -4231,7 +4234,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.06';
+const APP_VERSION      = '2.6.08';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -14414,18 +14417,57 @@ function tlUpdateCrew(idx, field, valStr) {
   tlSaveCrew();
 }
 
+function tlUpdateCrewBreak(idx, field, val) {
+  if (!_tlCrew[idx]) return;
+  if (field === 'breakStart') {
+    if (!val) { _tlCrew[idx].breakStart = null; }
+    else { const p = val.split(':'); _tlCrew[idx].breakStart = parseInt(p[0]) * 60 + parseInt(p[1] || 0); }
+  } else {
+    _tlCrew[idx][field] = parseInt(val) || 0;
+  }
+  tlSaveCrew();
+  tlSyncBreakBlocks();
+  saveVisBlocks();
+  renderTimeline();
+}
+
+function tlSyncBreakBlocks() {
+  visBlocks = visBlocks.filter(b => !b.autoBreak);
+  _tlCrew.forEach(c => {
+    if (c.breakStart != null && (c.breakDur || 0) > 0) {
+      visBlocks.push({
+        id: 'tlbreak_' + c.id, rowId: c.id,
+        startMins: c.breakStart, durationMins: c.breakDur,
+        label: 'BREAK', notes: '', cat: 'other', autoBreak: true
+      });
+    }
+  });
+}
+
 function tlRenderCrewStrip() {
   const el = document.getElementById('tl-crew-strip');
   if (!el) return;
   const chips = _tlCrew.map((c, i) => {
     const col = c.color || '#5a8fc4';
-    return `<div style="display:inline-flex;align-items:center;gap:5px;background:${col}22;border:1.5px solid ${col}66;border-radius:20px;padding:3px 10px;font-size:12px">
+    const brkTimeVal = c.breakStart != null ? tlMinsToTime(c.breakStart) : '';
+    const brkDurVal  = c.breakDur || '';
+    const brkStyle   = brkTimeVal ? 'color:#c47a20;font-weight:600' : 'color:#bbb';
+    return `<div style="display:inline-flex;align-items:center;gap:4px;background:${col}22;border:1.5px solid ${col}66;border-radius:20px;padding:3px 10px;font-size:12px;flex-wrap:nowrap">
       <span style="font-weight:600;color:${col};white-space:nowrap">${c.name}</span>
       <input type="time" value="${tlMinsToTime(c.startMins)}" onchange="tlUpdateCrew(${i},'startMins',this.value)"
         style="font-size:11px;border:none;background:transparent;width:68px;color:#666;padding:0;cursor:pointer">
       <span style="color:#ccc;font-size:10px">–</span>
       <input type="time" value="${tlMinsToTime(c.endMins)}" onchange="tlUpdateCrew(${i},'endMins',this.value)"
         style="font-size:11px;border:none;background:transparent;width:68px;color:#666;padding:0;cursor:pointer">
+      <span style="color:#ddd;font-size:10px;margin:0 2px">|</span>
+      <span style="font-size:10px;${brkStyle}" title="Break start time">🛑</span>
+      <input type="time" value="${brkTimeVal}" onchange="tlUpdateCrewBreak(${i},'breakStart',this.value)"
+        title="Break start (leave blank for no break)"
+        style="font-size:11px;border:none;background:transparent;width:68px;${brkStyle};padding:0;cursor:pointer">
+      <input type="number" value="${brkDurVal}" min="5" step="5" placeholder="min"
+        onchange="tlUpdateCrewBreak(${i},'breakDur',this.value)"
+        title="Break duration (minutes)"
+        style="font-size:11px;border:1px solid #dde;border-radius:3px;background:transparent;width:40px;${brkStyle};padding:1px 4px;cursor:pointer">
       <button onclick="tlRemoveCrew(${i})" style="background:none;border:none;cursor:pointer;color:#bbb;font-size:15px;line-height:1;padding:0 1px;margin-left:2px" title="Remove">\xd7</button>
     </div>`;
   }).join('');
@@ -14492,6 +14534,7 @@ function tlCatShade(hex, idx) {
 
 function renderTimeline() {
   const grid = document.getElementById('tl-grid');
+  tlSyncBreakBlocks();
   tlRenderCrewStrip();
   if (!grid) return;
 
@@ -14575,6 +14618,18 @@ function renderTimeline() {
     const catCount = {};
     blocks.forEach(b => {
       if (b.startMins >= endMins || b.startMins + b.durationMins <= startMins) return;
+      if (b.autoBreak) {
+        const bx = Math.max(0, (b.startMins - startMins) * TL_PX_PER_MIN);
+        const bw = Math.max(4, b.durationMins * TL_PX_PER_MIN - 2);
+        rightHtml += `<div onclick="event.stopPropagation()" title="Break — set time on the crew strip above"
+            style="position:absolute;left:${bx}px;top:3px;width:${bw}px;bottom:3px;
+                   background:repeating-linear-gradient(-45deg,#dde0e8,#dde0e8 4px,#f0f2f5 4px,#f0f2f5 8px);
+                   border:1.5px solid #bfc5d2;border-radius:5px;cursor:default;
+                   display:flex;align-items:center;justify-content:center;overflow:hidden">
+          ${bw > 55 ? `<span style="font-size:10px;font-weight:700;color:#8a93a8;text-shadow:0 1px 2px rgba(255,255,255,0.8)">🛑 BREAK</span>` : ''}
+        </div>`;
+        return;
+      }
       const cat      = tlCat(b.cat);
       const done     = tlChecked.has(b.id);
       const isMirror = !!b.eqMirror;
@@ -14966,6 +15021,10 @@ function tlOpenAdd(rowId, startMins) {
   document.getElementById('tl-m-dur').value   = 30;
   document.getElementById('tl-m-notes').value = '';
   document.getElementById('tl-m-delete').style.display = 'none';
+  const dupBtnAdd = document.getElementById('tl-m-dup');
+  if (dupBtnAdd) dupBtnAdd.style.display = 'none';
+  const warnAdd = document.getElementById('tl-m-break-warn');
+  if (warnAdd) warnAdd.style.display = 'none';
   tlInitEqDropdown('');
   tlRenderPalette('tl-m-palette', true);
   tlShowModal();
@@ -14974,6 +15033,7 @@ function tlOpenAdd(rowId, startMins) {
 function tlOpenEdit(id) {
   const b = visBlocks.find(b => b.id === id);
   if (!b) return;
+  if (b.autoBreak) return; // managed by crew strip — not directly editable
   // Don't open editor on equipment mirror blocks — edit the source instead
   if (b.eqMirror) {
     const src = visBlocks.find(x => x.eqMirrorId === b.id);
@@ -14986,6 +15046,8 @@ function tlOpenEdit(id) {
   document.getElementById('tl-m-dur').value   = b.durationMins;
   document.getElementById('tl-m-notes').value = b.notes || '';
   document.getElementById('tl-m-delete').style.display = '';
+  const dupBtn = document.getElementById('tl-m-dup');
+  if (dupBtn) dupBtn.style.display = '';
   // Pre-select equipment from existing mirror
   const mirrorEqRowId = b.eqMirrorId
     ? (visBlocks.find(x => x.id === b.eqMirrorId)?.rowId || '')
@@ -14994,6 +15056,7 @@ function tlOpenEdit(id) {
   tlRenderPalette('tl-m-palette', false);
   _tlSelectedCat = b.cat || 'other';
   tlSelectCat(_tlSelectedCat, 'tl-m-palette');
+  tlRenderBreakWarning(b);
   tlShowModal();
 }
 
@@ -15069,6 +15132,110 @@ function tlDeleteBlock() {
   // Also delete equipment mirror if linked
   if (b?.eqMirrorId) visBlocks = visBlocks.filter(x => x.id !== b.eqMirrorId);
   visBlocks = visBlocks.filter(x => x.id !== _tlEditing);
+  saveVisBlocks();
+  tlCloseModal();
+  renderTimeline();
+}
+
+function tlDuplicateBlock() {
+  if (!_tlEditing) return;
+  const b = visBlocks.find(x => x.id === _tlEditing);
+  if (!b) return;
+  const newId = 'vb' + Date.now();
+  const clone = { ...b, id: newId, startMins: b.startMins + b.durationMins };
+  delete clone.eqMirrorId;
+  if (b.eqMirrorId) {
+    const srcMirror = visBlocks.find(x => x.id === b.eqMirrorId);
+    if (srcMirror) {
+      const mid = 'vbeq' + (Date.now() + 1);
+      visBlocks.push({ ...srcMirror, id: mid, startMins: clone.startMins });
+      clone.eqMirrorId = mid;
+    }
+  }
+  visBlocks.push(clone);
+  saveVisBlocks();
+  tlCloseModal();
+  renderTimeline();
+}
+
+function tlDetectBreakConflict(block) {
+  const taskEnd = block.startMins + block.durationMins;
+  return visBlocks.find(b =>
+    b.id !== block.id &&
+    b.rowId === block.rowId &&
+    b.label.trim().toUpperCase().includes('BREAK') &&
+    b.startMins < taskEnd &&
+    (b.startMins + b.durationMins) > block.startMins
+  ) || null;
+}
+
+function tlRenderBreakWarning(block) {
+  const warnEl = document.getElementById('tl-m-break-warn');
+  if (!warnEl) return;
+  if (!block) { warnEl.style.display = 'none'; return; }
+  const breakBlock = tlDetectBreakConflict(block);
+  if (!breakBlock) { warnEl.style.display = 'none'; return; }
+  const baker = _tlCrew.find(c => c.id === block.rowId);
+  const bStart = tlTimeLbl(breakBlock.startMins);
+  const bEnd   = tlTimeLbl(breakBlock.startMins + breakBlock.durationMins);
+  const others = _tlCrew.filter(c => c.id !== block.rowId);
+  const opts = others.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+  warnEl.style.display = '';
+  warnEl.innerHTML = `<div style="background:#fff8e6;border:1px solid #e8c84a;border-radius:6px;padding:10px 12px">
+    <div style="font-size:12px;font-weight:700;color:#7a5a00;margin-bottom:5px">⚠️ Break conflict — ${baker?.name || 'Baker'} is on break ${bStart}–${bEnd}</div>
+    <div style="font-size:11px;color:#7a5a00;margin-bottom:8px">Split task at break and hand off the remainder:</div>
+    <div style="display:flex;gap:7px;align-items:center">
+      <select id="tl-handoff-baker" style="flex:1;padding:7px 9px;border:1px solid #ccc;border-radius:5px;font-size:13px;background:#fff">
+        <option value="">— Hand off to —</option>
+        ${opts}
+      </select>
+      <button type="button" onclick="tlSplitAtBreak()"
+        style="padding:7px 13px;background:#1e2230;color:#fff;border:none;border-radius:5px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap">
+        ✂️ Split
+      </button>
+    </div>
+  </div>`;
+}
+
+function tlSplitAtBreak() {
+  if (!_tlEditing) return;
+  const handoffId = document.getElementById('tl-handoff-baker')?.value;
+  if (!handoffId) { alert('Pick a baker to hand the remainder off to.'); return; }
+  const b = visBlocks.find(x => x.id === _tlEditing);
+  if (!b) return;
+  const breakBlock = tlDetectBreakConflict(b);
+  if (!breakBlock) return;
+  const breakStart = breakBlock.startMins;
+  const breakEnd   = breakBlock.startMins + breakBlock.durationMins;
+  const taskEnd    = b.startMins + b.durationMins;
+  const preDur  = breakStart - b.startMins;
+  const postDur = taskEnd - breakEnd;
+  if (preDur < 5)  { alert('Not enough time before the break to split (need at least 5 min).'); return; }
+  if (postDur < 5) { alert('Not enough time after the break to hand off (need at least 5 min).'); return; }
+  // Shorten original
+  b.durationMins = preDur;
+  if (b.eqMirrorId) {
+    const m = visBlocks.find(x => x.id === b.eqMirrorId);
+    if (m) m.durationMins = preDur;
+  }
+  // Create handoff block on new baker's row
+  const bakerName = _tlCrew.find(c => c.id === b.rowId)?.name || '';
+  const newId = 'vb' + Date.now();
+  const postBlock = {
+    id: newId, rowId: handoffId,
+    startMins: breakEnd, durationMins: postDur,
+    label: b.label, notes: `Handoff from ${bakerName}`.trim(),
+    cat: b.cat
+  };
+  if (b.eqMirrorId) {
+    const srcMirror = visBlocks.find(x => x.id === b.eqMirrorId);
+    if (srcMirror) {
+      const mid = 'vbeq' + (Date.now() + 1);
+      visBlocks.push({ ...srcMirror, id: mid, startMins: breakEnd, durationMins: postDur });
+      postBlock.eqMirrorId = mid;
+    }
+  }
+  visBlocks.push(postBlock);
   saveVisBlocks();
   tlCloseModal();
   renderTimeline();
@@ -33154,6 +33321,8 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.08': ['🛑 Gantt — Crew Break Management (Option A): each baker chip on the Who\'s On strip now has a break start time input and duration (minutes) field. Setting these auto-renders a striped BREAK block on that baker\'s Gantt row every day — no manual block creation needed. The Split at Break feature picks up these blocks automatically. Clicking the break block does nothing (managed via the crew strip). Clear the time field to remove a baker\'s break.'],
+  '2.6.07': ['✂️ Gantt — Split at Break: opening Edit Task on a block that overlaps a BREAK block on the same baker row now shows a yellow warning with a "Hand off to" baker dropdown and ✂️ Split button; splits the task at the break start, shortens the original, creates a handoff block on the receiving baker\'s row post-break with a "Handoff from X" note; equipment mirrors split too. ⧉ Duplicate button on Edit Task clones the block back-to-back on the same row (and mirrors it if equipment was assigned).'],
   '2.6.06': ['🔍 Bake Board Add Item — recipe-first workflow: type-ahead search at top picks a recipe and auto-fills name (editable), est. time, production phase (inferred from equipment), and recipe link. Manual recipe link section only shows for custom items. Est. time now has a custom minutes field alongside the preset chips, allowing one-off overrides (e.g. Holiday Macaron = standard recipe + extra decorating time). Phase auto-inferred: oven → Bake, mixer → Make Dough, bench/proofer → Shape & Form.'],
   '2.6.05': ['📦 Edit Ingredient modal — added Stock Par Level field (qty + unit); reads existing par from Supply Board data on open, saves back to both ingredient definition and supply board on save so Order Soon/Now thresholds update immediately. Distinct from production par for finished goods.'],
   '2.6.04': ['🐛 Receive Delivery — fixed: items received via manual match (or any match) no longer snap back to Order Now immediately after save; root cause was sbEvalAutoStatus running post-receipt and overriding in_stock to order_now when qty < 50% of par; auto-eval now only runs as stock is consumed, not on receipt.'],
