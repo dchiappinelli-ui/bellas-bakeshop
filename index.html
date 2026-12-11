@@ -2308,6 +2308,23 @@ document.addEventListener('DOMContentLoaded', function() {
         style="background:none;border:none;color:rgba(255,255,255,0.5);font-size:26px;cursor:pointer;line-height:1">✕</button>
     </div>
     <div style="padding:28px;overflow-y:auto;-webkit-overflow-scrolling:touch">
+      <!-- Recipe type-ahead (primary selection) -->
+      <label style="display:block;font-size:12px;font-weight:800;text-transform:uppercase;
+        letter-spacing:1px;color:#777;margin-bottom:8px">Recipe Library
+        <span style="font-weight:400;text-transform:none;letter-spacing:0">(pick to auto-fill)</span></label>
+      <div style="position:relative;margin-bottom:6px">
+        <input type="text" id="wp-recipe-search" placeholder="Search recipes…"
+          oninput="wpRecipeSearch(this.value)"
+          onkeydown="if(event.key==='Escape'){document.getElementById('wp-recipe-dropdown').style.display='none'}"
+          style="width:100%;font-size:16px;padding:12px 14px;border:2px solid #ccc;
+            border-radius:4px;box-sizing:border-box;background:#f9f9f9">
+        <div id="wp-recipe-dropdown"
+          style="display:none;position:absolute;top:100%;left:0;right:0;background:#fff;
+            border:2px solid #3a6adf;border-top:none;border-radius:0 0 6px 6px;
+            max-height:220px;overflow-y:auto;z-index:200;box-shadow:0 8px 24px rgba(0,0,0,0.15)"></div>
+      </div>
+      <div id="wp-recipe-selected" style="display:none;margin-bottom:14px"></div>
+      <div style="text-align:center;font-size:11px;color:#bbb;margin-bottom:14px;font-weight:700;letter-spacing:1px">— OR CUSTOM ITEM —</div>
       <label style="display:block;font-size:12px;font-weight:800;text-transform:uppercase;
         letter-spacing:1px;color:#777;margin-bottom:8px">Item / Recipe Name *</label>
       <input type="text" id="wp-item-name" placeholder="e.g. Sourdough, Croissants, Muffins…"
@@ -2323,21 +2340,31 @@ document.addEventListener('DOMContentLoaded', function() {
       <label style="display:block;font-size:12px;font-weight:800;text-transform:uppercase;
         letter-spacing:1px;color:#777;margin-bottom:8px">Est. Time
         <span style="font-weight:400;text-transform:none;letter-spacing:0">(optional — used for daily workload total)</span></label>
-      <div id="wp-estmins-picker" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px"></div>
+      <div id="wp-estmins-picker" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px"></div>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:18px">
+        <span style="font-size:11px;color:#aaa;font-weight:700">or</span>
+        <input type="number" id="wp-estmins-custom" min="1" placeholder="custom min"
+          oninput="_wpEditEstMins=null;wpRenderEstMinsPicker()"
+          style="width:110px;font-size:13px;padding:7px 10px;border:2px solid #ddd;
+            border-radius:4px;box-sizing:border-box">
+        <span id="wp-estmins-custom-label" style="font-size:12px;color:#999"></span>
+      </div>
       <label style="display:block;font-size:12px;font-weight:800;text-transform:uppercase;
         letter-spacing:1px;color:#777;margin-bottom:8px">Note <span style="font-weight:400;text-transform:none;letter-spacing:0">(optional)</span></label>
       <input type="text" id="wp-item-note" placeholder="e.g. catering order, gluten-free"
         onkeydown="if(event.key==='Enter')wpSaveItem()"
         style="width:100%;font-size:16px;padding:12px 14px;border:2px solid #ccc;
           border-radius:4px;box-sizing:border-box;margin-bottom:18px">
-      <label style="display:block;font-size:12px;font-weight:800;text-transform:uppercase;
-        letter-spacing:1px;color:#777;margin-bottom:8px">Recipe Library Link
-        <span style="font-weight:400;text-transform:none;letter-spacing:0">(optional — links to stages, equipment &amp; schedule builder)</span></label>
-      <select id="wp-item-dt-recipe"
-        style="width:100%;font-size:15px;padding:11px 14px;border:2px solid #ccc;
-          border-radius:4px;box-sizing:border-box;margin-bottom:18px;background:#fff;color:#333">
-        <option value="">— Not linked —</option>
-      </select>
+      <div id="wp-manual-link-section">
+        <label style="display:block;font-size:12px;font-weight:800;text-transform:uppercase;
+          letter-spacing:1px;color:#777;margin-bottom:8px">Recipe Library Link
+          <span style="font-weight:400;text-transform:none;letter-spacing:0">(optional — links to stages, equipment &amp; schedule builder)</span></label>
+        <select id="wp-item-dt-recipe"
+          style="width:100%;font-size:15px;padding:11px 14px;border:2px solid #ccc;
+            border-radius:4px;box-sizing:border-box;margin-bottom:18px;background:#fff;color:#333">
+          <option value="">— Not linked —</option>
+        </select>
+      </div>
       <label style="display:block;font-size:12px;font-weight:800;text-transform:uppercase;
         letter-spacing:1px;color:#777;margin-bottom:8px">Production Phase
         <span style="font-weight:400;text-transform:none;letter-spacing:0">(optional — controls sort order)</span></label>
@@ -4204,7 +4231,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.05';
+const APP_VERSION      = '2.6.06';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -24920,10 +24947,35 @@ function wpOpenItemModal(day, itemId) {
   document.getElementById('wp-item-qty').value   = item?.qty   || '';
   document.getElementById('wp-item-note').value  = item?.note  || '';
   document.getElementById('wp-item-delete-btn').style.display = item ? '' : 'none';
-  // Populate recipe link dropdown from main Recipe Library
+
+  // Reset recipe type-ahead state
+  _wpLinkedRecipeId = null;
+  const searchEl = document.getElementById('wp-recipe-search');
+  if (searchEl) searchEl.value = '';
+  const ddEl = document.getElementById('wp-recipe-dropdown');
+  if (ddEl) ddEl.style.display = 'none';
+  const customEl = document.getElementById('wp-estmins-custom');
+  if (customEl) customEl.value = '';
+
+  // Determine if item has an existing recipe link
+  const existingRecipeId = item?.dtRecipeId ?? null;
+  const linkedRecipe = existingRecipeId ? recipes.find(r => String(r.id) === String(existingRecipeId)) : null;
+  const manualLinkEl = document.getElementById('wp-manual-link-section');
+  const selectedEl   = document.getElementById('wp-recipe-selected');
+
+  if (linkedRecipe) {
+    _wpLinkedRecipeId = existingRecipeId;
+    wpRenderRecipeSelected(linkedRecipe);
+    if (manualLinkEl) manualLinkEl.style.display = 'none';
+  } else {
+    if (selectedEl)   selectedEl.style.display = 'none';
+    if (manualLinkEl) manualLinkEl.style.display = '';
+  }
+
+  // Populate recipe link dropdown (for manual-link mode)
   const dtSel = document.getElementById('wp-item-dt-recipe');
   if (dtSel) {
-    const currentVal = item?.dtRecipeId ?? '';
+    const currentVal = existingRecipeId ?? '';
     dtSel.innerHTML = '<option value="">— Not linked —</option>' +
       recipes.filter(r => r.active !== false).sort((a,b) => (a.name||'').localeCompare(b.name||'')).map(r =>
         `<option value="${r.id}"${String(currentVal)===String(r.id)?' selected':''}>${r.name}</option>`
@@ -24962,8 +25014,14 @@ function wpOpenItemModal(day, itemId) {
           touch-action:manipulation">${c.label}</button>`
     ).join('');
   }
-  // Populate est. time picker
-  _wpEditEstMins = item?.estMins || null;
+  // Populate est. time picker — chip or custom
+  _wpEditEstMins = null;
+  const isChipTime = WP_TIME_CHIPS.some(c => c.mins === item?.estMins);
+  if (isChipTime) {
+    _wpEditEstMins = item.estMins;
+  } else if (item?.estMins && customEl) {
+    customEl.value = item.estMins;
+  }
   wpRenderEstMinsPicker();
   // Populate recurring day picker
   _wpEditRecurringDays = isRecurring ? [...(item?.days || [])] : [];
@@ -24971,13 +25029,23 @@ function wpOpenItemModal(day, itemId) {
 
   document.getElementById('wp-item-modal').style.display = 'flex';
   document.body.style.overflow = 'hidden';
-  setTimeout(() => document.getElementById('wp-item-name').focus(), 80);
+  // Dismiss recipe dropdown on outside click
+  setTimeout(() => {
+    const focusEl = _wpLinkedRecipeId
+      ? document.getElementById('wp-item-name')
+      : document.getElementById('wp-recipe-search');
+    if (focusEl) focusEl.focus();
+  }, 80);
 }
 function wpCloseItemModal() {
   document.getElementById('wp-item-modal').style.display = 'none';
   document.body.style.overflow = '';
   _wpEditDay = _wpEditItemId = _wpEditCategory = _wpEditPhase = _wpEditRecurringId = _wpEditEstMins = null;
+  _wpLinkedRecipeId = null;
   _wpEditRecurringDays = [];
+  const el = document.getElementById('wp-estmins-custom'); if (el) el.value = '';
+  const se = document.getElementById('wp-recipe-search');  if (se) se.value = '';
+  const dd = document.getElementById('wp-recipe-dropdown'); if (dd) dd.style.display = 'none';
 }
 function wpSelectCat(key) {
   _wpEditCategory = _wpEditCategory === key ? null : key;
@@ -25053,19 +25121,120 @@ const WP_TIME_CHIPS = [
 ];
 function wpSelectEstMins(mins) {
   _wpEditEstMins = _wpEditEstMins === mins ? null : mins;
+  const customEl = document.getElementById('wp-estmins-custom');
+  if (customEl) customEl.value = '';
   wpRenderEstMinsPicker();
 }
 function wpRenderEstMinsPicker() {
   const picker = document.getElementById('wp-estmins-picker');
   if (!picker) return;
+  const customMins = parseInt(document.getElementById('wp-estmins-custom')?.value) || 0;
+  const activeChip = customMins ? null : _wpEditEstMins;
   picker.innerHTML = WP_TIME_CHIPS.map(c =>
     `<button type="button" onclick="wpSelectEstMins(${c.mins})"
       style="padding:8px 13px;border-radius:4px;border:2px solid #777;
-        background:${_wpEditEstMins===c.mins?'#333':'#fff'};
-        color:${_wpEditEstMins===c.mins?'#fff':'#555'};
+        background:${activeChip===c.mins?'#333':'#fff'};
+        color:${activeChip===c.mins?'#fff':'#555'};
         font-size:13px;font-weight:800;cursor:pointer;min-width:44px;
         touch-action:manipulation">${c.label}</button>`
   ).join('');
+  const lbl = document.getElementById('wp-estmins-custom-label');
+  if (lbl) lbl.textContent = customMins ? wpFmtMins(customMins) : '';
+}
+
+let _wpLinkedRecipeId = null;
+
+function wpRecipeTotalMins(recipe) {
+  if (!recipe || !recipe.stages) return null;
+  return recipe.stages.reduce((acc, s) => acc + Math.max(15, s.activeMins || 15) + (s.waitMins || 0), 0);
+}
+
+function wpInferPhase(recipe) {
+  if (!recipe) return null;
+  if (recipe.defaultPhase) return recipe.defaultPhase;
+  const stages = recipe.stages || [];
+  if (stages.some(s => ['deck','conv1','conv2'].includes(s.equipment))) return 'bake';
+  if (stages.some(s => s.equipment === 'mixer')) return 'dough';
+  if (stages.some(s => ['bench','proofer'].includes(s.equipment))) return 'shape';
+  return null;
+}
+
+function wpRecipeSearch(query) {
+  const dd = document.getElementById('wp-recipe-dropdown');
+  if (!dd) return;
+  if (!query.trim()) { dd.style.display = 'none'; return; }
+  const q = query.toLowerCase();
+  const matches = recipes.filter(r => r.active !== false && (r.name||'').toLowerCase().includes(q)).slice(0, 8);
+  if (!matches.length) {
+    dd.innerHTML = '<div style="padding:10px 14px;color:#999;font-size:13px;font-style:italic">No recipes found</div>';
+    dd.style.display = 'block';
+    return;
+  }
+  dd.innerHTML = matches.map(r => {
+    const totalMins = wpRecipeTotalMins(r);
+    const timeStr = totalMins ? ` · <span style="color:#999;font-weight:400">${wpFmtMins(totalMins)}</span>` : '';
+    return `<div onclick="wpSelectRecipeFromSearch(${r.id})"
+      style="padding:11px 14px;border-bottom:1px solid #eee;cursor:pointer;font-size:14px;font-weight:700;line-height:1.3"
+      onmouseover="this.style.background='#f0f4ff'" onmouseout="this.style.background=''">
+      ${r.name}${timeStr}
+    </div>`;
+  }).join('');
+  dd.style.display = 'block';
+}
+
+function wpSelectRecipeFromSearch(recipeId) {
+  const r = recipes.find(x => String(x.id) === String(recipeId));
+  if (!r) return;
+  _wpLinkedRecipeId = recipeId;
+  // Auto-fill name only if currently empty
+  const nameEl = document.getElementById('wp-item-name');
+  if (nameEl && !nameEl.value.trim()) nameEl.value = r.name;
+  // Auto-fill est. time
+  const totalMins = wpRecipeTotalMins(r);
+  if (totalMins) {
+    const snap = WP_TIME_CHIPS.slice().reverse().find(c => c.mins <= totalMins) || WP_TIME_CHIPS[WP_TIME_CHIPS.length - 1];
+    const exact = WP_TIME_CHIPS.find(c => c.mins === totalMins);
+    const customEl = document.getElementById('wp-estmins-custom');
+    if (exact) {
+      _wpEditEstMins = exact.mins;
+      if (customEl) customEl.value = '';
+    } else {
+      _wpEditEstMins = null;
+      if (customEl) customEl.value = totalMins;
+    }
+    wpRenderEstMinsPicker();
+  }
+  // Auto-select phase
+  const phase = wpInferPhase(r);
+  if (phase) wpSelectPhase(phase);
+  // Show recipe chip, hide manual link
+  wpRenderRecipeSelected(r);
+  document.getElementById('wp-manual-link-section').style.display = 'none';
+  // Clear search
+  const searchEl = document.getElementById('wp-recipe-search');
+  if (searchEl) searchEl.value = '';
+  document.getElementById('wp-recipe-dropdown').style.display = 'none';
+  if (nameEl) setTimeout(() => nameEl.focus(), 60);
+}
+
+function wpClearRecipeLink() {
+  _wpLinkedRecipeId = null;
+  const selEl = document.getElementById('wp-recipe-selected');
+  if (selEl) selEl.style.display = 'none';
+  const manEl = document.getElementById('wp-manual-link-section');
+  if (manEl) manEl.style.display = '';
+}
+
+function wpRenderRecipeSelected(r) {
+  const el = document.getElementById('wp-recipe-selected');
+  if (!el) return;
+  el.style.display = '';
+  el.innerHTML = `<div style="display:flex;align-items:center;gap:8px;padding:9px 13px;
+    background:#e8f0ff;border:2px solid #3a6adf;border-radius:4px">
+    <span style="font-size:13px;font-weight:700;color:#1a3a8a;flex:1">🔗 ${r.name}</span>
+    <button type="button" onclick="wpClearRecipeLink()" title="Remove recipe link"
+      style="background:none;border:none;color:#99a;font-size:18px;cursor:pointer;line-height:1;padding:0 2px">✕</button>
+  </div>`;
 }
 function wpFmtMins(totalMins) {
   if (!totalMins) return '';
@@ -25080,10 +25249,14 @@ function wpSaveItem() {
   const note         = (document.getElementById('wp-item-note').value || '').trim();
   const cat          = _wpEditCategory || null;
   const phase        = _wpEditPhase    || null;
-  const dtRecipeId   = document.getElementById('wp-item-dt-recipe')?.value || null;
+  // dtRecipeId: prefer type-ahead selection, else manual dropdown, else null
+  const dtRecipeId   = _wpLinkedRecipeId
+    ? String(_wpLinkedRecipeId)
+    : (document.getElementById('wp-item-dt-recipe')?.value || null);
   const primaryBaker = document.getElementById('wp-item-primary-baker')?.value  || null;
   const secondaryBaker = document.getElementById('wp-item-secondary-baker')?.value || null;
-  const estMins      = _wpEditEstMins || null;
+  const customMins   = parseInt(document.getElementById('wp-estmins-custom')?.value) || 0;
+  const estMins      = customMins || _wpEditEstMins || null;
   const recurDays    = [..._wpEditRecurringDays];
 
   if (_wpEditRecurringId || recurDays.length > 0) {
@@ -32981,6 +33154,7 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.06': ['🔍 Bake Board Add Item — recipe-first workflow: type-ahead search at top picks a recipe and auto-fills name (editable), est. time, production phase (inferred from equipment), and recipe link. Manual recipe link section only shows for custom items. Est. time now has a custom minutes field alongside the preset chips, allowing one-off overrides (e.g. Holiday Macaron = standard recipe + extra decorating time). Phase auto-inferred: oven → Bake, mixer → Make Dough, bench/proofer → Shape & Form.'],
   '2.6.05': ['📦 Edit Ingredient modal — added Stock Par Level field (qty + unit); reads existing par from Supply Board data on open, saves back to both ingredient definition and supply board on save so Order Soon/Now thresholds update immediately. Distinct from production par for finished goods.'],
   '2.6.04': ['🐛 Receive Delivery — fixed: items received via manual match (or any match) no longer snap back to Order Now immediately after save; root cause was sbEvalAutoStatus running post-receipt and overriding in_stock to order_now when qty < 50% of par; auto-eval now only runs as stock is consumed, not on receipt.'],
   '2.6.03': ['🔗 Bake Board recipe link now shows full Recipe Library (not just DoughTimer recipes): any recipe can be linked to any board item; "From Board" resolves it instantly to stages + equipment; backward-compatible — existing DoughTimer-linked items still work.'],
