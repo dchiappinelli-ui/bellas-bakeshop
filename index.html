@@ -3696,6 +3696,19 @@ document.addEventListener('DOMContentLoaded', function() {
           <span>Require expiry on receipt <span style="font-size:11px;color:var(--muted)">(flags expiry as required when scanning deliveries)</span></span>
         </label>
       </div>
+      <!-- Par level -->
+      <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border)">
+        <div class="divider-label">Stock Par Level</div>
+        <div style="margin-top:10px">
+          <div style="font-size:11px;color:var(--muted);margin-bottom:6px">Minimum quantity to keep on hand — Order Soon triggers below par, Order Now below half par</div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <input id="pl-edit-par" type="number" min="0" step="any" placeholder="e.g. 2"
+              class="form-input" style="width:100px;font-size:13px">
+            <input id="pl-edit-par-unit" type="text" placeholder="CS / EA / GAL…"
+              class="form-input" style="width:120px;font-size:13px">
+          </div>
+        </div>
+      </div>
       <!-- Ordering: lead time + supplier contact -->
       <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border)">
         <div class="divider-label">Ordering</div>
@@ -4191,7 +4204,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.03';
+const APP_VERSION      = '2.6.05';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -28749,7 +28762,8 @@ function sbRcvApply() {
           returnRole: sbGetCurrentUser().role,
           returnAt: Date.now(),
         };
-        sbEvalAutoStatus(id, sb);
+        // Do NOT call sbEvalAutoStatus here — a received delivery means in_stock
+        // regardless of qty vs par; auto-eval only runs as stock is consumed
       }
       received++;
       // Record supplier mapping so future deliveries auto-match
@@ -29327,6 +29341,14 @@ function plOpenEdit(id) {
   // Tracking flags
   document.getElementById('pl-edit-track-expiry').checked = !!item.trackExpiry;
 
+  // Par level — read from supply board data (source of truth)
+  var sbData = sbLoad();
+  var sbEntry = sbData[String(id)] || {};
+  var parEl = document.getElementById('pl-edit-par');
+  var parUnitEl = document.getElementById('pl-edit-par-unit');
+  if (parEl) parEl.value = sbEntry.par != null ? sbEntry.par : (item.par || '');
+  if (parUnitEl) parUnitEl.value = sbEntry.onHandUnit || item.parUnit || '';
+
   // Ordering fields
   var ltEl = document.getElementById('pl-edit-lead-time');
   if (ltEl) ltEl.value = item.leadTimeDays || '';
@@ -29407,9 +29429,28 @@ function plSaveEdit() {
   item.supplierPhone  = (document.getElementById('pl-edit-supplier-phone')?.value || '').trim();
   item.updatedAt      = Date.now();
 
+  // Par level — save to both ingredient definition and supply board data
+  var parVal  = document.getElementById('pl-edit-par')?.value;
+  var parUnit = (document.getElementById('pl-edit-par-unit')?.value || '').trim();
+  if (parVal !== '' && parVal != null) {
+    item.par     = parseFloat(parVal);
+    item.parUnit = parUnit;
+    var sbData = sbLoad();
+    var sbKey  = String(_plEditId);
+    if (!sbData[sbKey]) sbData[sbKey] = {};
+    sbData[sbKey].par = parVal;
+    if (parUnit) sbData[sbKey].onHandUnit = parUnit;
+    sbEvalAutoStatus(sbKey, sbData);
+    sbSave(sbData);
+  } else {
+    delete item.par;
+    delete item.parUnit;
+  }
+
   plSave(all);
   plCloseEdit();
   renderPriceLib();
+  renderSupplyBoard();
 }
 
 function plCloseEdit() {
@@ -32940,6 +32981,8 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.05': ['📦 Edit Ingredient modal — added Stock Par Level field (qty + unit); reads existing par from Supply Board data on open, saves back to both ingredient definition and supply board on save so Order Soon/Now thresholds update immediately. Distinct from production par for finished goods.'],
+  '2.6.04': ['🐛 Receive Delivery — fixed: items received via manual match (or any match) no longer snap back to Order Now immediately after save; root cause was sbEvalAutoStatus running post-receipt and overriding in_stock to order_now when qty < 50% of par; auto-eval now only runs as stock is consumed, not on receipt.'],
   '2.6.03': ['🔗 Bake Board recipe link now shows full Recipe Library (not just DoughTimer recipes): any recipe can be linked to any board item; "From Board" resolves it instantly to stages + equipment; backward-compatible — existing DoughTimer-linked items still work.'],
   '2.6.02': ['📋 Task List panel overhauled: Timeline view (default) shows all stages across all bakers merged in chronological order — baker name prefix, equipment badge [Mixer], ⟳ hands-free indicator, time + active/wait duration per stage; By Task toggle shows stages grouped under each baker with expansion; both views have per-stage checkboxes; toggle persists via localStorage.'],
   '2.6.01': ['🔀 Concurrent task scheduling via handsFree wait windows: (1) migration marks all recipe stages with waitMins ≥ 10 as handsFree:true; (2) "From Board" now schedules each baker\'s items in Bake Board priority order and starts each subsequent item at the first handsFree wait window of the previous item (≥15 min), creating automatic concurrent cascades; (3) Recipe Library stage editor shows "Baker free during wait" checkbox on any stage with a wait time — uncheck to mark stages that need active monitoring (e.g. boiling).'],
