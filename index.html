@@ -4234,7 +4234,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.08';
+const APP_VERSION      = '2.6.09';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -15949,7 +15949,7 @@ function tlBuildSheetHtml(rows, dateStr, startMins, endMins, title, subtitle) {
   // ── Next-day proofer / pastry setup (Bread & Pastry items only) ───────────
   const BREAD_KW   = ['SOURDOUGH','BAGUETTE','CIABATTA','BRIOCHE','BABKA','FOCACCIA','BAGEL'];
   const PASTRY_KW  = ['CROISSANT','DANISH','CINNAMON BUN','CINNAMON PULL','CROOKIE','PAIN AU'];
-  const nextDate   = new Date((plannerDate || _tlCurrentDate) + 'T12:00:00');
+  const nextDate   = new Date(_tlCurrentDate + 'T12:00:00');
   nextDate.setDate(nextDate.getDate() + 1);
   const DOW_ABBR   = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
   const nextDayAbbr = DOW_ABBR[nextDate.getDay()];
@@ -16041,7 +16041,7 @@ function tlBuildSheetHtml(rows, dateStr, startMins, endMins, title, subtitle) {
 }
 
 function tlPrintSheet(type, rowId) {
-  const d        = new Date(plannerDate + 'T00:00:00');
+  const d        = new Date(_tlCurrentDate + 'T00:00:00');
   const dateStr  = d.toLocaleDateString('en-US', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
   const { startMins, endMins } = tlGetRange();
   const allRows  = tlRows();
@@ -16066,7 +16066,7 @@ function tlPrintSheet(type, rowId) {
 }
 
 function tlPrintAllIndividual() {
-  const d       = new Date(plannerDate + 'T00:00:00');
+  const d       = new Date(_tlCurrentDate + 'T00:00:00');
   const dateStr = d.toLocaleDateString('en-US', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
   const { startMins, endMins } = tlGetRange();
   const staffRows = tlRows().filter(r => r.group === 'STAFF' && visBlocks.some(b => b.rowId === r.id && !b.eqMirror));
@@ -33321,6 +33321,7 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.09': ['🐛 Gantt Print — fixed: EOD Setup "next day" quantities now correctly use the Gantt\'s current date (_tlCurrentDate) instead of the Schedule planner\'s date (plannerDate); when these two dates differ, the setup section was looking up the wrong day\'s channel quantities, causing the printed numbers to not match the channels grid.'],
   '2.6.08': ['🛑 Gantt — Crew Break Management (Option A): each baker chip on the Who\'s On strip now has a break start time input and duration (minutes) field. Setting these auto-renders a striped BREAK block on that baker\'s Gantt row every day — no manual block creation needed. The Split at Break feature picks up these blocks automatically. Clicking the break block does nothing (managed via the crew strip). Clear the time field to remove a baker\'s break.'],
   '2.6.07': ['✂️ Gantt — Split at Break: opening Edit Task on a block that overlaps a BREAK block on the same baker row now shows a yellow warning with a "Hand off to" baker dropdown and ✂️ Split button; splits the task at the break start, shortens the original, creates a handoff block on the receiving baker\'s row post-break with a "Handoff from X" note; equipment mirrors split too. ⧉ Duplicate button on Edit Task clones the block back-to-back on the same row (and mirrors it if equipment was assigned).'],
   '2.6.06': ['🔍 Bake Board Add Item — recipe-first workflow: type-ahead search at top picks a recipe and auto-fills name (editable), est. time, production phase (inferred from equipment), and recipe link. Manual recipe link section only shows for custom items. Est. time now has a custom minutes field alongside the preset chips, allowing one-off overrides (e.g. Holiday Macaron = standard recipe + extra decorating time). Phase auto-inferred: oven → Bake, mixer → Make Dough, bench/proofer → Shape & Form.'],
