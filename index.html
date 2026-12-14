@@ -4248,7 +4248,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.13';
+const APP_VERSION      = '2.6.14';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -18343,7 +18343,7 @@ let _fzMoveSourceId = null, _fzMoveName = null;
 function freezerShowMove(freezerId, name, evt) {
   if (evt) evt.stopPropagation();
   const defs = freezerGetDefs();
-  const others = defs.filter(f => f.id !== freezerId && !FOH_FREEZER_IDS.has(f.id));
+  const others = defs.filter(f => f.id !== freezerId);
   if (!others.length) { alert('No other freezers to move to.'); return; }
   _fzMoveSourceId = freezerId;
   _fzMoveName = name;
@@ -33434,6 +33434,7 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.14': ['⇄ Freezer Move — allow moving items to any freezer (FOH or Bakery), not just bakery freezers.'],
   '2.6.13': ['🐛 Fix freezer table blank — linkBtn was declared before link variable causing ReferenceError; moved linkBtn after link declaration.'],
   '2.6.12': ['🔗 Freezer — inline Link button: unlinked items now show a 🔗 Link button in the row that opens the existing link modal pre-scoped to that single item; auto-match runs and suggests a recipe if the name matches.'],
   '2.6.11': ['⇄ Freezer — Move Item: ⇄ button on each row opens a picker to move an item to another freezer; transfers stock count, MIN STOCK par, item link, and category; stock is combined if item already exists in the destination.'],
