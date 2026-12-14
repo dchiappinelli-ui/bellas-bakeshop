@@ -4248,7 +4248,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.11';
+const APP_VERSION      = '2.6.12';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -17374,6 +17374,12 @@ function freezerTableRow(freezerId, name, data, pull, nextPull, canEdit, itemLin
         style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:13px;padding:3px 6px;margin-left:2px" title="Move to another freezer">⇄</button>`
     : '';
 
+  const isUnlinked = !link;
+  const linkBtn = canEdit && isUnlinked
+    ? `<button onclick="event.stopPropagation();freezerOpenLinkSingle('${freezerId}','${name.replace(/'/g,"\\'")}');"
+        style="background:none;border:1px solid var(--border);color:var(--muted);cursor:pointer;font-size:11px;font-weight:600;padding:3px 8px;border-radius:4px;margin-left:2px" title="Link to recipe or ingredient">🔗 Link</button>`
+    : '';
+
   const removeBtn = canEdit
     ? `<button onclick="freezerRemoveItem('${freezerId}','${name.replace(/'/g,"\\'")}') "
         style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;padding:3px 6px;margin-left:2px" title="Remove">✕</button>`
@@ -17397,7 +17403,7 @@ function freezerTableRow(freezerId, name, data, pull, nextPull, canEdit, itemLin
     <td style="padding:10px;text-align:center">${nextPull > 0 ? `<span style="font-weight:600;color:#4a3a7a">${nextPull}</span>` : `<span style="color:var(--border)">—</span>`}</td>
     <td style="padding:10px;text-align:center">${netDisplay}</td>
     <td style="padding:10px">${updatedStr}</td>
-    <td style="padding:10px;text-align:right;white-space:nowrap">${addBtn}${moveBtn}${removeBtn}</td>
+    <td style="padding:10px;text-align:right;white-space:nowrap">${addBtn}${linkBtn}${moveBtn}${removeBtn}</td>
   </tr>`;
 }
 
@@ -18087,6 +18093,17 @@ function freezerAutoMatch(name) {
   const ing2 = plGetAll().find(i => n.includes(i.name.toLowerCase()) || i.name.toLowerCase().includes(n));
   if (ing2) return { sourceType: 'ingredient', sourceId: ing2.id, label: `Ingredient: ${ing2.name}` };
   return null;
+}
+
+function freezerOpenLinkSingle(freezerId, name) {
+  const defs = freezerGetDefs();
+  const freezer = defs.find(f => f.id === freezerId);
+  if (!freezer) return;
+  _fzLinkQueue = [{ freezerId, freezerName: freezer.name, name }];
+  _fzLinkIdx = 0;
+  freezerLinkRenderStep();
+  document.getElementById('fz-link-modal').style.display = 'flex';
+  document.body.style.overflow = 'hidden';
 }
 
 function freezerOpenLinkModal() {
@@ -33419,6 +33436,7 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.12': ['🔗 Freezer — inline Link button: unlinked items now show a 🔗 Link button in the row that opens the existing link modal pre-scoped to that single item; auto-match runs and suggests a recipe if the name matches.'],
   '2.6.11': ['⇄ Freezer — Move Item: ⇄ button on each row opens a picker to move an item to another freezer; transfers stock count, MIN STOCK par, item link, and category; stock is combined if item already exists in the destination.'],
   '2.6.10': ['✏️ Renamed: Bake Board → Production Board, Dough Timer → Production Timer throughout the UI (display names only; internal code identifiers unchanged).'],
   '2.6.09': ['🐛 Gantt Print — fixed: EOD Setup "next day" quantities now correctly use the Gantt\'s current date (_tlCurrentDate) instead of the Schedule planner\'s date (plannerDate); when these two dates differ, the setup section was looking up the wrong day\'s channel quantities, causing the printed numbers to not match the channels grid.'],
