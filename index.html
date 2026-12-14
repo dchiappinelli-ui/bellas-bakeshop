@@ -4248,7 +4248,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.12';
+const APP_VERSION      = '2.6.13';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -17374,18 +17374,16 @@ function freezerTableRow(freezerId, name, data, pull, nextPull, canEdit, itemLin
         style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:13px;padding:3px 6px;margin-left:2px" title="Move to another freezer">⇄</button>`
     : '';
 
-  const isUnlinked = !link;
-  const linkBtn = canEdit && isUnlinked
-    ? `<button onclick="event.stopPropagation();freezerOpenLinkSingle('${freezerId}','${name.replace(/'/g,"\\'")}');"
-        style="background:none;border:1px solid var(--border);color:var(--muted);cursor:pointer;font-size:11px;font-weight:600;padding:3px 8px;border-radius:4px;margin-left:2px" title="Link to recipe or ingredient">🔗 Link</button>`
-    : '';
-
   const removeBtn = canEdit
     ? `<button onclick="freezerRemoveItem('${freezerId}','${name.replace(/'/g,"\\'")}') "
         style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;padding:3px 6px;margin-left:2px" title="Remove">✕</button>`
     : '';
 
   const link = (itemLinks || {})[name];
+  const linkBtn = canEdit && !link
+    ? `<button onclick="event.stopPropagation();freezerOpenLinkSingle('${freezerId}','${name.replace(/'/g,"\\'")}');"
+        style="background:none;border:1px solid var(--border);color:var(--muted);cursor:pointer;font-size:11px;font-weight:600;padding:3px 8px;border-radius:4px;margin-left:2px" title="Link to recipe or ingredient">🔗 Link</button>`
+    : '';
   const srcBadge = link?.sourceType === 'recipe'
     ? `<span title="Linked to recipe" style="font-size:10px;color:#4a9c6e;border:1px solid #4a9c6e55;border-radius:3px;padding:1px 5px;margin-left:6px;white-space:nowrap">📖 recipe</span>`
     : link?.sourceType === 'ingredient'
@@ -33436,6 +33434,7 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.13': ['🐛 Fix freezer table blank — linkBtn was declared before link variable causing ReferenceError; moved linkBtn after link declaration.'],
   '2.6.12': ['🔗 Freezer — inline Link button: unlinked items now show a 🔗 Link button in the row that opens the existing link modal pre-scoped to that single item; auto-match runs and suggests a recipe if the name matches.'],
   '2.6.11': ['⇄ Freezer — Move Item: ⇄ button on each row opens a picker to move an item to another freezer; transfers stock count, MIN STOCK par, item link, and category; stock is combined if item already exists in the destination.'],
   '2.6.10': ['✏️ Renamed: Bake Board → Production Board, Dough Timer → Production Timer throughout the UI (display names only; internal code identifiers unchanged).'],
