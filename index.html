@@ -1,4 +1,4 @@
-<!--
+﻿<!--
   Bella's Bakeshop — Operations Management App
   © 2026 Bella's Bakeshop / David Chiappinelli. All rights reserved.
   Unauthorized copying, distribution, or use of this software is prohibited.
@@ -844,7 +844,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
   .printable-schedule { display: none; }
 
-  /* ── Dough Timer alarm overlay ── */
+  /* ── Production Timer alarm overlay ── */
   @keyframes fbSavePulse {
     0%, 100% { opacity: 1; }
     50%       { opacity: 0.7; }
@@ -1141,8 +1141,8 @@ document.addEventListener('DOMContentLoaded', function() {
   <button class="nav-btn" data-min-role="Owner" onclick="showPage('leadership')">Standards</button>
   <button class="nav-btn" data-min-role="Owner" onclick="showPage('board')">Today's Board</button>
   <!-- All staff tabs -->
-  <button class="nav-btn" onclick="showPage('doughtimer')">Dough Timer</button>
-  <button class="nav-btn" onclick="showPage('weekplan')">Bake Board</button>
+  <button class="nav-btn" onclick="showPage('doughtimer')">Production Timer</button>
+  <button class="nav-btn" onclick="showPage('weekplan')">Production Board</button>
   <button class="nav-btn" onclick="showPage('timeline')">Schedule</button>
   <button class="nav-btn" onclick="showPage('dailyplan')">Daily Plan</button>
   <button class="nav-btn" onclick="showPage('freezer')">Inventory</button>
@@ -1980,9 +1980,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
 
 <!-- ======== END OF DAY PAGE ======== -->
-<!-- ======== DOUGH TIMER PAGE ======== -->
+<!-- ======== PRODUCTION TIMER PAGE ======== -->
 <div class="page staff-page" id="page-doughtimer">
-  <h2>⏱ Dough Timer</h2>
+  <h2>⏱ Production Timer</h2>
 
   <!-- Dough panel -->
   <div id="dt-panel-dough">
@@ -2021,7 +2021,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
 </div>
 
-<!-- Dough Timer Alarm Overlay -->
+<!-- Production Timer Alarm Overlay -->
 <div id="dt-alarm-overlay"
   style="display:none;position:fixed;inset:0;z-index:99999;
     align-items:center;justify-content:center;flex-direction:column;
@@ -2063,7 +2063,7 @@ document.addEventListener('DOMContentLoaded', function() {
     ✕ Not my timer — just close</button>
 </div>
 
-<!-- Dough Timer Schedule Modal -->
+<!-- Production Timer Schedule Modal -->
 <div id="dt-schedule-modal" style="display:none;position:fixed;inset:0;z-index:99992;
   background:rgba(0,0,0,0.65);align-items:flex-start;justify-content:center;overflow-y:auto;padding:24px">
   <div style="background:#fff;border-radius:4px;width:100%;max-width:560px;margin:auto;
@@ -2117,7 +2117,7 @@ document.addEventListener('DOMContentLoaded', function() {
   </div>
 </div>
 
-<!-- Dough Timer Library Picker Modal -->
+<!-- Production Timer Library Picker Modal -->
 <div id="dt-library-picker-modal" style="display:none;position:fixed;inset:0;z-index:99985;
   background:rgba(0,0,0,0.65);align-items:center;justify-content:center;padding:24px">
   <div style="background:var(--surface);border-radius:8px;width:100%;max-width:560px;max-height:88vh;
@@ -2127,13 +2127,13 @@ document.addEventListener('DOMContentLoaded', function() {
       <button onclick="dtCloseLibraryPicker()" style="background:none;border:none;color:var(--muted);font-size:22px;cursor:pointer;line-height:1">✕</button>
     </div>
     <div style="padding:14px 24px;border-bottom:1px solid var(--border);font-size:12px;color:var(--muted);line-height:1.5">
-      Select a recipe to pre-fill the dough timer editor with its stages. You'll review and adjust everything before saving — no existing timers are changed.
+      Select a recipe to pre-fill the production timer editor with its stages. You'll review and adjust everything before saving — no existing timers are changed.
     </div>
     <div id="dt-library-list" style="overflow-y:auto;flex:1;padding:12px 16px"></div>
   </div>
 </div>
 
-<!-- Dough Timer Recipe Editor Modal -->
+<!-- Production Timer Recipe Editor Modal -->
 <div id="dt-editor-modal" style="display:none;position:fixed;inset:0;z-index:99990;
   background:rgba(0,0,0,0.65);align-items:flex-start;justify-content:center;overflow-y:auto;padding:24px">
   <div style="background:#fff;border-radius:4px;width:100%;max-width:700px;margin:auto;
@@ -2164,11 +2164,11 @@ document.addEventListener('DOMContentLoaded', function() {
   </div>
 </div>
 
-<!-- ======== BAKE BOARD PAGE ======== -->
+<!-- ======== PRODUCTION BOARD PAGE ======== -->
 <div class="page staff-page" id="page-weekplan" style="padding-bottom:60px">
   <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px">
     <div>
-      <h2 style="margin-bottom:4px">🗓 Bake Board</h2>
+      <h2 style="margin-bottom:4px">🗓 Production Board</h2>
       <p class="subtitle" style="margin:0">Weekly production plan — bakers and items in priority order, top to bottom</p>
     </div>
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
@@ -2206,7 +2206,7 @@ document.addEventListener('DOMContentLoaded', function() {
       <button onclick="wpOpenPushModal()"
         style="padding:10px 18px;border:2px solid #1a4a8a;border-radius:4px;background:#1a4a8a;
           color:#fff;font-size:13px;font-weight:700;cursor:pointer;touch-action:manipulation;
-          white-space:nowrap">📤 Push to Dough Timer</button>
+          white-space:nowrap">📤 Push to Production Timer</button>
       <button onclick="mpsOpen()"
         style="padding:10px 18px;border:2px solid #8a5a00;border-radius:4px;background:#8a5a00;
           color:#fff;font-size:13px;font-weight:700;cursor:pointer;touch-action:manipulation;
@@ -2248,7 +2248,7 @@ document.addEventListener('DOMContentLoaded', function() {
   <div id="wp-timeline-panel" style="display:none;margin-top:20px;background:#fff;border:2px solid #111;border-radius:4px;padding:20px;overflow:hidden"></div>
 </div>
 
-<!-- Bake Board — Print modal -->
+<!-- Production Board — Print modal -->
 <div id="wp-print-modal"
   style="display:none;position:fixed;inset:0;z-index:99994;background:rgba(0,0,0,0.65);
     align-items:flex-start;justify-content:center;overflow-y:auto;padding:20px;box-sizing:border-box">
@@ -2295,7 +2295,7 @@ document.addEventListener('DOMContentLoaded', function() {
   </div>
 </div>
 
-<!-- Bake Board — Item editor modal -->
+<!-- Production Board — Item editor modal -->
 <div id="wp-item-modal"
   style="display:none;position:fixed;inset:0;z-index:99993;background:rgba(0,0,0,0.65);
     align-items:flex-start;justify-content:center;overflow-y:auto;padding:20px;box-sizing:border-box">
@@ -2465,8 +2465,8 @@ document.addEventListener('DOMContentLoaded', function() {
   </div>
 </div>
 
-<!-- Bake Board — Push to Dough Timer modal -->
-<!-- ======== BAKE BOARD — COPY ITEM MODAL ======== -->
+<!-- Production Board — Push to Production Timer modal -->
+<!-- ======== PRODUCTION BOARD — COPY ITEM MODAL ======== -->
 <div id="wp-copy-modal"
   style="display:none;position:fixed;inset:0;z-index:99995;background:rgba(0,0,0,0.65);
     align-items:center;justify-content:center;padding:20px">
@@ -2509,7 +2509,7 @@ document.addEventListener('DOMContentLoaded', function() {
               display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,0.4)">
     <div style="background:#1a4a8a;color:#fff;padding:20px 28px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0">
       <div>
-        <div style="font-size:20px;font-weight:800">📤 Push to Dough Timer</div>
+        <div style="font-size:20px;font-weight:800">📤 Push to Production Timer</div>
         <div id="wp-push-day-label" style="font-size:13px;opacity:0.75;margin-top:2px"></div>
       </div>
       <button onclick="wpClosePushModal()"
@@ -2525,7 +2525,7 @@ document.addEventListener('DOMContentLoaded', function() {
   </div>
 </div>
 
-<!-- Bake Board — Plan from MAIN Sheet modal -->
+<!-- Production Board — Plan from MAIN Sheet modal -->
 <div id="mps-modal" style="display:none;position:fixed;inset:0;z-index:99995;background:rgba(0,0,0,0.72);
      align-items:flex-start;justify-content:center;overflow-y:auto;padding:20px 12px;box-sizing:border-box">
   <div style="background:var(--surface);border:1px solid var(--border);border-radius:6px;
@@ -2533,7 +2533,7 @@ document.addEventListener('DOMContentLoaded', function() {
     <div style="padding:16px 22px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between">
       <div>
         <div style="font-size:16px;font-weight:700">📊 Plan from MAIN Sheet</div>
-        <div style="font-size:11px;color:var(--muted);margin-top:2px">Paste your spreadsheet → app calculates batches → push to Bake Board</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:2px">Paste your spreadsheet → app calculates batches → push to Production Board</div>
       </div>
       <button onclick="mpsClose()" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:22px;line-height:1">✕</button>
     </div>
@@ -2561,7 +2561,7 @@ document.addEventListener('DOMContentLoaded', function() {
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:8px">
         <div>
           <div id="mps-summary" style="font-size:14px;font-weight:600"></div>
-          <div style="font-size:11px;color:var(--muted);margin-top:2px">Unit qty shown large · <span style="color:#4a9c6e;font-weight:700">green = batch count</span> (units ÷ recipe yield) · pushed to the week you're viewing on the Bake Board</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:2px">Unit qty shown large · <span style="color:#4a9c6e;font-weight:700">green = batch count</span> (units ÷ recipe yield) · pushed to the week you're viewing on the Production Board</div>
         </div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <label style="display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);cursor:pointer">
@@ -2570,7 +2570,7 @@ document.addEventListener('DOMContentLoaded', function() {
           <button onclick="document.getElementById('mps-step2').style.display='none';document.getElementById('mps-step1').style.display=''"
             style="padding:8px 14px;border:1px solid var(--border);background:none;color:var(--muted);border-radius:4px;font-size:13px;cursor:pointer">← Back</button>
           <button onclick="mpsPush()"
-            style="padding:8px 22px;background:#1a4a8a;color:#fff;border:none;border-radius:4px;font-size:13px;font-weight:700;cursor:pointer">Push to Bake Board →</button>
+            style="padding:8px 22px;background:#1a4a8a;color:#fff;border:none;border-radius:4px;font-size:13px;font-weight:700;cursor:pointer">Push to Production Board →</button>
         </div>
       </div>
       <div id="mps-week-info" style="font-size:11px;color:var(--muted);margin-bottom:10px"></div>
@@ -2581,7 +2581,7 @@ document.addEventListener('DOMContentLoaded', function() {
   </div>
 </div>
 
-<!-- Bake Board — Baker picker modal -->
+<!-- Production Board — Baker picker modal -->
 <div id="wp-baker-modal"
   style="display:none;position:fixed;inset:0;z-index:99993;background:rgba(0,0,0,0.65);
     align-items:flex-start;justify-content:center;overflow-y:auto;padding:20px;box-sizing:border-box">
@@ -2603,7 +2603,7 @@ document.addEventListener('DOMContentLoaded', function() {
   </div>
 </div>
 
-<!-- Bake Board — Log to Freezer modal -->
+<!-- Production Board — Log to Freezer modal -->
 <div id="wp-ltf-modal"
   style="display:none;position:fixed;inset:0;z-index:99993;background:rgba(0,0,0,0.65);
     align-items:flex-end;justify-content:center">
@@ -3258,6 +3258,20 @@ document.addEventListener('DOMContentLoaded', function() {
       <div style="display:flex;gap:8px">
         <button onclick="freezerCloseAdd()" style="flex:1;padding:10px;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:6px;font-size:14px;cursor:pointer">Cancel</button>
         <button onclick="freezerConfirmAdd()" style="flex:2;padding:10px;background:var(--accent);color:#1a1209;border:none;border-radius:6px;font-size:14px;font-weight:700;cursor:pointer">+ Add to Freezer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Move item modal -->
+  <div id="fz-move-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:1200;align-items:center;justify-content:center">
+    <div style="background:var(--surface);border-radius:8px;padding:24px 28px;max-width:340px;width:90%;box-shadow:0 8px 32px rgba(0,0,0,0.4)">
+      <div style="font-size:15px;font-weight:700;color:var(--text);margin-bottom:6px" id="fz-move-modal-title">Move Item</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:16px" id="fz-move-modal-sub"></div>
+      <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-bottom:8px">Move to</div>
+      <select id="fz-move-modal-dest" style="width:100%;box-sizing:border-box;padding:10px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:14px;margin-bottom:16px"></select>
+      <div style="display:flex;gap:8px">
+        <button onclick="freezerCloseMove()" style="flex:1;padding:10px;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:6px;font-size:14px;cursor:pointer">Cancel</button>
+        <button onclick="freezerConfirmMove()" style="flex:2;padding:10px;background:var(--accent);color:#1a1209;border:none;border-radius:6px;font-size:14px;font-weight:700;cursor:pointer">Move →</button>
       </div>
     </div>
   </div>
@@ -4234,7 +4248,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.09';
+const APP_VERSION      = '2.6.11';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -4843,7 +4857,7 @@ function renderStaffPage() {
               style="width:18px;height:18px;cursor:pointer;accent-color:var(--accent)">
             <div>
               <div style="font-size:13px;font-weight:700;color:${isOwner?'var(--accent)':'var(--text)'}">⭐ Owner Access</div>
-              <div style="font-size:11px;color:var(--muted)">${isOwner ? 'Full app + Staff page + settings' : 'Staff view: Dough Timer, Bake Board, Day View, Board'}</div>
+              <div style="font-size:11px;color:var(--muted)">${isOwner ? 'Full app + Staff page + settings' : 'Staff view: Production Timer, Production Board, Day View, Board'}</div>
             </div>
           </label>
           ${!isOwner ? (()=>{
@@ -5331,7 +5345,7 @@ function sendRecipeToDoughTimer(id) {
   showPageDirect('doughtimer');
   renderDoughTimer();
   dtStartTick();
-  toastSaved(r.name + (existingIdx >= 0 ? ' updated in' : ' added to') + ' Dough Timer — tap ▶ Start when ready');
+  toastSaved(r.name + (existingIdx >= 0 ? ' updated in' : ' added to') + ' Production Timer — tap ▶ Start when ready');
 }
 
 function addStage(recipeId) {
@@ -6014,7 +6028,7 @@ function _buildRecipeModalHtml(r, tab) {
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button onclick="sendRecipeToDoughTimer(${r.id})"
           style="background:#1a3a8a;color:#fff;border:none;border-radius:6px;padding:8px 16px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap">
-          ⏱ Send to Dough Timer</button>
+          ⏱ Send to Production Timer</button>
         <button onclick="printRecipe(${r.id})"
           style="background:transparent;color:var(--muted);border:1px solid var(--border);border-radius:6px;padding:8px 14px;font-size:12px;font-weight:600;cursor:pointer">
           🖨 Print</button>
@@ -10492,7 +10506,7 @@ setTimeout(function migrateJulyChannelData_v4() {
 }, 0);
 
 // Add placeholder recipe stubs for new products that have no existing recipe.
-// Each stub has a yield and one generic "Production" stage so demand rolls through to the bake board.
+// Each stub has a yield and one generic "Production" stage so demand rolls through to the production board.
 // IDs are assigned in unused ranges: 210-212 (croissant), 420-423 (cakes/cupcakes), 430 (cake pops), 502-503 (freezer).
 (function migratePlaceholderRecipes_v1() {
   const FLAG = 'bk_migration_placeholder_recipes_v1';
@@ -15566,7 +15580,7 @@ document.getElementById('tl-recipe-modal')?.addEventListener('click', function(e
   if (e.target === this) tlCloseRecipeModal();
 });
 
-// ── Generate from Bake Board ────────────────────────────
+// ── Generate from Production Board ────────────────────────────
 
 function tlFindLaneForBaker(bakerName) {
   if (!bakerName) return null;
@@ -15609,11 +15623,11 @@ function tlGenerateFromBoard() {
   const allItems  = dayItems;
 
   if (allItems.length === 0) {
-    toastSaved('No items on the Bake Board for ' + tlFmtDateLabel(_tlCurrentDate) + '. Add items to the board first.');
+    toastSaved('No items on the Production Board for ' + tlFmtDateLabel(_tlCurrentDate) + '. Add items to the board first.');
     return;
   }
   if (visBlocks.length > 0) {
-    if (!confirm(`Replace the current schedule for ${tlFmtDateLabel(_tlCurrentDate)} with items from the Bake Board?\n\n${allItems.length} item(s) found: ${allItems.map(i => i.name).join(', ')}`)) return;
+    if (!confirm(`Replace the current schedule for ${tlFmtDateLabel(_tlCurrentDate)} with items from the Production Board?\n\n${allItems.length} item(s) found: ${allItems.map(i => i.name).join(', ')}`)) return;
   }
 
   const { startMins } = tlGetRange();
@@ -15650,7 +15664,7 @@ function tlGenerateFromBoard() {
     if (totalDur === 0) totalDur = Math.max(15, Math.ceil((item.estMins || 60) / 15) * 15);
     const domCat = stages.length > 0 ? tlStageToCat(stages[0]) : 'other';
     return { item, rec, stages, stageTimings, totalDur, subSteps, domCat };
-  }); // keep Bake Board priority order — no duration sort
+  }); // keep Production Board priority order — no duration sort
 
   if (_tlCrew && _tlCrew.length > 0) {
     // ── CREW MODE: assign items to bakers, then interleave by handsFree wait windows ──
@@ -15771,7 +15785,7 @@ function tlGenerateFromBoard() {
   }
 
   if (newBlocks.length === 0) {
-    toastSaved('Nothing to generate — no items have timing data. Add estimated minutes or link recipes on the Bake Board.');
+    toastSaved('Nothing to generate — no items have timing data. Add estimated minutes or link recipes on the Production Board.');
     return;
   }
   visBlocks = newBlocks;
@@ -16833,7 +16847,7 @@ function idleCheck() {
   if (!last) { idleTouch(); return; }
   const hours = (Date.now() - last) / 3600000;
   if (hours >= idleGetTimeoutHours()) {
-    // Don't log out if the dough timer has active batches running
+    // Don't log out if the production timer has active batches running
     try {
       const batches = JSON.parse(localStorage.getItem('bk_dough_batches') || '[]');
       if (batches.some(b => b.status === 'active')) { idleTouch(); return; }
@@ -17355,6 +17369,11 @@ function freezerTableRow(freezerId, name, data, pull, nextPull, canEdit, itemLin
         style="background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:4px;padding:5px 11px;font-size:12px;font-weight:700;cursor:pointer">+ Add</button>`
     : '';
 
+  const moveBtn = canEdit
+    ? `<button onclick="freezerShowMove('${freezerId}','${name.replace(/'/g,"\\'")}',event)"
+        style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:13px;padding:3px 6px;margin-left:2px" title="Move to another freezer">⇄</button>`
+    : '';
+
   const removeBtn = canEdit
     ? `<button onclick="freezerRemoveItem('${freezerId}','${name.replace(/'/g,"\\'")}') "
         style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;padding:3px 6px;margin-left:2px" title="Remove">✕</button>`
@@ -17378,7 +17397,7 @@ function freezerTableRow(freezerId, name, data, pull, nextPull, canEdit, itemLin
     <td style="padding:10px;text-align:center">${nextPull > 0 ? `<span style="font-weight:600;color:#4a3a7a">${nextPull}</span>` : `<span style="color:var(--border)">—</span>`}</td>
     <td style="padding:10px;text-align:center">${netDisplay}</td>
     <td style="padding:10px">${updatedStr}</td>
-    <td style="padding:10px;text-align:right;white-space:nowrap">${addBtn}${removeBtn}</td>
+    <td style="padding:10px;text-align:right;white-space:nowrap">${addBtn}${moveBtn}${removeBtn}</td>
   </tr>`;
 }
 
@@ -17820,7 +17839,7 @@ function freezerDeductCount(freezerId, name, qty, label) {
 }
 
 // ============================================================
-// BAKE BOARD → FREEZER LOG
+// PRODUCTION BOARD → FREEZER LOG
 // ============================================================
 let _ltfItem = null;
 
@@ -18302,6 +18321,85 @@ function freezerRemoveItem(freezerId, name) {
   freezerSaveDefs(defs);
   freezerRenderItems(authCanAccess('Baker'));
   freezerRenderScanWarning(freezerId);
+}
+
+let _fzMoveSourceId = null, _fzMoveName = null;
+
+function freezerShowMove(freezerId, name, evt) {
+  if (evt) evt.stopPropagation();
+  const defs = freezerGetDefs();
+  const others = defs.filter(f => f.id !== freezerId && !FOH_FREEZER_IDS.has(f.id));
+  if (!others.length) { alert('No other freezers to move to.'); return; }
+  _fzMoveSourceId = freezerId;
+  _fzMoveName = name;
+  document.getElementById('fz-move-modal-title').textContent = `Move "${name}"`;
+  const src = defs.find(f => f.id === freezerId);
+  document.getElementById('fz-move-modal-sub').textContent = `From: ${src ? src.name : freezerId}`;
+  const sel = document.getElementById('fz-move-modal-dest');
+  sel.innerHTML = others.map(f => `<option value="${f.id}">${f.name}</option>`).join('');
+  document.getElementById('fz-move-modal').style.display = 'flex';
+}
+
+function freezerCloseMove() {
+  document.getElementById('fz-move-modal').style.display = 'none';
+  _fzMoveSourceId = null; _fzMoveName = null;
+}
+
+function freezerConfirmMove() {
+  const destId = document.getElementById('fz-move-modal-dest').value;
+  if (!destId || !_fzMoveSourceId || !_fzMoveName) return;
+  const defs = freezerGetDefs();
+  const src  = defs.find(f => f.id === _fzMoveSourceId);
+  const dest = defs.find(f => f.id === destId);
+  if (!src || !dest) return;
+  if (dest.items.includes(_fzMoveName)) {
+    if (!confirm(`"${_fzMoveName}" already exists in ${dest.name}. Move anyway (stock counts will be combined)?`)) return;
+  }
+
+  // Move item name in defs
+  src.items = src.items.filter(i => i !== _fzMoveName);
+  if (!dest.items.includes(_fzMoveName)) dest.items.push(_fzMoveName);
+
+  // Transfer itemCategory
+  if (src.itemCategories && src.itemCategories[_fzMoveName]) {
+    if (!dest.itemCategories) dest.itemCategories = {};
+    dest.itemCategories[_fzMoveName] = src.itemCategories[_fzMoveName];
+    delete src.itemCategories[_fzMoveName];
+  }
+
+  // Transfer itemLinks
+  if (src.itemLinks && src.itemLinks[_fzMoveName]) {
+    if (!dest.itemLinks) dest.itemLinks = {};
+    dest.itemLinks[_fzMoveName] = src.itemLinks[_fzMoveName];
+    delete src.itemLinks[_fzMoveName];
+  }
+
+  freezerSaveDefs(defs);
+
+  // Transfer stock count
+  const data   = freezerGetData();
+  const srcKey = freezerKey(_fzMoveSourceId, _fzMoveName);
+  const dstKey = freezerKey(destId, _fzMoveName);
+  if (data[srcKey] !== undefined) {
+    if (data[dstKey] !== undefined && data[dstKey].count !== null && data[srcKey].count !== null) {
+      data[dstKey].count = (data[dstKey].count || 0) + (data[srcKey].count || 0);
+    } else {
+      data[dstKey] = { ...data[srcKey] };
+    }
+    delete data[srcKey];
+    localStorage.setItem('bk_freezer', JSON.stringify(data));
+  }
+
+  // Transfer par
+  const pars = freezerGetPars();
+  if (pars[srcKey] !== undefined) {
+    if (!pars[dstKey]) pars[dstKey] = pars[srcKey];
+    delete pars[srcKey];
+    freezerSavePars(pars);
+  }
+
+  freezerCloseMove();
+  renderFreezerPage();
 }
 
 function freezerGenerateReport(freezerId) {
@@ -19042,7 +19140,7 @@ const CL_DEFAULTS = {
 const SIDE_TASKS_KEY = 'bk_side_tasks';
 const SIDE_TASK_LOG_KEY = 'bk_side_task_log';
 
-// ============ DOUGH TIMER ============
+// ============ PRODUCTION TIMER ============
 const DT_RECIPES_KEY = 'bk_dough_recipes';
 const DT_BATCHES_KEY = 'bk_dough_batches';
 
@@ -20513,7 +20611,7 @@ const SG_DEFAULT_RECIPES = [
   { id:'sg_case_setup', cat:'Retail', name:'Pastry Case Setup', icon:'🫙', note:'Done during the opening checklist',
     steps:[
       { icon:'🧹', text:'Wipe the inside of the display case with a clean damp cloth' },
-      { icon:'📋', text:'Check the bake board or daily plan for what is ready' },
+      { icon:'📋', text:'Check the production board or daily plan for what is ready' },
       { icon:'🥐', text:'Stock items front to back — fresh items go behind existing stock' },
       { icon:'🏷️', text:'Verify all price tags are in place and readable' },
       { icon:'✅', text:'Text the manager if anything is critically low or missing' }
@@ -20651,7 +20749,7 @@ const SG_DEFAULT_RECIPES = [
   { id:'sg_case_setup', cat:'Retail', name:'Pastry Case Setup', icon:'🫙', note:'Done during the opening checklist',
     steps:[
       { icon:'🧹', text:'Wipe the inside of the display case with a clean damp cloth' },
-      { icon:'📋', text:'Check the bake board or daily plan for what is ready' },
+      { icon:'📋', text:'Check the production board or daily plan for what is ready' },
       { icon:'🥐', text:'Stock items front to back — fresh items go behind existing stock' },
       { icon:'🏷️', text:'Verify all price tags are in place and readable' },
       { icon:'✅', text:'Text the manager if anything is critically low or missing' }
@@ -23123,7 +23221,7 @@ const FB_CONFIG = {
   appId: "1:1022027381727:web:f6fc31e0613525d3f8226a"
 };
 
-// ============ BAKE BOARD (WEEK PLAN) ============
+// ============ PRODUCTION BOARD (WEEK PLAN) ============
 const WP_CATEGORIES = [
   { key:'bread',    label:'Bread',    color:'#1a5a2a', bg:'#e8f5ee' },
   { key:'pastry',   label:'Pastry',   color:'#7a2a00', bg:'#fdf0e8' },
@@ -23439,7 +23537,7 @@ function bbSuggestFindMakeDay(recipe) {
   return { dayKey: tKey, mondayStr: wpMondayStr(tMon) };
 }
 
-// Returns true if this item already has a bake board task within the next 4 days
+// Returns true if this item already has a production board task within the next 4 days
 function bbSuggestItemOnBoard(itemName) {
   const today = new Date(); today.setHours(0,0,0,0);
   const DOW_TO_KEY = ['sun','mon','tue','wed','thu','fri','sat'];
@@ -23672,7 +23770,7 @@ function _wpOpenBatchPlanModal(item) {
     <div style="display:flex;gap:10px;margin-top:20px">
       <button onclick="wpConfirmBatchPlan()" style="flex:1;padding:14px;background:#1a3a8a;border:none;
         border-radius:9px;font-size:15px;font-weight:800;color:#fff;cursor:pointer;touch-action:manipulation">
-        ✓ Add to Bake Board
+        ✓ Add to Production Board
       </button>
       <button onclick="wpDismissBatchSuggestion(${JSON.stringify(item.name)});wpCloseBatchPlanModal()"
         style="padding:14px 18px;background:#f5f5f5;border:none;border-radius:9px;
@@ -23728,7 +23826,7 @@ function wpConfirmBatchPlan() {
   });
 
   const addedDays = [...new Set(stages.map(s => s.dayName))].join(', ');
-  toastBy(`Added "${item.name}" to Bake Board · ${addedDays}`);
+  toastBy(`Added "${item.name}" to Production Board · ${addedDays}`);
   wpCloseBatchPlanModal();
   if (_wpTab === 'smart') renderSmartPlan(); else renderWpSuggestions();
 }
@@ -23853,7 +23951,7 @@ function renderWpSuggestions() {
 
 // ── Smart Plan ───────────────────────────────────────────────────────────────
 
-// Like bbSuggestGetItems but accounts for planned bake board production;
+// Like bbSuggestGetItems but accounts for planned production board production;
 // items fully covered by (stock + planned) are excluded entirely.
 function spGetProjectedItems() {
   const defs   = freezerGetDefs();
@@ -24007,11 +24105,11 @@ function spApproveDay(dayKey, mondayStr) {
   if (!items.length) return;
   items.forEach(item => spDirectAdd(item));
   const names = items.map(i => i.name).join(', ');
-  toastBy(`Added ${items.length} item${items.length !== 1 ? 's' : ''} to Bake Board · ${names}`);
+  toastBy(`Added ${items.length} item${items.length !== 1 ? 's' : ''} to Production Board · ${names}`);
   renderSmartPlan();
 }
 
-// Returns total planned production qty (from bake board, next 14 days) for an item
+// Returns total planned production qty (from production board, next 14 days) for an item
 function spGetPlannedProduction(itemName) {
   const q = itemName.toLowerCase().trim();
   const rec = (recipes || []).find(r => r.name.toLowerCase().trim() === q);
@@ -25479,7 +25577,7 @@ function wpDeleteItem() {
   wpCloseItemModal();
   renderWeekPlan();
 }
-// — Push to Dough Timer —
+// — Push to Production Timer —
 let _wpPushDay = null;
 
 function wpOpenPushModal() {
@@ -25532,7 +25630,7 @@ function wpRenderPushModal() {
 
   let html = '';
   if (!dayItems.length) {
-    html = `<div style="color:#888;text-align:center;padding:24px 0">No items on the Bake Board for ${WP_DAY_NAMES[pushDay]}.</div>`;
+    html = `<div style="color:#888;text-align:center;padding:24px 0">No items on the Production Board for ${WP_DAY_NAMES[pushDay]}.</div>`;
   } else {
     if (linked.length) {
       html += `<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.7px;color:#1a4a8a;margin-bottom:12px">Ready to schedule</div>`;
@@ -25612,7 +25710,7 @@ function wpConfirmPush() {
   dtSaveBatches(batches);
   dtStartTick();
   wpClosePushModal();
-  toastBy(`${scheduled} batch${scheduled>1?'es':''} scheduled in Dough Timer`);
+  toastBy(`${scheduled} batch${scheduled>1?'es':''} scheduled in Production Timer`);
 }
 
 function wpMoveItem(day, itemId, dir) {
@@ -26156,7 +26254,7 @@ function wpCloseBakerPicker() {
   _wpBakerDay = null;
 }
 
-// ── Bake Board print checklists ──────────────────────────────────────────────
+// ── Production Board print checklists ──────────────────────────────────────────────
 
 function wpOpenPrintModal() {
   if (!_wpWeekMonday) return;
@@ -27957,7 +28055,7 @@ function mpsShowPreview() {
 
   const mondayStr = wpMondayStr(_wpWeekMonday);
   document.getElementById('mps-week-info').textContent =
-    `Will push to week of ${mondayStr} (the week you're viewing on the Bake Board)`;
+    `Will push to week of ${mondayStr} (the week you're viewing on the Production Board)`;
 
   const DAY_KEYS  = ['mon','tue','wed','thu','fri','sat','sun'];
   const DAY_SHORT = ['MON','TUE','WED','THU','FRI','SAT','SUN'];
@@ -33210,7 +33308,7 @@ function renderDailyPlan() {
     container.innerHTML = `<div style="text-align:center;padding:60px 20px;color:var(--muted)">
       <div style="font-size:36px;margin-bottom:14px">📋</div>
       <div style="font-size:14px;font-weight:600;color:var(--text);margin-bottom:6px">No tasks scheduled</div>
-      <div style="font-size:12px">Assign tasks to bakers on the <strong>Bake Board</strong>, then come back here.</div>
+      <div style="font-size:12px">Assign tasks to bakers on the <strong>Production Board</strong>, then come back here.</div>
     </div>`;
     return;
   }
@@ -33321,29 +33419,31 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.11': ['⇄ Freezer — Move Item: ⇄ button on each row opens a picker to move an item to another freezer; transfers stock count, MIN STOCK par, item link, and category; stock is combined if item already exists in the destination.'],
+  '2.6.10': ['✏️ Renamed: Bake Board → Production Board, Dough Timer → Production Timer throughout the UI (display names only; internal code identifiers unchanged).'],
   '2.6.09': ['🐛 Gantt Print — fixed: EOD Setup "next day" quantities now correctly use the Gantt\'s current date (_tlCurrentDate) instead of the Schedule planner\'s date (plannerDate); when these two dates differ, the setup section was looking up the wrong day\'s channel quantities, causing the printed numbers to not match the channels grid.'],
   '2.6.08': ['🛑 Gantt — Crew Break Management (Option A): each baker chip on the Who\'s On strip now has a break start time input and duration (minutes) field. Setting these auto-renders a striped BREAK block on that baker\'s Gantt row every day — no manual block creation needed. The Split at Break feature picks up these blocks automatically. Clicking the break block does nothing (managed via the crew strip). Clear the time field to remove a baker\'s break.'],
   '2.6.07': ['✂️ Gantt — Split at Break: opening Edit Task on a block that overlaps a BREAK block on the same baker row now shows a yellow warning with a "Hand off to" baker dropdown and ✂️ Split button; splits the task at the break start, shortens the original, creates a handoff block on the receiving baker\'s row post-break with a "Handoff from X" note; equipment mirrors split too. ⧉ Duplicate button on Edit Task clones the block back-to-back on the same row (and mirrors it if equipment was assigned).'],
-  '2.6.06': ['🔍 Bake Board Add Item — recipe-first workflow: type-ahead search at top picks a recipe and auto-fills name (editable), est. time, production phase (inferred from equipment), and recipe link. Manual recipe link section only shows for custom items. Est. time now has a custom minutes field alongside the preset chips, allowing one-off overrides (e.g. Holiday Macaron = standard recipe + extra decorating time). Phase auto-inferred: oven → Bake, mixer → Make Dough, bench/proofer → Shape & Form.'],
+  '2.6.06': ['🔍 Production Board Add Item — recipe-first workflow: type-ahead search at top picks a recipe and auto-fills name (editable), est. time, production phase (inferred from equipment), and recipe link. Manual recipe link section only shows for custom items. Est. time now has a custom minutes field alongside the preset chips, allowing one-off overrides (e.g. Holiday Macaron = standard recipe + extra decorating time). Phase auto-inferred: oven → Bake, mixer → Make Dough, bench/proofer → Shape & Form.'],
   '2.6.05': ['📦 Edit Ingredient modal — added Stock Par Level field (qty + unit); reads existing par from Supply Board data on open, saves back to both ingredient definition and supply board on save so Order Soon/Now thresholds update immediately. Distinct from production par for finished goods.'],
   '2.6.04': ['🐛 Receive Delivery — fixed: items received via manual match (or any match) no longer snap back to Order Now immediately after save; root cause was sbEvalAutoStatus running post-receipt and overriding in_stock to order_now when qty < 50% of par; auto-eval now only runs as stock is consumed, not on receipt.'],
-  '2.6.03': ['🔗 Bake Board recipe link now shows full Recipe Library (not just DoughTimer recipes): any recipe can be linked to any board item; "From Board" resolves it instantly to stages + equipment; backward-compatible — existing DoughTimer-linked items still work.'],
+  '2.6.03': ['🔗 Production Board recipe link now shows full Recipe Library (not just DoughTimer recipes): any recipe can be linked to any board item; "From Board" resolves it instantly to stages + equipment; backward-compatible — existing DoughTimer-linked items still work.'],
   '2.6.02': ['📋 Task List panel overhauled: Timeline view (default) shows all stages across all bakers merged in chronological order — baker name prefix, equipment badge [Mixer], ⟳ hands-free indicator, time + active/wait duration per stage; By Task toggle shows stages grouped under each baker with expansion; both views have per-stage checkboxes; toggle persists via localStorage.'],
-  '2.6.01': ['🔀 Concurrent task scheduling via handsFree wait windows: (1) migration marks all recipe stages with waitMins ≥ 10 as handsFree:true; (2) "From Board" now schedules each baker\'s items in Bake Board priority order and starts each subsequent item at the first handsFree wait window of the previous item (≥15 min), creating automatic concurrent cascades; (3) Recipe Library stage editor shows "Baker free during wait" checkbox on any stage with a wait time — uncheck to mark stages that need active monitoring (e.g. boiling).'],
+  '2.6.01': ['🔀 Concurrent task scheduling via handsFree wait windows: (1) migration marks all recipe stages with waitMins ≥ 10 as handsFree:true; (2) "From Board" now schedules each baker\'s items in Production Board priority order and starts each subsequent item at the first handsFree wait window of the previous item (≥15 min), creating automatic concurrent cascades; (3) Recipe Library stage editor shows "Baker free during wait" checkbox on any stage with a wait time — uncheck to mark stages that need active monitoring (e.g. boiling).'],
   '2.6.00': ['🔗 Recipe → Schedule linking activated — (1) one-time migration injects equipment IDs (mixer/deck/bench/proofer/walkin/conv1) into all existing recipe stages in localStorage; (2) "From Board" now generates equipment mirror blocks on Mixer, Bench, Deck Oven etc. rows for every stage with an equipment assignment; (3) mirrors store srcBlockId back to their source block for render linkage; (4) added name-based recipe lookup fallback so items without a dtRecipeId chain still resolve to their recipe by name match.'],
   '2.5.99': ['✨ Live Task List panel — collapsible panel below the Schedule Gantt shows all tasks per baker sorted by time, including blocks outside the current view window (flagged "outside view" or "extends past view"); double-click any row to open the edit modal; checkbox column live-syncs with the Gantt; open/closed state persists to localStorage.'],
   '2.5.98': ['🐛 Fix Schedule page bleeding through on other tabs — inline display:flex on page-timeline overrode the .page{display:none} CSS rule, keeping the Schedule toolbar visible even after navigating away; fixed by moving display:flex into a CSS rule for #page-timeline.active; same fix applied to page-displaystock.'],
   '2.5.97': ['🖨 Schedule Builder print fixes — (1) Gantt chart now scales to fit the full shift range on a landscape page instead of overflowing/truncating; (2) "Print Full Schedule (All Bakers)" now works — it was calling the wrong type and silently returning; (3) each printout now includes an "End-of-Day Setup for Tomorrow" section showing bread (proofer/retarder) and pastry (prep/lamination) quantities pulled live from channel orders, with a Done checkbox column.'],
-  '2.5.96': ['🐛 Schedule Builder — "From Board" now respects baker assignments. When a Bake Board item has a Primary Baker assigned, it goes into that person\'s lane (if they\'re in today\'s crew). Falls back to Secondary Baker, then greedy time-balance if neither is on the crew.'],
-  '2.5.95': ['📦 Bake Board — channel orders now auto-populate to every day column. Any channel with standing orders on a given day shows a purple "Channel Orders" card at the top of that day\'s column. Double-click the card to see the full order: each product, quantity, and unit count for that day. All channels, all days — always live from channel data.'],
+  '2.5.96': ['🐛 Schedule Builder — "From Board" now respects baker assignments. When a Production Board item has a Primary Baker assigned, it goes into that person\'s lane (if they\'re in today\'s crew). Falls back to Secondary Baker, then greedy time-balance if neither is on the crew.'],
+  '2.5.95': ['📦 Production Board — channel orders now auto-populate to every day column. Any channel with standing orders on a given day shows a purple "Channel Orders" card at the top of that day\'s column. Double-click the card to see the full order: each product, quantity, and unit count for that day. All channels, all days — always live from channel data.'],
   '2.5.94': ['🎨 Schedule Builder — three visual improvements: (1) Cascading concurrent blocks — overlapping tasks in the same lane now stack vertically into sub-tracks instead of rendering on top of each other, so concurrent work is instantly visible; lane height auto-expands to fit. (2) Category color shading — multiple blocks of the same category in a lane use progressively darker shades of the category color, making each task visually distinct. (3) Resizable rows — hover the bottom edge of any baker/equipment row label and drag to resize; double-click to reset.'],
   '2.5.93': ['👥 Schedule Builder — crew-per-day system. A "Who\'s on:" strip above the timeline lets you pick 1–4 staff members for the day (persisted per date under bk_vis_crew_YYYY-MM-DD). Each person becomes a lane with their own shift window (editable inline). "From Board" now distributes items across crew members by greedy time-balance (longest items assigned first to whoever has least total time), with equipment mirrors per stage as before. Falls back to role-slot lanes if no crew is set.'],
   '2.5.92': ['🔧 Schedule Builder — "📋 From Board" now generates equipment mirror blocks alongside grouped item blocks. For each recipe stage that has an equipment piece assigned (Deck Oven, Mixer, Proofer, etc.), a dashed mirror block appears in that equipment\'s lane at the exact time and duration of that stage. Baker rows stay clean with the grouped sub-step view; equipment rows now show conflicts accurately.'],
-  '2.5.91': ['🧩 Schedule Builder — horizontal layout (time left→right, bakers as rows) with expandable sub-step blocks. Each Bake Board item now generates a SINGLE grouped block spanning its full recipe duration, with all recipe stages listed as a tappable sub-step checklist inside the block. Sub-steps show stage name + timing (e.g. "Score loaves (10m)"); each can be checked off individually with a progress bar at the bottom. Lane height auto-expands to show all sub-steps. Board item name shown as italic reference badge on the block. Blocks with all sub-steps checked go into a strikethrough/done state.'],
-  '2.5.90': ['🔗 Schedule Builder — "📋 From Board" button auto-generates the daily schedule from Bake Board items. For each item with a linked recipe, it expands the recipe\'s bake-day stages (activeMins + waitMins) into sequential task blocks in the right baker\'s column. Items without recipes get a single block using their estimated time (or 60 min). Baker columns are matched by primaryBaker / secondaryBaker name from the board item; falls back to the first role slot. 15-min gap between recipe batches. Existing schedule asks for confirmation before replacing.'],
+  '2.5.91': ['🧩 Schedule Builder — horizontal layout (time left→right, bakers as rows) with expandable sub-step blocks. Each Production Board item now generates a SINGLE grouped block spanning its full recipe duration, with all recipe stages listed as a tappable sub-step checklist inside the block. Sub-steps show stage name + timing (e.g. "Score loaves (10m)"); each can be checked off individually with a progress bar at the bottom. Lane height auto-expands to show all sub-steps. Board item name shown as italic reference badge on the block. Blocks with all sub-steps checked go into a strikethrough/done state.'],
+  '2.5.90': ['🔗 Schedule Builder — "📋 From Board" button auto-generates the daily schedule from Production Board items. For each item with a linked recipe, it expands the recipe\'s bake-day stages (activeMins + waitMins) into sequential task blocks in the right baker\'s column. Items without recipes get a single block using their estimated time (or 60 min). Baker columns are matched by primaryBaker / secondaryBaker name from the board item; falls back to the first role slot. 15-min gap between recipe batches. Existing schedule asks for confirmation before replacing.'],
   '2.5.89': ['🔄 Schedule Builder layout rotation — timeline now reads top-to-bottom (staff/equipment names are column headers across the top; time flows down the Y-axis). Each baker gets a column; task blocks are positioned vertically by start time and draggable between columns and time slots. Zoom slider now controls vertical scale (px/min). Click any empty slot in a column to add a task at that time.'],
-  '2.5.88': ['✨ Schedule Builder + date-aware planning — new "Schedule" tab (between Bake Board and Daily Plan) brings back the full drag-and-drop Gantt timeline editor with date navigation. Each date stores its own independent set of task blocks (bk_vis_blocks_YYYY-MM-DD). Build schedules days in advance: use ← → arrows or the date picker to switch dates; existing blocks are preserved per date. Daily Plan also gains date navigation (← → + date picker + Today button) and reads the selected date\'s blocks. Legacy bk_vis_blocks data auto-migrated to today\'s key on first load. Schedule Builder features: + Recipe button imports a recipe\'s stages as sequential blocks into a baker lane; Save/Templates for reusable schedule patterns; zoom slider; print Gantt + per-baker checklist sheets.'],
-  '2.5.87': ['✨ Daily Plan tab — new tab between Bake Board and Inventory. Shows each baker\'s personal production schedule for the day, built live from the Bake Board. Per-baker card: color-coded task bars on a horizontal timeline with 30-min ruler ticks, hatched "open window" bands showing free time between tasks (≥15 min shown, ≥30 min labeled with duration), task list with start/end times and durations, header stats (task count, active hours, open windows + available time). Scales to full day range from Bake Board time settings. Refresh button re-reads the board on demand.'],
+  '2.5.88': ['✨ Schedule Builder + date-aware planning — new "Schedule" tab (between Production Board and Daily Plan) brings back the full drag-and-drop Gantt timeline editor with date navigation. Each date stores its own independent set of task blocks (bk_vis_blocks_YYYY-MM-DD). Build schedules days in advance: use ← → arrows or the date picker to switch dates; existing blocks are preserved per date. Daily Plan also gains date navigation (← → + date picker + Today button) and reads the selected date\'s blocks. Legacy bk_vis_blocks data auto-migrated to today\'s key on first load. Schedule Builder features: + Recipe button imports a recipe\'s stages as sequential blocks into a baker lane; Save/Templates for reusable schedule patterns; zoom slider; print Gantt + per-baker checklist sheets.'],
+  '2.5.87': ['✨ Daily Plan tab — new tab between Production Board and Inventory. Shows each baker\'s personal production schedule for the day, built live from the Production Board. Per-baker card: color-coded task bars on a horizontal timeline with 30-min ruler ticks, hatched "open window" bands showing free time between tasks (≥15 min shown, ≥30 min labeled with duration), task list with start/end times and durations, header stats (task count, active hours, open windows + available time). Scales to full day range from Production Board time settings. Refresh button re-reads the board on demand.'],
   '2.5.86': ['🔧 Supply Sheet — redesigned to match inventory sheet logic: On Hand (pre-filled from current board data, shaded column) + two blank Used columns (additive, deducted from BOD). Claude reads the two Used columns and calculates New On Hand = BOD − Used1 − Used2, then moves items to In Stock / Order Soon / Order Now. Receiving still flows through Receive Delivery (receipt scan) or manually.'],
   '2.5.85': ['✨ Supply Board — printable BOH/FOH count sheets + photo scan. Print Sheet (BOH or FOH) generates a two-column landscape sheet with par levels pre-filled and On Hand / Used Today columns for handwriting. Scan Sheet (📷) uploads a photo of the filled sheet — Claude vision reads each row\'s handwriting and auto-moves items to In Stock / Order Soon / Order Now based on on-hand vs par thresholds (≥par = In Stock, ≥50% = Order Soon, <50% = Order Now). Requires a cloud connection.'],
   '2.5.84': ['🐛 Supply Board — fixed two regressions on every render: (1) column widths were reset because sbApplyMobileLayout() was overwriting flex values AFTER sbApplyColWidths(); now sbApplyColWidths() runs last so saved widths always win. (2) scroll position in each column body was lost on every update because innerHTML replacement resets scrollTop; now scroll positions are saved before render and restored after.'],
@@ -33358,7 +33458,7 @@ const VERSION_NOTES = {
   '2.5.75': ['📋 Supply Board lifecycle expansion — 5-column Kanban (In Stock → Order Soon → Order Now → Ordered → Backordered). New flows: (1) Ordered lane — tap "📋 Ordered" on any Order Now card after placing the order; card moves to blue Ordered column with expected delivery date field, B/O and Re-order buttons. (2) Backordered lane — tap "⏳ B/O" to flag supplier can\'t fill; card moves to purple Backordered column with Re-order button. (3) Wastage/Write-Off — 🗑 button on In Stock cards opens write-off modal; logs qty/unit/reason/note to bk_wastage_log and deducts from on-hand (if units compatible). (4) Lead time warning — set leadTimeDays on ingredient; In Stock card shows amber/red warning badge when days-of-stock ≤ lead time + 1 day. (5) Supplier phone — supplierPhone field in ingredient edit; shown on order-side cards. (6) Receive modal shows what was ordered (qty, by whom, expected delivery) when item is in Ordered/Backordered state. All drag-and-drop extended to all 5 columns. bk_wastage_log synced to Firebase.'],
   '2.5.74': ['🔲 QR code self-describing BOD sheet — the printed Inventory activity sheet now has a QR code in the footer encoding the full item list (and exact column split) at print time. When scanning, jsQR decodes the QR from the photo; if decoded, the cloud function uses the sheet\'s own embedded item list instead of the current Firestore state. Sheet is now self-describing: scanning always works correctly even if items are added/removed/reordered after printing. No manual reprinting required. Fallback: if QR can\'t be decoded, behavior is unchanged (uses current Firestore items). CDN libs: qrcode@1.5.3 (print window), jsQR@1.4.0 (lazy-loaded at scan time).'],
   '2.5.73': ['§9 Costing + Leadership & Service Standards. (§9) Supply Board cost visibility: stock cards show ~$X/wk badge when weekly usage × price/gram is known; order cards show ~$X to restock badge based on par deficit; board header shows total estimated weekly raw material cost across all tracked items. (Leadership) New Standards tab (Owner-only) with 3 sub-tabs: (1) Standards Library — 15 pre-seeded standards across 9 categories (Customer Engagement, Professional Conduct, Product Knowledge, Attentiveness, Cleanliness, Personal Conversations, Management Communication, Leading by Example, Employee Coaching); full CRUD; each standard has Expected, Why It Matters, Acceptable/Unacceptable examples, How to Teach. (2) Observations — submit positive or coaching notes linked to a standard, assign to manager, acknowledge workflow with timestamp. (3) Development — post weekly topics with per-staff acknowledgment tracking. Data in bk_standards, bk_observations, bk_dev_topics (all synced to Firebase).'],
-  '2.5.72': ['Design Phase 3 — Remaining modals. Applied .modal-card/header/body/footer structure, .modal-close-btn, .btn-* classes, .label-sm, .form-input, and .divider-label to: pl-edit-modal (ingredient editor — full conversion), rr-modal (Restock Request — full conversion), sb-unmatched-modal, add-ingredient-modal, new-recipe-modal, ch-import-modal, manage-cats-modal, ch-edit-line-modal, ch-recipe-link-modal, Supply List panel header, deploy-modal. Dough Timer and Bake Board retain their intentional high-contrast touchscreen design.'],
+  '2.5.72': ['Design Phase 3 — Remaining modals. Applied .modal-card/header/body/footer structure, .modal-close-btn, .btn-* classes, .label-sm, .form-input, and .divider-label to: pl-edit-modal (ingredient editor — full conversion), rr-modal (Restock Request — full conversion), sb-unmatched-modal, add-ingredient-modal, new-recipe-modal, ch-import-modal, manage-cats-modal, ch-edit-line-modal, ch-recipe-link-modal, Supply List panel header, deploy-modal. Production Timer and Production Board retain their intentional high-contrast touchscreen design.'],
   '2.5.71': ['§8 Auto Status (two-way) + Design Phase 2 (Supply Board). (§8) Central sbEvalAutoStatus() evaluates par vs on-hand in both directions: qty ≥ par → in_stock (auto-clears order flags); 0.5×par ≤ qty < par → order_soon; qty < 0.5×par → order_now. Wired into on-hand qty edits, par edits, manual receive, and AI receipt apply — so receiving above par automatically moves the item back to In Stock, and dropping below par auto-flags without manual drag. (Design Ph.2) Supply Board toolbar buttons converted to .btn-* design system classes: Receive Delivery (btn-primary), Report/Supply List (btn-secondary), Reset/Select (btn-ghost), Save/+Add Item (btn-success). Quick-add form buttons also converted.'],
   '2.5.70': ['§3 Receive modal overhaul + §4 Smarter AI scanning + Design Phase 1. (§3) Modal rebuilt with design system classes; last-received tracking (shows when/how much last received); par vs on-hand display with stock-weeks estimate; price/pkg fields in grid layout. (§4) Supplier hint field on receipt upload — pre-enter supplier name before scanning; known supplier→ingredient mappings fed to AI prompt so item names match your ingredient list from first scan; mappings grow automatically with every delivery. (Design) Centralized component utility classes: .btn-primary/secondary/ghost/success/danger, .label-sm, .form-input, .modal-card/header/body/footer, .info-banner, .status-chip — reference implementation in receive + photo modals.'],
   '2.5.69': ['🔗 Supplier Mapping + Unmatched Queue — (1) Supplier Mapping: every confirmed receipt match auto-saves a supplier→description→ingredient mapping (bk_supplier_mappings); future deliveries from the same supplier auto-match by exact description before fuzzy logic, so the system gets smarter with every delivery. (2) Unmatched Queue: receipt items with no ingredient match are saved to bk_unmatched_queue instead of being silently dropped; an amber badge in the Supply Board header shows pending count; click to open the queue and resolve each item by searching for a match or creating a new ingredient. (3) Unit conflict hardening: manual receive modal now also alerts and cancels (instead of replacing) when unit types are incompatible. (4) Auto-status: items received via scan auto-move to in_stock.'],
@@ -33412,10 +33512,10 @@ const VERSION_NOTES = {
   '2.5.21': ['🔄 Backfill recipeId on existing order lines — backfillOrderLineRecipeIds() runs once post-signin (flag bk_migration_ol_recipeid_v1); loops every channel order line and stamps recipeId from resolveRecipeId(product) where missing; saves to Firestore only if any lines changed; all lines from PRODUCT_TO_RECIPE and _productRecipeLinks now carry recipeId'],
   '2.5.20': ['🔗 Channel order lines now store recipeId — recipe link saved directly on each order line at add-time (from PRODUCT_TO_RECIPE or runtime map); edit modal pre-selects from line.recipeId (falls back to name lookup); saving edit now writes recipeId to the line and keeps _productRecipeLinks in sync; channels list shows 🔗 recipe name badge (or ⚠ no recipe) on each line; freezerGetTodayPull, freezerGetNextDayPull, bbSuggestWeekDemand, and bbDemandByDayRow all match by recipeId as well as product name — eliminates name-mismatch misses for any line with a recipe link set'],
   '2.5.19': ['🔗 Recipe ingredients now store plId — price library ID saved on each ingredient at add-time (from auto-fill or picker); resolveIngCost, plSyncIngredient, plSyncAllIngredients, and ingredient badge all resolve by ID first, name fallback; prevents silent costing breakage if a library item is renamed; "📚 Price Library" picker now fills the add-ingredient modal directly when open'],
-  '2.5.18': ['🔗 Log to Freezer wired through itemLinks — when logging a bake board item to the freezer, the correct freezer and item are now auto-selected by recipe ID match (via itemLinks) rather than substring guessing; falls back to name-via-itemLinks, then substring for unlinked items; restock request freezer picker benefits from the same improvement; also fixed wpLogToFreezer to use per-column Monday so it works correctly in cross-week views'],
+  '2.5.18': ['🔗 Log to Freezer wired through itemLinks — when logging a production board item to the freezer, the correct freezer and item are now auto-selected by recipe ID match (via itemLinks) rather than substring guessing; falls back to name-via-itemLinks, then substring for unlinked items; restock request freezer picker benefits from the same improvement; also fixed wpLogToFreezer to use per-column Monday so it works correctly in cross-week views'],
   '2.5.17': ['🔗 Smart Plan / Priority List wired through itemLinks — demand calculation (bbSuggestWeekDemand, bbDemandByDayRow) now resolves a freezer item\'s linked recipe/ingredient name before matching channel products; recipe lookup in both bbSuggestGetItems and Smart Plan now uses itemLinks by ID with name fallback; a misnamed freezer item like "Cinnamon Buns" linked to recipe "Croissant Cinnamon Bun" now surfaces correctly in Priority List with correct demand, batch suggestion, and shelf-life cap'],
   '2.5.16': ['🔗 Freezer pull wired through itemLinks — pull calculation now resolves a freezer item\'s linked recipe or ingredient name and matches against either name in channel order lines; fixes mismatches like "Cinnamon Buns" (freezer) vs "Croissant Cinnamon Bun" (channel); also made today\'s pull and tomorrow\'s pull consistent — both now respect the channel\'s activeThisWeek flag'],
-  '2.5.15': ['📅 Bake Board navigation — arrows now move by view size (1 day in 1-day mode, 3 days in 3-day mode, 7 days in 7-day mode); new "week start day" selector lets you set any day as the first column of a 7-day view (e.g. Sun first so today\'s Sunday shows at the left); cross-week views (e.g. Sun from one data week + Mon-Sat from the next) are handled correctly — moving, copying, adding, and deleting items all write to the right data week automatically'],
+  '2.5.15': ['📅 Production Board navigation — arrows now move by view size (1 day in 1-day mode, 3 days in 3-day mode, 7 days in 7-day mode); new "week start day" selector lets you set any day as the first column of a 7-day view (e.g. Sun first so today\'s Sunday shows at the left); cross-week views (e.g. Sun from one data week + Mon-Sat from the next) are handled correctly — moving, copying, adding, and deleting items all write to the right data week automatically'],
   '2.5.14': ['🔗 Freezer link migration tool — amber banner appears when unlinked items exist; "Link Now" opens a step-through modal covering every unlinked item across all freezers; auto-matches each item to a recipe or ingredient by name and pre-selects the best match; confirm, swap to a different pick, or mark as Manual; progress bar tracks completion; skipped items can be revisited next time the banner is shown'],
   '2.5.13': ['🔗 Freezer data integrity — Add Item now has 3 source tabs: Recipe (pick from recipe library), Ingredient (pick from price library), Manual (free text for purchased/external items); each item displays a source badge (📖 recipe / 🧂 ingredient / · unlinked) so mis-linked items are immediately visible; source stored as itemLinks per freezer — all existing items appear as unlinked until re-added or migrated'],
   '2.5.12': ['🗂 Recipe UI — recipes now open in a 3-tab modal (Details / Production / Costing) instead of inline expansion; cards show a compact summary with click-to-open; Costing tab includes an inline unit converter (oz/lbs/cups/tbsp/tsp → grams)'],
@@ -33423,22 +33523,22 @@ const VERSION_NOTES = {
   '2.5.10': ['❄️ Freezer — "Today\'s Pull" column removed (was showing stale prior-day numbers); "Par" column renamed to "Min Stock" for clarity'],
   '2.5.9': ['🔄 Square inventory — fully automatic: squareNightlyPush Firebase Function now runs at 9 PM ET every night with no computer required; fixed channel filter bug that was silently skipping all products (was restricted to "bella" channels; now sums all channels, relying on the variation ID map to filter to retail items); manual "Push to Square" button still works for ad-hoc pushes; both manual and scheduled pushes write a result log to Firestore (bk_square_sync_log); Supply Board now shows a live Square status badge (🟢/🟡/🔴) under the push button indicating last sync time, item count, and source (auto vs. manual); badge updates in real-time when a push completes'],
   '2.5.8': ['📅 Priority List — daily demand breakdown: each card now shows demand by day-of-week (SU M T W TH F SA) instead of a single "4-day demand" total; days with no demand show a dash; source-grouped items (e.g. Croissant Dough) sum demand across all variants per day; spans all 7 days so the full week\'s demand is visible at a glance'],
-  '2.5.7': ['🗂 Bake Board — tab navigation redesigned: tabs are now larger (15px, bold) with a thicker 3px active underline for clear visual prominence; "Needs Baking" renamed to "Priority List" — reflects that the tab covers all production needs (dough mixing, shaping, baking) not just literal baking'],
+  '2.5.7': ['🗂 Production Board — tab navigation redesigned: tabs are now larger (15px, bold) with a thicker 3px active underline for clear visual prominence; "Needs Baking" renamed to "Priority List" — reflects that the tab covers all production needs (dough mixing, shaping, baking) not just literal baking'],
   '2.5.6': ['🧺 Smart Plan — Pull from Freezer workflow: phase simplified to 2 states (Pre-Pull / Post-Pull); day auto-resets to Pre-Pull each morning; "Pull from Freezer" button in summary bar opens a pull checklist modal — shows each item\'s pull qty, current stock, and stock after pull; ⚠ shortage alerts flag items where freezer stock is less than today\'s pull demand with "make N batches" guidance; gap-cover logic: when a demand gap is smaller than a full batch AND current freezer stock covers it, Smart Plan shows "Pull N from freezer — covers gap" instead of scheduling a batch; confirming the pull switches to Post-Pull phase and removes covered-from-freezer items from the plan'],
   '2.5.5': ['⏱ Smart Plan — production phase picker: clickable badge in the summary bar cycles between Morning / In Production / Restocked; in Restocked phase the Today pill in every burn-down row is greyed out with strikethrough to show it\'s already been fulfilled; phase persists in sessionStorage for the day; popup closes on click-outside; sets the pattern for future interactive popup controls'],
-  '2.5.4': ['🎯 Smart Plan — production-aware: items whose stock + planned bake board production already covers demand are removed from the list entirely; each card now shows day-selector buttons (Mo/Tu/We…) so baker can plan on any allowed day — clicking opens the stage-chain approval modal for that day; "Add to Board" button moved inline with day buttons; burn-down row now shows "+N planned" pill and uses stock+planned as the coverage threshold; fixed bbSuggestItemOnBoard to check sourceItem and text fields (not just name); fixed spDirectAdd to use name field matching board convention; added batchId to all board items added via batch plan so multi-stage recipes count as 1 batch not N'],
+  '2.5.4': ['🎯 Smart Plan — production-aware: items whose stock + planned production board production already covers demand are removed from the list entirely; each card now shows day-selector buttons (Mo/Tu/We…) so baker can plan on any allowed day — clicking opens the stage-chain approval modal for that day; "Add to Board" button moved inline with day buttons; burn-down row now shows "+N planned" pill and uses stock+planned as the coverage threshold; fixed bbSuggestItemOnBoard to check sourceItem and text fields (not just name); fixed spDirectAdd to use name field matching board convention; added batchId to all board items added via batch plan so multi-stage recipes count as 1 batch not N'],
   '2.5.3': ['📊 Smart Plan — inline burn-down row on every product card: Stock pill + cumulative demand by day (green → amber at 85% → red ⚠ when exceeded); source-grouped cards (e.g. Croissant Dough) show per-variant burn-down rows; ✓ On Board cards also show burn-down so stock coverage is visible at a glance'],
-  '2.5.2': ['🗓 Smart Plan — new Bake Board tab; auto-generates a full 7-day production plan from channel demand + freezer inventory + recipe stage chains; each day column shows what needs to happen and why (urgency badge); derivative products (Almond/Choc Croissant) collapse to their source dough recipe; "Add to Board" on a card opens the existing stage-chain approval modal; "Add All" on a day header directly adds all unscheduled tasks for that day; already-scheduled items show as ✓ On Board; overflow section shows items planned for next week; plan updates live when you navigate weeks'],
+  '2.5.2': ['🗓 Smart Plan — new Production Board tab; auto-generates a full 7-day production plan from channel demand + freezer inventory + recipe stage chains; each day column shows what needs to happen and why (urgency badge); derivative products (Almond/Choc Croissant) collapse to their source dough recipe; "Add to Board" on a card opens the existing stage-chain approval modal; "Add All" on a day header directly adds all unscheduled tasks for that day; already-scheduled items show as ✓ On Board; overflow section shows items planned for next week; plan updates live when you navigate weeks'],
   '2.5.1': ['🐛 Channels — fix drag reorder silently failing on import-added rows (same numeric ID type mismatch as Edit/X); chLineDrop now coerces both IDs to String before the find() call'],
   '2.5.0': ['🐛 Channels — fix Edit and X buttons silently doing nothing on order lines whose ID was stored as a number (from the Import function); removeOrderLine and openEditLineModal now coerce both sides to String before comparing, matching the approach already used in updateOrderQty; import ID generator changed from numeric Date.now()+Math.random() to a string "ol_..." format so new imports are consistent with picker-added lines'],
   '2.4.99': ['📱 Supply Board — mobile-friendly: tab-based column switching on small screens (≤640px); In Stock / Order Soon / Order Now appear as full-width tabs instead of three cramped side-by-side columns; active tab highlighted in navy; order badge counts update in tabs; resize/orientation-change listener re-applies layout automatically'],
   '2.4.98': ['🔗 Source Recipe — derivative products (Almond Croissant, Chocolate Croissant, etc.) can now be linked to a base dough recipe in their recipe form; Needs Baking collapses all variants of the same source into one "Make [Base Dough]" card with combined demand from all variants; stage planning uses the source recipe\'s stages so the action is correct (Mix Dough → Laminate & Form, not Roll & Cut which assumes dough already exists); recipe form gains a "Source Dough Recipe" dropdown in the Production section'],
-  '2.4.97': ['🎨 Visual Revamp — refined design system: tighter CSS variables (--radius, --shadow-sm, --shadow, --navy, --badge- classes), 15px base font, cleaner Inter typography; navigation stripped of emoji for professional SaaS look; nav active state updated to navy underline tab pattern; Needs Baking cards redesigned with CSS badge classes, cleaner hierarchy, subtle shadows; Bake Board tab strip converted to underline-style tabs; header utility buttons decluttered'],
-  '2.4.96': ['🗓 Needs Baking — Batch Stage Planning & Demand Spike Detection: suggestions now show a pre-computed "Suggested Make Day" (nearest allowed production day within 4 days); tapping "Plan this batch" opens an approval sheet showing the full production stage chain (e.g. Mon: Mix Dough → Tue: Laminate & Form) calculated backward from the target day; confirming adds all stages to the correct Bake Board days across week boundaries; suggestions automatically disappear once the item is scheduled within the next 4 days or dismissed (4-hr cooldown); ⚡ Demand Spike detection flags items where a pending FOH restock request would deplete stock below par — spike items sort to the top; recipe form gains a "Freezer shelf life (days)" field to cap suggested batch quantities; day override buttons let bakers pick a different anchor day before confirming'],
+  '2.4.97': ['🎨 Visual Revamp — refined design system: tighter CSS variables (--radius, --shadow-sm, --shadow, --navy, --badge- classes), 15px base font, cleaner Inter typography; navigation stripped of emoji for professional SaaS look; nav active state updated to navy underline tab pattern; Needs Baking cards redesigned with CSS badge classes, cleaner hierarchy, subtle shadows; Production Board tab strip converted to underline-style tabs; header utility buttons decluttered'],
+  '2.4.96': ['🗓 Needs Baking — Batch Stage Planning & Demand Spike Detection: suggestions now show a pre-computed "Suggested Make Day" (nearest allowed production day within 4 days); tapping "Plan this batch" opens an approval sheet showing the full production stage chain (e.g. Mon: Mix Dough → Tue: Laminate & Form) calculated backward from the target day; confirming adds all stages to the correct Production Board days across week boundaries; suggestions automatically disappear once the item is scheduled within the next 4 days or dismissed (4-hr cooldown); ⚡ Demand Spike detection flags items where a pending FOH restock request would deplete stock below par — spike items sort to the top; recipe form gains a "Freezer shelf life (days)" field to cap suggested batch quantities; day override buttons let bakers pick a different anchor day before confirming'],
   '2.4.95': ['📅 Recipe Library — Allowed Production Days: each recipe now has a day-of-week picker in the Production section; set which days this recipe can be started (e.g. Mon/Wed/Fri); days left blank = any day allowed; the Needs Baking suggestion board respects these constraints — day buttons are only enabled on allowed production days, grayed out otherwise; this is the first step toward labor-aware scheduling'],
-  '2.4.94': ['💡 Bake Board — "Needs Baking" suggestions tab: a second tab on the Bake Board analyzes current freezer stock vs. pars vs. upcoming 7-day channel demand and surfaces items that need production; cards show current count, par, weekly demand, and the production gap in units and suggested batches (from recipe yieldQty if recipe is linked by name); items sorted by urgency — Critical (below today\'s pull) → Low (below par) → Projected (will go below par this week); each card has day-of-week buttons for the current week so baker can tap a day to instantly add the item to the Bake Board with suggested batch count; also shows active restock requests as a demand signal'],
+  '2.4.94': ['💡 Production Board — "Needs Baking" suggestions tab: a second tab on the Production Board analyzes current freezer stock vs. pars vs. upcoming 7-day channel demand and surfaces items that need production; cards show current count, par, weekly demand, and the production gap in units and suggested batches (from recipe yieldQty if recipe is linked by name); items sorted by urgency — Critical (below today\'s pull) → Low (below par) → Projected (will go below par this week); each card has day-of-week buttons for the current week so baker can tap a day to instantly add the item to the Production Board with suggested batch count; also shows active restock requests as a demand signal'],
   '2.4.93': ['❄️ Restock Request → Freezer deduction: "Baked & Delivered" now first shows a confirm sheet — matched freezer + item (auto-matched by name, adjustable) and quantity from the ticket — before marking done and pushing to Square; confirming deducts from freezer stock using the existing count-add logic (count − qty) so the freezer reflects what was pulled; both the freezer deduction and Square push happen in one tap'],
-  '2.4.92': ['❄️ Bake Board → Freezer — Phase 1 connection: long-press any Bake Board task → "Log to Freezer" opens a confirm sheet showing the item, quantity (pre-filled from recipe yield × batch count if a recipe is linked), and a freezer + item picker with best-match auto-selection by name; confirming adds to the current freezer count (Add, not Replace) and credits "Name (Bake Log)" in the updatedBy field; works for both manual and recurring bake board items'],
+  '2.4.92': ['❄️ Production Board → Freezer — Phase 1 connection: long-press any Production Board task → "Log to Freezer" opens a confirm sheet showing the item, quantity (pre-filled from recipe yield × batch count if a recipe is linked), and a freezer + item picker with best-match auto-selection by name; confirming adds to the current freezer count (Add, not Replace) and credits "Name (Bake Log)" in the updatedBy field; works for both manual and recurring production board items'],
   '2.4.91': ['📋 Week Plan — fixed move-button roadblock: recurring template cards (MORNING ROUTINE etc.) are now embedded directly into the per-day item array instead of being prepended in display-only; all items in a column — recurring and manual alike — share the same ordered list, so ↑/↓ works across the full column with no invisible ceiling; first item in the column disables ↑, last item disables ↓, everything in between can move freely; existing weeks auto-migrate on first open (recurring items injected at top, then freely reorderable); recurring items can also be drag-reordered; swipe-to-delete still blocked on recurring items to prevent accidental template removal'],
   '2.4.90': ['🏷 Supply Board — Attribution: every status change (flag, move, return to stock) now records who made it and their area (FOH / Kitchen / Owner); Order Soon and Order Now cards show "👤 Name · FOH/Kitchen · time" at the bottom in area-colored text (blue = FOH, green = Kitchen, amber = Owner); card background picks up a subtle area tint so at a glance you can tell which team flagged each ingredient; In Stock cards show who last returned the item to stock; attribution survives drags, batch-moves, and receive confirmations'],
   '2.4.89': ['📋 Channels — Wk Units now updates live as you type: changed qty input event from "change" (fires on blur) to "input" (fires on every keystroke); Wk Units cell updates in-place with a green flash confirming the save, no full re-render needed; fixed a secondary bug where Wk Units never reflected saves at all (renderWeeklySummary was called but not the channel table)'],
@@ -33508,8 +33608,8 @@ const VERSION_NOTES = {
   '2.4.25': ['🏪 Channels: standardized order grid to always show Mon–Sun columns (non-active days dimmed at 35% opacity); added ✏ Edit button to every channel card to edit name, type, contact, active days, standing order setting, and notes without deleting and recreating the channel; all existing order quantities are preserved when a channel is updated'],
   '2.4.24': ['📦 Dated stock, shelf life & carryover — new "Stock & Carryover" tab on Today\'s Board; log production lots with product, quantity, production date, and storage condition (room temp / refrigerated / frozen); shelf life configurable per product per storage condition (Owner only); expiry convention per product must be explicitly set ("production day counts as day 1" vs "day after production"); carryover calculation for any opening date: replenish = max(0, par − eligible carryover), allocating earliest-expiring lots first; unknown-age lots flagged and excluded from eligible count; expired lots remain recorded until disposal is manually confirmed; storage condition changes do NOT reset production date or age; existing inventory retained as "unknown age" lots; bk_stock_lots + bk_product_shelf keys stored locally only (not added to FB_SYNC_KEYS to avoid blocking cloud sync until Firebase Function is updated)'],
   '2.4.23': ['🧭 Nav simplified — removed End of Day, Display Stock, Day View, and Prep Items tabs from navigation; all pages, data, and storage keys preserved intact; Day View Square config modal now closes cleanly instead of linking to removed EOD tab'],
-  '2.4.22': ['📅 Bake Board defaults to 3-day view on load'],
-  '2.4.21': ['⏱ Dough Timer ↔ Recipe connection fixed — "Send to Dough Timer" button now properly upserts a Dough Timer recipe entry (in bk_dough_recipes) linked to the main recipe by _sourceRecipeId, instead of the broken approach of attaching steps directly to the batch (which the timer tick never read); each recipe stage is now split correctly into separate active step + wait/rest step so the timer can distinguish action time from rest time; wait steps ≥30 min get staggerSuggest:true so the "start next batch" alert fires during long rests; pressing the button a second time re-syncs the timer recipe from the latest stage data; "📖 From Library" picker also updated with the same split logic; navigates to Dough Timer with recipe pre-selected so baker just taps ▶ Start'],
+  '2.4.22': ['📅 Production Board defaults to 3-day view on load'],
+  '2.4.21': ['⏱ Production Timer ↔ Recipe connection fixed — "Send to Production Timer" button now properly upserts a Production Timer recipe entry (in bk_dough_recipes) linked to the main recipe by _sourceRecipeId, instead of the broken approach of attaching steps directly to the batch (which the timer tick never read); each recipe stage is now split correctly into separate active step + wait/rest step so the timer can distinguish action time from rest time; wait steps ≥30 min get staggerSuggest:true so the "start next batch" alert fires during long rests; pressing the button a second time re-syncs the timer recipe from the latest stage data; "📖 From Library" picker also updated with the same split logic; navigates to Production Timer with recipe pre-selected so baker just taps ▶ Start'],
   '2.4.20': ['🧩 Add Ingredient modal — replaced the broken inline add-form with a proper popup modal; click "+ Add Ingredient" on any recipe card to open it; modal has labeled fields (Name with library autocomplete, Amount, Unit, $/Unit), auto-fills $/unit and unit from the price library, shows live total cost preview, Enter key advances through fields, shows ✓ Added confirmation after each addition with the count updating on the Done button; the modal stays open for rapid multi-ingredient entry and re-renders the recipe card on close; "📚 Price Library" picker button also retained'],
   '2.4.19': ['✏️ Recipe editor overhaul — ingredient table now shows editable fields with a clear underline-on-focus affordance; amount + unit in one compact cell; live Total column updates in place without re-rendering; "Recipe Details" header shows a green ✓ saved badge after any field edit (auto-fades); redesigned "Add Ingredient" panel with labeled inputs (NAME / AMOUNT / UNIT / $/UNIT), live cost preview as you type, Tab-to-next-field and Enter-to-add keyboard flow, and auto-focus on the name field after adding so you can add multiple ingredients quickly; Firebase sync path unchanged — save() → localStorage monkey-patch → secureFlush()'],
   '2.4.18': ['🐛 Fix — prepStatus declared with var instead of let so it hoists correctly when renderRecipes() is called during init before the declaration is reached; guards added in recipeCard so the prep-item banner renders safely even if prepStatus or PREP_STATUS_META is not yet initialized'],
@@ -33521,7 +33621,7 @@ const VERSION_NOTES = {
   '2.4.12': ['☁ Cloud sync — bk_price_lib (raw material prices, Owner-only write) and bk_supply_board (order board state) are now in FB_SYNC_KEYS; both keys added to server-side KEYS whitelist in functions/access.js; ☁ Save buttons added to Supply Board header and Raw Material Prices panel header; requires Firebase Function re-deploy to take effect'],
   '2.4.11': ['🎨 Root fix — CSS variable --accent was incorrectly set to #111111 (black) instead of the intended #e8a045 (warm orange); this caused every action button, active chip, and accent element across the entire app to appear black; corrected at the source so Raw Materials + Add/Save, Supply Board chips, Bulletin Board, Opening/Closing, and all other var(--accent) elements now render with the correct bakery amber color'],
   '2.4.10': ['📦 Supply Board — on-hand quantity: each In Stock card now has a # input and free-text unit field (bags, lbs, cases, etc.) saved per item; 🐛 filter chips (FOH/BOH etc.) no longer go black when active — fixed by replacing var(--accent)=#111 with hardcoded #e8a045 orange'],
-  '2.4.9': ['📅 Bake Board view selector — dropdown (7 Days / 3 Days / 1 Day) in the board header; narrower views automatically start from today\'s column (or Monday if viewing another week) and columns expand to fill the space'],
+  '2.4.9': ['📅 Production Board view selector — dropdown (7 Days / 3 Days / 1 Day) in the board header; narrower views automatically start from today\'s column (or Monday if viewing another week) and columns expand to fill the space'],
   '2.4.8': [
     '🐛 Fix — Supply Board (v2.4.7) used `var SB_KEY` which conflicted with the Staff Board\'s existing `const SB_KEY`; this SyntaxError prevented the entire app script from loading, breaking the login screen; renamed to `_SB_SUPPLY_KEY` to resolve the conflict',
   ],
@@ -33529,7 +33629,7 @@ const VERSION_NOTES = {
     '📦 Supply Board — replaces Price Library tab with a 3-column Kanban ordering board (In Stock / Order Soon / Order Now); drag items between columns or use quick-move ⏰🚨 buttons; filter by FOH, BOH, Liquid, Solid, Sandwich, Kitchen, Most Common; sort by Category, A–Z, or Most Common (recipe usage); group-select mode for bulk moves; qty + note fields on ordered items with timestamp; ↩ return to stock; nav badge shows Order Now count; 🖨 print end-of-day order report grouped by category; 💰 Manage Prices button slides in price editor; all price data unchanged',
   ],
   '2.4.6': [
-    '📋 Bake Board — parallel task indicator: drag an item onto the right side of another card to run them side-by-side (green ghost + outline shows parallel zone); the dropped item gets a ∥ badge and both cards share a row; dragging back to a gap between cards returns to sequential order; long-press → "Break parallel" removes the flag; groups of 3+ are supported by stacking consecutive parallel items in one row',
+    '📋 Production Board — parallel task indicator: drag an item onto the right side of another card to run them side-by-side (green ghost + outline shows parallel zone); the dropped item gets a ∥ badge and both cards share a row; dragging back to a gap between cards returns to sequential order; long-press → "Break parallel" removes the flag; groups of 3+ are supported by stacking consecutive parallel items in one row',
   ],
   '2.4.5': [
     '🔗 Recipes — enhanced Price Library → ingredient linking: typing or picking an ingredient name that matches the library now auto-fills $/g and unit immediately; new "📚 Library" button opens a searchable modal to browse all library items by category and click-to-insert; "📚 Sync All" button on the ingredients section updates all matching ingredient prices in one click; library-linked rows get a subtle green tint and a cleaner badge (shows ≠ in amber when price differs from library)',
@@ -33538,7 +33638,7 @@ const VERSION_NOTES = {
     '💰 Recipes — labor cost demoted from a prominent tile to a discreet footnote line below the cost tiles; labor rate input stays inline but small; main tiles are now Ingredients · Total Cost · Retail Value · Margin',
   ],
   '2.4.3': [
-    '📋 Bake Board — items now render in user-controlled order instead of being locked into phase groups; drag-to-reorder now sticks across re-renders; phase shown as colored left border + inline tag on each card instead of section header',
+    '📋 Production Board — items now render in user-controlled order instead of being locked into phase groups; drag-to-reorder now sticks across re-renders; phase shown as colored left border + inline tag on each card instead of section header',
   ],
   '2.4.2': [
     '🐛 Fix — secureFlush race condition: if the 400ms auto-save timer fired while a flush was already running, it silently dropped and items could get stuck; now reschedules instead; also auto-retries after any flush if items remain pending',
@@ -33569,10 +33669,10 @@ const VERSION_NOTES = {
     '🔒 Auth — fixed "Connecting…" stuck screen after GitHub deploy: sign-in gate now shows immediately on page load (before Firebase finishes connecting) and a 10-second timeout ensures the login prompt always appears even if the server call hangs',
   ],
   '2.3.3': [
-    '📊 Bake Board — "Plan from Sheet" button: paste your MAIN sheet (columns A–I, all rows) and the app parses Mon–Sun quantities, auto-matches products to recipes, calculates batch counts (units ÷ recipe yield), shows a grouped preview, then pushes the week\'s items to the Bake Board in one click; "Clear day items first" option lets you replace an existing week',
+    '📊 Production Board — "Plan from Sheet" button: paste your MAIN sheet (columns A–I, all rows) and the app parses Mon–Sun quantities, auto-matches products to recipes, calculates batch counts (units ÷ recipe yield), shows a grouped preview, then pushes the week\'s items to the Production Board in one click; "Clear day items first" option lets you replace an existing week',
   ],
   '2.3.2': [
-    '🧹 Navigation — removed Inventory Dashboard, Yield Rules, and Staff Count Sheet tabs (superseded by Bake Board and other active tools)',
+    '🧹 Navigation — removed Inventory Dashboard, Yield Rules, and Staff Count Sheet tabs (superseded by Production Board and other active tools)',
   ],
   '2.3.1': [
     '💰 Price Library — new owner tab with all 53 raw material ingredients pre-loaded from the master price sheet ($/gram, case cost, case weight); edit any price and it flows to recipes automatically',
@@ -33580,58 +33680,58 @@ const VERSION_NOTES = {
   ],
   '2.3.0': [
     '🌱 Recipes — Pre-ferments section added to every recipe: define Levain, Poolish, Biga, Starter, or custom preferments with grams per batch, lead time (hrs), and optional hydration %; existing levain grams data auto-migrates to the new format',
-    '🌱 Bake Board — Each day column now shows a "Pre-ferments" summary aggregating total grams needed per type across all recipe-linked items for that day, with lead time shown so you know how far ahead to start them',
+    '🌱 Production Board — Each day column now shows a "Pre-ferments" summary aggregating total grams needed per type across all recipe-linked items for that day, with lead time shown so you know how far ahead to start them',
   ],
   '2.2.9': [
-    '👤 Recipes — Stage baker assignment now supports four modes: "Primary (item)" and "Secondary (item)" resolve to whoever is set as primary/secondary baker on the Bake Board item; "Baker on Day" resolves to the first baker assigned to that day column; "Specific Person" locks to a named staff member for skill-gated stages. Attribution panel and timeline both resolve these dynamically.',
+    '👤 Recipes — Stage baker assignment now supports four modes: "Primary (item)" and "Secondary (item)" resolve to whoever is set as primary/secondary baker on the Production Board item; "Baker on Day" resolves to the first baker assigned to that day column; "Specific Person" locks to a named staff member for skill-gated stages. Attribution panel and timeline both resolve these dynamically.',
   ],
   '2.2.8': [
-    '📊 Bake Board — Baker Timeline: click the 📊 button on any day column to see a full-width Gantt chart for that day; each baker gets a swim lane with solid blocks for active time and hatched blocks for wait/proof time, sequenced from 5 AM; print-ready via "Print Schedule"',
+    '📊 Production Board — Baker Timeline: click the 📊 button on any day column to see a full-width Gantt chart for that day; each baker gets a swim lane with solid blocks for active time and hatched blocks for wait/proof time, sequenced from 5 AM; print-ready via "Print Schedule"',
   ],
   '2.2.7': [
-    '🧹 Navigation cleanup — removed 5 tabs superseded by the Bake Board: Daily Planner, Weekly Schedule, Schedule, Timeline, and Standing Tasks; all remaining tabs are active and in use',
+    '🧹 Navigation cleanup — removed 5 tabs superseded by the Production Board: Daily Planner, Weekly Schedule, Schedule, Timeline, and Standing Tasks; all remaining tabs are active and in use',
   ],
   '2.2.6': [
     '📊 Recipes — Each recipe now supports a retail price per unit and units per batch; the cost summary shows Retail Value and Margin tiles',
     '🏷 Recipes — Stages now support an Assigned Baker (staff dropdown) and a Value % field; value percentages should sum to 100% per recipe (a warning shows when they don\'t)',
-    '👩‍🍳 Bake Board — Per-baker attribution panel added to each day column: shows each assigned baker\'s active time, wait time, and retail value contribution from linked recipe stages; unattributed stages shown separately',
+    '👩‍🍳 Production Board — Per-baker attribution panel added to each day column: shows each assigned baker\'s active time, wait time, and retail value contribution from linked recipe stages; unattributed stages shown separately',
   ],
   '2.2.5': [
-    '⏱ Bake Board — Est. Time per item: quick-tap chips (15m → 4h) let you assign an estimated time to any item; each item shows its time alongside the quantity, and the top of each day column shows the cumulative total (e.g. ~3 hr 45 min) so you can gauge workload vs. available labor at a glance',
+    '⏱ Production Board — Est. Time per item: quick-tap chips (15m → 4h) let you assign an estimated time to any item; each item shows its time alongside the quantity, and the top of each day column shows the cumulative total (e.g. ~3 hr 45 min) so you can gauge workload vs. available labor at a glance',
   ],
   '2.2.4': [
-    '📦 Bake Board — Orders phase added; order items sort to the very top of each day column with a purple border, above Special Orders',
-    '↻ Bake Board — Recurring items: any item can now repeat every week on chosen days (Every Day, Weekdays, Weekends, or custom day selection); recurring items appear automatically on matching days with a ↻ badge, and are managed as templates separate from one-time weekly items',
+    '📦 Production Board — Orders phase added; order items sort to the very top of each day column with a purple border, above Special Orders',
+    '↻ Production Board — Recurring items: any item can now repeat every week on chosen days (Every Day, Weekdays, Weekends, or custom day selection); recurring items appear automatically on matching days with a ↻ badge, and are managed as templates separate from one-time weekly items',
   ],
   '2.2.3': [
-    '⭐ Bake Board — Special Order phase added; items tagged Special Order show a red border and tinted background on the card, and the phase section header turns solid red — immediately distinguishable from regular production items',
+    '⭐ Production Board — Special Order phase added; items tagged Special Order show a red border and tinted background on the card, and the phase section header turns solid red — immediately distinguishable from regular production items',
   ],
   '2.2.2': [
-    '📱 Global modal tablet fix — all 15+ popups across the app (Recipes, Timeline, Dough Timer, Orders, Inventory, Deploy checklist, etc.) now scroll correctly on tablet; body scroll is locked behind any open modal via a single CSS rule',
+    '📱 Global modal tablet fix — all 15+ popups across the app (Recipes, Timeline, Production Timer, Orders, Inventory, Deploy checklist, etc.) now scroll correctly on tablet; body scroll is locked behind any open modal via a single CSS rule',
   ],
   '2.2.1': [
-    '📱 Tablet modal fix — Bake Board Add/Edit modal no longer gets cut off on small screens; backdrop locks page scroll, modal inner content scrolls independently, and the Save/Cancel buttons stay pinned at the bottom so they\'re always reachable',
+    '📱 Tablet modal fix — Production Board Add/Edit modal no longer gets cut off on small screens; backdrop locks page scroll, modal inner content scrolls independently, and the Save/Cancel buttons stay pinned at the bottom so they\'re always reachable',
   ],
   '2.2.0': [
-    '🛡 Data safety fix — Bake Board (and all sync keys) now always save locally even when not signed in; data entered before sign-in is automatically queued and pushed to Firestore on next login. On sign-in, cloud data no longer overwrites local data when cloud is empty — local content is preserved and uploaded instead.',
+    '🛡 Data safety fix — Production Board (and all sync keys) now always save locally even when not signed in; data entered before sign-in is automatically queued and pushed to Firestore on next login. On sign-in, cloud data no longer overwrites local data when cloud is empty — local content is preserved and uploaded instead.',
   ],
   '2.1.9': [
-    '🖨 Bake Board Print Checklists — new 🖨 Print button on the Bake Board toolbar opens a day/type picker; prints a Manager\'s Checklist (all items by phase with baker assignments) or individual Baker Checklists (one page per assigned baker) — both print-optimized with checkboxes and sign-off lines',
+    '🖨 Production Board Print Checklists — new 🖨 Print button on the Production Board toolbar opens a day/type picker; prints a Manager\'s Checklist (all items by phase with baker assignments) or individual Baker Checklists (one page per assigned baker) — both print-optimized with checkboxes and sign-off lines',
   ],
   '2.1.8': [
     '🔢 Header version badge restored — app version now appears between the User chip and Saved to cloud indicator',
   ],
   '2.1.7': [
-    '👨‍🍳 Bake Board — assign a Primary and Secondary baker to each item; color-coded initials badges appear on the card; bakers pulled from the staff roster',
+    '👨‍🍳 Production Board — assign a Primary and Secondary baker to each item; color-coded initials badges appear on the card; bakers pulled from the staff roster',
   ],
   '2.1.6': [
     '🔇 Suppressed Firebase auth unavailable banner — app silently falls back to local mode when cloud auth is not configured',
   ],
   '2.1.5': [
-    '📋 Bake Board — Production Phases: tag each item as 🫙 Make Dough, ✂️ Shape & Form, 🥄 Prep, or 🔥 Bake; each day column auto-sorts by phase so the daily workflow is clear at a glance',
+    '📋 Production Board — Production Phases: tag each item as 🫙 Make Dough, ✂️ Shape & Form, 🥄 Prep, or 🔥 Bake; each day column auto-sorts by phase so the daily workflow is clear at a glance',
   ],
   '2.1.4': [
-    '⏱ Dough Timer — "📖 From Library" button lets you pick any recipe from the Recipe Library and import its stages as suggested timer steps; review and edit in the normal step editor before saving',
+    '⏱ Production Timer — "📖 From Library" button lets you pick any recipe from the Recipe Library and import its stages as suggested timer steps; review and edit in the normal step editor before saving',
   ],
   '2.1.3': [
     '🧾 Recipe Costing — each recipe now has an Ingredients table with Qty, Unit, and $/Unit; ingredient cost + labor cost = Total Cost per Batch shown automatically',
@@ -33671,7 +33771,7 @@ const VERSION_NOTES = {
     '📋 Checklists: Opening, Closing, and Baker tabs now always scroll vertically — no more horizontal scroll on the Closing tab',
   ],
   '2.0.1': [
-    '☁ "Save" button added to every page — Bake Board, Dough Timer, Freezer, Checklists, EOD, Staff Board, Station Guide, Staff, and Day View all have a green Save button that force-pushes that page\'s data to cloud immediately with a confirmation',
+    '☁ "Save" button added to every page — Production Board, Production Timer, Freezer, Checklists, EOD, Staff Board, Station Guide, Staff, and Day View all have a green Save button that force-pushes that page\'s data to cloud immediately with a confirmation',
   ],
   '2.0.0': [
     '🛡 Data protection: local changes now always win over cloud during conflicts — prevents version updates from reverting your Day View edits',
@@ -33682,7 +33782,7 @@ const VERSION_NOTES = {
     '↔ Day View: drag the right edge of any column header to resize it wider or narrower — width is saved per column in the day template',
   ],
   '1.9.8': [
-    '🔒 Per-person page access: Owner can uncheck any tab on a staff card to hide it from that person when they log in — Day View, Dough Timer, Bake Board, Freezer, Staff Board, End of Day each independently controllable',
+    '🔒 Per-person page access: Owner can uncheck any tab on a staff card to hide it from that person when they log in — Day View, Production Timer, Production Board, Freezer, Staff Board, End of Day each independently controllable',
   ],
   '1.9.7': [
     '🔄 Staff list and PINs now sync across all devices via Firebase — add a staff member on your phone and it appears on every device instantly',
@@ -33710,7 +33810,7 @@ const VERSION_NOTES = {
     '⏱ Wait steps (rests, proofs) still auto-start and auto-advance as before',
   ],
   '1.8.0': [
-    '⏸ Dough Timer: Pause and Resume any active batch — clock freezes, alarms halt, auto-advance waits',
+    '⏸ Production Timer: Pause and Resume any active batch — clock freezes, alarms halt, auto-advance waits',
     '⏭ Skip Step: jump to the next step instantly from the batch detail header',
     '▶ Manual Start: mark recipe steps as "Manual Start" so the timer only counts after you tap Start Timer',
     '🏷 Batch name fix: batch display names now reflect the current recipe name, not the cached label at creation time',
@@ -33719,7 +33819,7 @@ const VERSION_NOTES = {
     '🔑 Two-tier access: Owner (full app) and Staff (all employee pages) — role hierarchy removed',
     '👤 Login screen: one flat list, no FOH/Baker/Management tabs — sorted staff then owner (⭐)',
     '⭐ Owner access is a simple checkbox on each staff card — no more role dropdown',
-    '📋 All staff now see the same pages: Dough Timer, Bake Board, Freezer, Checklists, Ingredients, Station Guide, Staff Board, End of Day',
+    '📋 All staff now see the same pages: Production Timer, Production Board, Freezer, Checklists, Ingredients, Station Guide, Staff Board, End of Day',
     '💬 Pin / Alert on Staff Board now Owner-only (previously Head Baker)',
   ],
   '1.7.8': [
@@ -33733,7 +33833,7 @@ const VERSION_NOTES = {
     '📳 Vibrates on mobile, fires browser notification if permission granted, auto-dismisses in 15 s',
   ],
   '1.7.6': [
-    '⧉ Bake Board: copy any item to one or more days with a single tap',
+    '⧉ Production Board: copy any item to one or more days with a single tap',
     '📅 Day-picker shows the full week — tap to select multiple days, then confirm',
     '🚫 Won\'t duplicate if the same item name is already on a target day',
   ],
@@ -33746,7 +33846,7 @@ const VERSION_NOTES = {
     '🚀 Deploy checklist updated — now references GitHub Pages instead of Netlify',
   ],
   '1.7.3': [
-    '☁ Fixed data-loss bug: back button no longer loses Bake Board (or any) edits',
+    '☁ Fixed data-loss bug: back button no longer loses Production Board (or any) edits',
     '🕐 Timestamp-based sync: local changes are never overwritten by older Firebase data',
     '💾 "☁ Save Now" amber button appears whenever there are unsynced changes — click to flush immediately',
     '🔄 Sync indicator is now clickable (same as Save Now) as a quick alternative',
@@ -33760,16 +33860,16 @@ const VERSION_NOTES = {
   ],
   '1.7.1': [
     '🐛 Fixed batch numbering bug — pushed batches now number correctly (1, 2, 3… not 1, 3, 5…)',
-    '🗑 Added "Clear All" button to Dough Timer — removes all batches with one tap + confirmation',
+    '🗑 Added "Clear All" button to Production Timer — removes all batches with one tap + confirmation',
   ],
   '1.7.0': [
-    '🗓 Push to Dough Timer now uses the currently viewed day — no more auto-"tomorrow" logic',
+    '🗓 Push to Production Timer now uses the currently viewed day — no more auto-"tomorrow" logic',
     '📅 Day selector in push modal lets you switch days before scheduling',
     '🕔 Date picker removed — batches always schedule for the selected board day',
   ],
   '1.6.9': [
-    '🔗 Bake Board items can now link to a Dough Timer recipe — set it in the item editor',
-    '📤 "Push to Dough Timer" button schedules tomorrow\'s linked doughs with one tap',
+    '🔗 Production Board items can now link to a Production Timer recipe — set it in the item editor',
+    '📤 "Push to Production Timer" button schedules tomorrow\'s linked doughs with one tap',
     '⏱ Multiple batches stagger 30 min apart; date and start time adjustable before confirming',
   ],
   '1.6.8': [
@@ -33781,13 +33881,13 @@ const VERSION_NOTES = {
     '🖨️ "Print Sheet" prints active freezer; "All" button prints every freezer at once',
   ],
   '1.6.6': [
-    '🔵 Dough Timer detail panel now has a full border on all sides',
+    '🔵 Production Timer detail panel now has a full border on all sides',
     '☕ Baristas: removed Today\'s Board, Order Check Sheet, and Orders tabs',
-    '🧑‍🍳 Bakery Staff narrowed to active tabs: Dough Timer, Bake Board, Freezer Stock + FOH tabs',
+    '🧑‍🍳 Bakery Staff narrowed to active tabs: Production Timer, Production Board, Freezer Stock + FOH tabs',
     '🔒 Orders moved to Owner-only until finalized',
   ],
   '1.6.5': [
-    '🧑‍🍳 Bakery Staff now see only active tabs: Dough Timer, Bake Board, Freezer Stock, Staff Board',
+    '🧑‍🍳 Bakery Staff now see only active tabs: Production Timer, Production Board, Freezer Stock, Staff Board',
     '🔒 Unfinished production tabs hidden until ready — Owner can still access all',
     '☕ FOH / Barista: Orders, Checklists, Ingredients, Station Guide, Staff Board, EOD',
   ],
@@ -33804,7 +33904,7 @@ const VERSION_NOTES = {
     '🔑 Owner-only: Staff, Ordering, Channels',
   ],
   '1.6.2': [
-    '⏱ Dough Timer redesigned — vertical batch tabs with live countdown, click for full step detail',
+    '⏱ Production Timer redesigned — vertical batch tabs with live countdown, click for full step detail',
     '🔒 Staff & Capabilities page now Owner-only',
     '💰 Pay rate removed from all staff views',
     '🔢 Freezer number inputs no longer show redundant browser spinner arrows',
@@ -33819,12 +33919,12 @@ const VERSION_NOTES = {
   ],
   '1.6': [
     '🔒 Auto-logout after inactivity — configurable per device (Owner settings on Staff page)',
-    '⏱ Dough Timer keeps session alive while batches are running',
+    '⏱ Production Timer keeps session alive while batches are running',
     '📋 Station Guide populated with full menu procedures for all prepared foods & drinks',
     '🏷️ Version badge always visible in the header',
   ],
   '1.5': [
-    '⏱ Dough Timer — track concurrent batches with auto stagger suggestions',
+    '⏱ Production Timer — track concurrent batches with auto stagger suggestions',
     '🥪 Sandwich Timer — step-by-step timed guide for sandwich assembly',
     '📋 Staff Board — team messages, morning tasks & close notes',
     '🔴🟢 Daily status banners on Freezer, Opening, Ingredients & EOD pages',
@@ -34284,7 +34384,7 @@ async function _loadFirebase() {
     <button onclick="closeRecipeLinkModal()" class="modal-close-btn" style="position:absolute;top:10px;right:14px">✕</button>
     <div style="font-weight:700;font-size:16px;margin-bottom:4px">Link a recipe</div>
     <div id="ch-rlink-product-name" style="color:var(--accent);font-weight:600;font-size:14px;margin-bottom:12px"></div>
-    <div style="font-size:13px;color:var(--muted);margin-bottom:16px">No recipe is linked for this product — demand won't roll into the bake board without one.</div>
+    <div style="font-size:13px;color:var(--muted);margin-bottom:16px">No recipe is linked for this product — demand won't roll into the production board without one.</div>
     <div style="margin-bottom:14px">
       <label style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--muted)">Link to existing recipe</label>
       <select id="ch-rlink-recipe-select" style="width:100%;margin-top:6px;padding:9px 10px;border-radius:8px;border:1px solid var(--border);background:var(--input-bg,var(--card));color:var(--text);font-size:14px">
