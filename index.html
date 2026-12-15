@@ -4258,7 +4258,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.17';
+const APP_VERSION      = '2.6.18';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -23556,6 +23556,7 @@ function bbSuggestWeekDemand(itemName, daysAhead) {
     const dateStr = targetDate.toISOString().slice(0,10);
     const dk = DOW[targetDate.getDay()];
     (channels || []).forEach(ch => {
+      if (ch.activeThisWeek === false) return;
       if (chIsSuspendedOn(ch, dateStr)) return;
       (ch.orderLines || []).forEach(line => {
         if (!line.product) return;
@@ -23589,6 +23590,7 @@ function bbDemandByDayRow(itemNames, daysAhead) {
       const matchNames = freezerGetMatchNames(itemName);
       const linkedRecipeId = freezerGetLinkedRecipe(itemName)?.id || null;
       (channels || []).forEach(ch => {
+        if (ch.activeThisWeek === false) return;
         if (chIsSuspendedOn(ch, dateStr)) return;
         (ch.orderLines || []).forEach(line => {
           if (!line.product) return;
@@ -25009,7 +25011,7 @@ function wpResolveBaker(bakerVal, item, dayBakerNames) {
 function wpGetChannelOrdersForDay(dayKey) {
   const dayAbbr = dayKey.charAt(0).toUpperCase() + dayKey.slice(1); // 'mon' → 'Mon'
   return channels
-    .filter(ch => ch.active !== false)
+    .filter(ch => ch.active !== false && ch.activeThisWeek !== false)
     .map(ch => {
       const lines = (ch.orderLines || []).filter(l => l.days && (l.days[dayAbbr] || 0) > 0);
       if (!lines.length) return null;
@@ -33522,6 +33524,7 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.18': ['🐛 Active this week fix — unchecking a channel on the Channels page now properly hides it from (1) Production Board channel order cards, (2) Production Board demand calculations (Needs Baking urgency/stock gap), and (3) demand-by-day pills. Previously wpGetChannelOrdersForDay filtered on ch.active (permanent flag) instead of ch.activeThisWeek (weekly toggle), so inactive channels still appeared.'],
   '2.6.17': ['☁ Cloud save audit — added ☁ Save buttons to Today\'s Board, Prep Items, FOH Ingredients, and Timeline tabs. These tabs auto-sync via the localStorage monkey-patch but had no way to unblock a stuck Firebase queue; the new buttons call forceSaveKeys to force-flush. Timeline note: per-day Gantt blocks are stored locally (date-keyed) and not cloud-synced by design — only checklist checks and templates sync. All other tabs (Staff, Supply Board, Price Library, Dough Plan, Weekly Plan, EOD, Checklists, Freezer, Station Guide, Hub Board, Standards) already had ☁ Save buttons or explicit forceSaveKeys on mutations.'],
   '2.6.16': ['🐛 Supply Board sync fix — moving items between columns (drag, quick-move, bulk move, return to stock) now immediately calls forceSaveKeys to push to Firebase; previously only saved to localStorage so other devices did not see the change.'],
   '2.6.15': ['🔴 Critical steps + 🟢 Smart suggestions: (1) Recipe stages get a Critical toggle — marks active time as uninterruptible; (2) From Board scheduler skips cascade windows followed by a critical stage; (3) Production Timer step list shows 🔴 CRITICAL / 🟢 FREE badges per step; (4) Critical step triggers a focus banner during active time; (5) Wait windows with handsFree show a 💡 Suggestions panel (top Production Board items to start); (6) 💡 Suggestions: ON/OFF toggle in Production Timer header.'],
