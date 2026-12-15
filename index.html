@@ -1821,6 +1821,8 @@ document.addEventListener('DOMContentLoaded', function() {
       <button class="btn btn-ghost btn-sm" onclick="renderTodaysBoard()">↺ Refresh</button>
       <button class="btn btn-ghost btn-sm" onclick="resetBoardChecks()">Reset checks</button>
       <button class="btn btn-primary btn-sm" onclick="printTodaysBoard()">🖨 Print Board</button>
+      <button onclick="forceSaveKeys(['bk_today_tasks','bk_daily_sel','bk_crew_shifts','bk_standing_tasks'])"
+        style="background:#2a7d4f;color:#fff;border:none;border-radius:4px;padding:6px 14px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap" title="Save to cloud now">☁ Save</button>
     </div>
   </div>
   <!-- Tab bar -->
@@ -1846,6 +1848,8 @@ document.addEventListener('DOMContentLoaded', function() {
     <button class="btn btn-ghost btn-sm" id="prep-filter-all" onclick="setPrepFilter('all')">All</button>
     <button class="btn btn-ghost btn-sm" id="prep-filter-attn" onclick="setPrepFilter('needs-attention')">Needs Attention</button>
     <button class="btn btn-primary btn-sm" onclick="exportPrepList()">📤 Export Prep List</button>
+    <button onclick="forceSaveKeys(['bk_prep_status','bk_custom_prep_items','bk_hidden_prep_items'])"
+      style="background:#2a7d4f;color:#fff;border:none;border-radius:4px;padding:6px 14px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap" title="Save to cloud now">☁ Save</button>
   </div>
   <div id="prep-summary" style="margin-bottom:12px;font-size:13px"></div>
   <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">
@@ -2006,6 +2010,10 @@ document.addEventListener('DOMContentLoaded', function() {
         style="padding:18px 20px;background:#2a7d4f;color:#fff;border:none;border-radius:4px;
                font-size:15px;font-weight:800;cursor:pointer;touch-action:manipulation;
                min-height:64px;white-space:nowrap;flex-shrink:0" title="Save to cloud now">☁ Save</button>
+      <button id="dt-suggest-toggle" onclick="dtSetSuggestions(!dtSuggestionsEnabled())"
+        style="padding:18px 16px;background:#fff;border:3px solid #bbb;border-radius:4px;
+               font-size:13px;font-weight:800;cursor:pointer;touch-action:manipulation;
+               min-height:64px;white-space:nowrap;flex-shrink:0;color:#888" title="Toggle wait-window suggestions">💡 Suggestions</button>
     </div>
     <!-- Alerts: full-width, shown only when baker action needed -->
     <div id="dt-alerts" style="margin-bottom:12px"></div>
@@ -2747,6 +2755,7 @@ document.addEventListener('DOMContentLoaded', function() {
       <button onclick="tlOpenRecipeModal()" class="btn btn-secondary" style="font-size:12px">+ Recipe</button>
       <button onclick="tlSaveAs()" class="btn btn-secondary" style="font-size:12px">💾 Save</button>
       <button onclick="tlOpenLoadModal()" class="btn btn-secondary" style="font-size:12px">📂 Templates</button>
+      <button onclick="forceSaveKeys(['bk_vis_checks','bk_tl_templates'])" class="btn btn-ghost" style="font-size:12px;background:#2a7d4f;color:#fff;border:none" title="Save checklist checks and templates to cloud now">☁ Save</button>
       <button onclick="tlClearDay()" class="btn btn-ghost" style="font-size:12px">✕ Clear</button>
       <button onclick="tlOpenExportModal()" class="btn btn-secondary" style="font-size:12px">🖨 Print</button>
     </div>
@@ -3150,6 +3159,7 @@ document.addEventListener('DOMContentLoaded', function() {
       <button onclick="ingPrintSheet()" style="background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:4px;padding:8px 14px;font-size:13px;cursor:pointer">📄 Print Sheet</button>
       <button onclick="eodOrderSheet()" style="background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:4px;padding:8px 14px;font-size:13px;cursor:pointer">📋 EOD Order Sheet</button>
       <button onclick="ingGenerateReport()" style="background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:4px;padding:8px 14px;font-size:13px;cursor:pointer">📊 Status Report</button>
+      <button onclick="forceSaveKeys(['bk_ingredients','bk_ingredient_status','bk_ing_defs'])" style="background:#2a7d4f;color:#fff;border:none;border-radius:4px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer" title="Save to cloud now">☁ Save</button>
       <button id="ing-submit-btn" onclick="ingSubmit()" style="background:#4a9c6e;color:#fff;border:none;border-radius:4px;padding:8px 18px;font-size:13px;font-weight:700;cursor:pointer">✓ Mark Complete</button>
     </div>
   </div>
@@ -4248,7 +4258,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.14';
+const APP_VERSION      = '2.6.17';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -5316,6 +5326,7 @@ function sendRecipeToDoughTimer(id) {
       name: s.name,
       duration: active,
       type: 'active',
+      criticalMoment: s.criticalMoment || false,
       notes: s.notes || '',
       manualStart: false
     });
@@ -5324,6 +5335,7 @@ function sendRecipeToDoughTimer(id) {
       name: active > 0 ? s.name + ' – rest' : s.name,
       duration: wait,
       type: 'wait',
+      handsFree: s.handsFree !== false,
       staggerSuggest: wait >= 30,
       notes: s.notes || '',
       manualStart: false
@@ -6501,13 +6513,18 @@ function recipeStagesHtml(r, SKILLS) {
                   </optgroup>
                 </select></div>
             </div>
-            ${(s.waitMins||0) > 0 ? `<div style="display:flex;align-items:center;gap:8px;margin:4px 0 6px">
-              <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:11px;color:var(--muted)">
+            <div style="display:flex;flex-wrap:wrap;gap:12px;margin:4px 0 6px">
+              ${(s.waitMins||0) > 0 ? `<label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:11px;color:var(--muted)">
                 <input type="checkbox" ${s.handsFree!==false?'checked':''} style="cursor:pointer;accent-color:var(--accent)"
                   onchange="updateStage(${r.id},${s.id},'handsFree',this.checked)">
-                <span>Baker free during wait — concurrent tasks OK</span>
-              </label>
-            </div>` : ''}
+                <span>🟢 Baker free during wait — concurrent tasks OK</span>
+              </label>` : ''}
+              ${(s.activeMins||0) > 0 ? `<label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:11px;color:${s.criticalMoment?'#cc3300':'var(--muted)'}">
+                <input type="checkbox" ${s.criticalMoment?'checked':''} style="cursor:pointer;accent-color:#cc3300"
+                  onchange="updateStage(${r.id},${s.id},'criticalMoment',this.checked)">
+                <span>🔴 Critical — baker must not be interrupted during active time</span>
+              </label>` : ''}
+            </div>
             <div style="display:grid;grid-template-columns:70px 1fr 2fr;gap:8px;align-items:end">
               <div class="form-group" style="margin:0"><label>Value %</label>
                 <input type="number" min="0" max="100" step="5" value="${s.valuePct||0}"
@@ -15657,6 +15674,7 @@ function tlGenerateFromBoard() {
           waitMins:  waitDur,
           equipment: stage.equipment || null,
           handsFree: stage.handsFree !== false,
+          criticalMoment: stage.criticalMoment || false,
         });
         totalDur += dur;
       });
@@ -15696,13 +15714,19 @@ function tlGenerateFromBoard() {
           const prev = scheduled[scheduled.length - 1];
           itemStart = prev.itemStart + prev.totalDur + 15; // sequential fallback
           // Find first handsFree wait window in prev item that is long enough
-          for (const { stage, offset } of prev.stageTimings) {
+          // and is not immediately followed by a critical active stage
+          for (let si = 0; si < prev.stageTimings.length; si++) {
+            const { stage, offset } = prev.stageTimings[si];
             const activeDur = Math.max(15, Math.ceil((stage.activeMins || 15) / 15) * 15);
             const waitDur   = stage.waitMins ? Math.ceil(stage.waitMins / 15) * 15 : 0;
             if (stage.handsFree !== false && waitDur >= 15) {
               const candidate = prev.itemStart + offset + activeDur;
+              // Skip this window if the stage immediately following is critical —
+              // the baker needs to focus on that without a concurrent task underway
+              const following = prev.stageTimings[si + 1];
+              if (following && following.stage.criticalMoment) continue;
               if (candidate < itemStart) { itemStart = candidate; }
-              break; // use first qualifying window
+              break;
             }
           }
         }
@@ -19330,6 +19354,9 @@ function dtSaveBatches(b) { localStorage.setItem(DT_BATCHES_KEY, JSON.stringify(
 
 function dtSelectRecipe(id) { _dtSelectedRecipeId = id; renderDoughTimer(); }
 
+function dtSuggestionsEnabled() { try { const v = localStorage.getItem('bk_dt_suggestions'); return v === null ? true : v === 'true'; } catch { return true; } }
+function dtSetSuggestions(on) { localStorage.setItem('bk_dt_suggestions', on ? 'true' : 'false'); renderDoughTimer(); }
+
 function dtStartBatch() {
   try { dtAudio(); } catch(e) {} // unlock AudioContext on user gesture
   if (!_dtSelectedRecipeId) { alert('Select a dough type first.'); return; }
@@ -19684,6 +19711,15 @@ function renderDoughTimer() {
      style="padding:18px 22px;border:3px dashed var(--accent);border-radius:4px;background:#fff;
             color:var(--accent);font-size:15px;font-weight:600;cursor:pointer;min-height:64px;white-space:nowrap">📖 From Library</button>`;
 
+  // — Suggestions toggle visual state —
+  const toggleBtn = document.getElementById('dt-suggest-toggle');
+  if (toggleBtn) {
+    const on = dtSuggestionsEnabled();
+    toggleBtn.style.borderColor = on ? '#4a9c6e' : '#bbb';
+    toggleBtn.style.color       = on ? '#2a7a48' : '#aaa';
+    toggleBtn.textContent       = on ? '💡 Suggestions: ON' : '💡 Suggestions: OFF';
+  }
+
   // — Alerts —
   const alertEl = document.getElementById('dt-alerts');
   if (alertEl) {
@@ -19905,12 +19941,16 @@ function renderDoughBatchDetail() {
       iconBg='#f0f0f0'; iconClr='#bbb'; icon=String(idx+1); nameClr='#aaa';
       timeStr = batch.stepTimes?.[idx] ? `~${dtFmtTime(batch.stepTimes[idx])}` : `${step.duration}m`;
     }
-    const rowBg = isCur ? (notStarted ? 'rgba(0,0,0,0.02)' : step.type==='active' ? 'rgba(204,51,0,0.05)' : 'rgba(26,74,138,0.05)') : 'transparent';
-    return `<div style="display:flex;align-items:center;gap:12px;padding:10px 14px;background:${rowBg};border-radius:4px;margin-bottom:3px">
+    const isCritical = step.criticalMoment && step.type === 'active';
+    const rowBg = isCur ? (notStarted ? 'rgba(0,0,0,0.02)' : isCritical ? 'rgba(204,51,0,0.07)' : step.type==='active' ? 'rgba(204,51,0,0.05)' : 'rgba(26,74,138,0.05)') : 'transparent';
+    const criticalTag = isCritical ? `<span style="font-size:9px;font-weight:900;color:#cc3300;background:#fff0ee;border:1px solid #cc330055;border-radius:3px;padding:1px 5px;margin-left:6px;vertical-align:middle">🔴 CRITICAL</span>` : '';
+    const isHandsFree = step.type === 'wait' && step.handsFree !== false;
+    const freeTag = isHandsFree ? `<span style="font-size:9px;font-weight:700;color:#2a7a48;background:#f0faf4;border:1px solid #4a9c6e44;border-radius:3px;padding:1px 5px;margin-left:6px;vertical-align:middle">🟢 FREE</span>` : '';
+    return `<div style="display:flex;align-items:center;gap:12px;padding:10px 14px;background:${rowBg};border-radius:4px;margin-bottom:3px${isCritical&&isCur?';border-left:3px solid #cc3300':''}">
       <div style="width:30px;height:30px;border-radius:50%;background:${iconBg};color:${iconClr};
         display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:900;flex-shrink:0">${icon}</div>
       <div style="flex:1;min-width:0">
-        <div style="font-size:15px;font-weight:${isCur?'900':'600'};color:${nameClr}">${step.name}</div>
+        <div style="font-size:15px;font-weight:${isCur?'900':'600'};color:${nameClr}">${step.name}${criticalTag}${freeTag}</div>
         <div style="font-size:11px;color:#bbb;margin-top:1px">${step.type} · ${step.duration} min</div>
       </div>
       <div style="font-size:12px;color:#aaa;text-align:right;flex-shrink:0;min-width:80px">${timeStr}</div>
@@ -20001,6 +20041,50 @@ function renderDoughBatchDetail() {
     ? `<button onclick="dtResumeBatch('${batch.id}')" style="padding:10px 18px;background:#1a4a8a;color:#fff;border:none;border-radius:4px;font-size:14px;font-weight:900;cursor:pointer;touch-action:manipulation;min-height:44px;white-space:nowrap">▶ Resume</button>`
     : `<button onclick="dtPauseBatch('${batch.id}')" style="padding:10px 18px;background:#fff;border:2px solid #b87000;color:#b87000;border-radius:4px;font-size:14px;font-weight:900;cursor:pointer;touch-action:manipulation;min-height:44px;white-space:nowrap">⏸ Pause</button>`;
   const skipBtn = `<button onclick="dtSkipStep('${batch.id}')" style="padding:10px 14px;background:#fff;border:2px solid #ccc;border-radius:4px;color:#888;font-size:12px;cursor:pointer;touch-action:manipulation;min-height:44px;white-space:nowrap">Skip ›</button>`;
+  // Critical step warning banner
+  const isCriticalActive = isActive && curStep && curStep.criticalMoment && curStep.type === 'active';
+  const criticalBanner = isCriticalActive
+    ? `<div style="background:#fff0ee;border:2px solid #cc3300;border-radius:6px;padding:10px 14px;margin-bottom:10px;display:flex;align-items:center;gap:10px">
+        <span style="font-size:22px">🔴</span>
+        <div>
+          <div style="font-size:13px;font-weight:900;color:#cc3300">Critical Step — Stay Focused</div>
+          <div style="font-size:11px;color:#aa4422;margin-top:2px">Don't start anything else. Complete this step before switching tasks.</div>
+        </div>
+      </div>` : '';
+
+  // Wait-window suggestion panel
+  let suggestPanel = '';
+  if (isActive && curStep && curStep.type === 'wait' && curStep.handsFree !== false && dtSuggestionsEnabled()) {
+    const log     = batch.stepLog.find(l => l.stepIdx === batch.currentStepIdx);
+    const elapsedMs = log?.startedAt ? Date.now() - new Date(log.startedAt).getTime() - ((batch.pausedDuration||0)) : 0;
+    const minsLeft  = Math.max(0, Math.round((curStep.duration * 60000 - elapsedMs) / 60000));
+    let items = [];
+    try { items = (bbSuggestGetItems() || []).slice(0, 3); } catch(e) {}
+    // Next step preview
+    const nextStep = recipe.steps[batch.currentStepIdx + 1];
+    const nextWarning = nextStep?.criticalMoment ? `<div style="margin-top:10px;padding:8px 12px;background:#fff0ee;border-radius:5px;border-left:3px solid #cc3300;font-size:12px;color:#cc3300;font-weight:700">🔴 Next step is critical — wrap up and be ready</div>` : '';
+    const boardCards = items.length
+      ? `<div style="margin-top:8px;display:flex;flex-direction:column;gap:6px">` +
+        items.map(it => {
+          const urgencyColor = it.urgency === 'critical' ? '#cc3333' : it.urgency === 'low' ? '#c87a00' : '#4a9c6e';
+          const urgencyLabel = it.urgency === 'critical' ? '🔴 Critical' : it.urgency === 'low' ? '⚠ Low stock' : '📋 Projected';
+          return `<div style="background:#f8f9fa;border:1px solid #e8e8e8;border-left:3px solid ${urgencyColor};border-radius:5px;padding:8px 12px">
+            <div style="font-size:13px;font-weight:800;color:#111">${it.name}</div>
+            <div style="font-size:11px;color:#888;margin-top:2px">${urgencyLabel} · Stock: ${it.current ?? '—'} · Par: ${it.par || '—'}${it.suggestedBatches ? ' · ' + it.suggestedBatches + ' batch' + (it.suggestedBatches !== 1 ? 'es' : '') : ''}</div>
+          </div>`;
+        }).join('') + `</div>`
+      : `<div style="font-size:12px;color:#aaa;margin-top:6px">No items currently below par or projected low.</div>`;
+    suggestPanel = `<div style="background:#f0faf4;border:2px solid #4a9c6e;border-radius:6px;padding:12px 14px;margin-bottom:10px">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+        <div style="font-size:13px;font-weight:900;color:#2a7a48">🟢 You have ~${minsLeft} min free</div>
+        <button onclick="dtSetSuggestions(false)" style="background:none;border:none;color:#aaa;cursor:pointer;font-size:11px;padding:2px 6px" title="Hide suggestions">Hide</button>
+      </div>
+      <div style="font-size:11px;color:#4a9c6e;margin-bottom:6px">Consider starting one of these from the Production Board:</div>
+      ${boardCards}
+      ${nextWarning}
+    </div>`;
+  }
+
   detailEl.innerHTML = `<div style="background:#fff;border:5px solid ${accentClr};border-radius:0 10px 10px 10px;margin-bottom:16px;overflow:hidden">
     <div style="padding:14px 18px;border-bottom:2px solid #eee;background:#fafafa;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
       <div style="flex:1;min-width:0">
@@ -20011,7 +20095,7 @@ function renderDoughBatchDetail() {
       ${isActive && batch.currentStepIdx < recipe.steps.length - 1 ? skipBtn : ''}
       ${isActive ? `<button onclick="dtAbandonBatch('${batch.id}')" style="padding:10px 14px;background:#fff;border:2px solid #ccc;border-radius:4px;color:#999;font-size:12px;cursor:pointer;touch-action:manipulation;min-height:44px">Abandon</button>` : ''}
     </div>
-    <div style="padding:12px 8px">${metricsHtml}${stepsHtml}</div>
+    <div style="padding:12px 8px">${criticalBanner}${suggestPanel}${metricsHtml}${stepsHtml}</div>
   </div>`;
 }
 
@@ -30208,6 +30292,7 @@ function sbMoveSelected(status) {
   _sbSelected.forEach(function(id) { sbSetEntry(id, { status: status }); });
   _sbSelected.clear();
   _sbSelectMode = false;
+  forceSaveKeys(['bk_supply_board']);
   renderSupplyBoard();
 }
 
@@ -30220,11 +30305,13 @@ function sbClearSelection() {
 function sbQuickMove(itemId, status) {
   event && event.stopPropagation && event.stopPropagation();
   sbSetEntry(itemId, { status: status });
+  forceSaveKeys(['bk_supply_board']);
   renderSupplyBoard();
 }
 
 function sbReturnToStock(itemId) {
   sbSetEntry(itemId, { status: 'in_stock' });
+  forceSaveKeys(['bk_supply_board']);
   renderSupplyBoard();
 }
 
@@ -31931,6 +32018,7 @@ function sbDragUp() {
   sbDragCleanup();
   if (active && targetCol && targetCol !== fromCol) {
     sbSetEntry(itemId, { status: targetCol });
+    forceSaveKeys(['bk_supply_board']);
     renderSupplyBoard();
   }
 }
@@ -33434,6 +33522,9 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.17': ['☁ Cloud save audit — added ☁ Save buttons to Today\'s Board, Prep Items, FOH Ingredients, and Timeline tabs. These tabs auto-sync via the localStorage monkey-patch but had no way to unblock a stuck Firebase queue; the new buttons call forceSaveKeys to force-flush. Timeline note: per-day Gantt blocks are stored locally (date-keyed) and not cloud-synced by design — only checklist checks and templates sync. All other tabs (Staff, Supply Board, Price Library, Dough Plan, Weekly Plan, EOD, Checklists, Freezer, Station Guide, Hub Board, Standards) already had ☁ Save buttons or explicit forceSaveKeys on mutations.'],
+  '2.6.16': ['🐛 Supply Board sync fix — moving items between columns (drag, quick-move, bulk move, return to stock) now immediately calls forceSaveKeys to push to Firebase; previously only saved to localStorage so other devices did not see the change.'],
+  '2.6.15': ['🔴 Critical steps + 🟢 Smart suggestions: (1) Recipe stages get a Critical toggle — marks active time as uninterruptible; (2) From Board scheduler skips cascade windows followed by a critical stage; (3) Production Timer step list shows 🔴 CRITICAL / 🟢 FREE badges per step; (4) Critical step triggers a focus banner during active time; (5) Wait windows with handsFree show a 💡 Suggestions panel (top Production Board items to start); (6) 💡 Suggestions: ON/OFF toggle in Production Timer header.'],
   '2.6.14': ['⇄ Freezer Move — allow moving items to any freezer (FOH or Bakery), not just bakery freezers.'],
   '2.6.13': ['🐛 Fix freezer table blank — linkBtn was declared before link variable causing ReferenceError; moved linkBtn after link declaration.'],
   '2.6.12': ['🔗 Freezer — inline Link button: unlinked items now show a 🔗 Link button in the row that opens the existing link modal pre-scoped to that single item; auto-match runs and suggests a recipe if the name matches.'],
