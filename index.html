@@ -1917,7 +1917,7 @@ document.addEventListener('DOMContentLoaded', function() {
       <span style="font-size:11px;padding:3px 10px;border-radius:4px;background:rgba(159,196,123,0.15);color:var(--juan)">📦 Wholesale</span>
       <span style="font-size:11px;padding:3px 10px;border-radius:4px;background:rgba(232,160,69,0.15);color:var(--accent)">🎪 Event/Market</span>
     </div>
-    <span style="font-size:11px;color:var(--muted);margin-left:auto">Demand rolls up to Inventory dashboard automatically</span>
+    <button onclick="printChannelsPacket()" style="margin-left:auto;padding:6px 14px;border:1px solid var(--border);border-radius:5px;background:#fff;color:var(--text);font-size:12px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:5px" title="Print weekly summary + each channel on its own page">🖨 Print Packet</button>
   </div>
 
   <!-- Add channel form (hidden by default) -->
@@ -4258,7 +4258,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.18';
+const APP_VERSION      = '2.6.19';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -13677,6 +13677,174 @@ function printOrderSheet(chId) {
 
 // SOURCE: operations.js
 // ============ PRINT INVENTORY SHEET ============
+function printChannelsPacket() {
+  // Build per-day demand: byDay[day][product] = units
+  const byDay = {};
+  DAYS_SHORT.forEach(d => byDay[d] = {});
+  const activeChannels = channels.filter(ch => ch.active !== false && ch.activeThisWeek !== false);
+  activeChannels.forEach(ch => {
+    (ch.orderLines || []).forEach(line => {
+      DAYS_SHORT.forEach(d => {
+        if (ch.activeDays.includes(d) && line.days && line.days[d]) {
+          if (!byDay[d][line.product]) byDay[d][line.product] = 0;
+          byDay[d][line.product] += (line.days[d] || 0) * (line.unitsEach || 1);
+        }
+      });
+    });
+  });
+
+  // All products totaled
+  const totals = {};
+  DAYS_SHORT.forEach(d => {
+    Object.entries(byDay[d]).forEach(([p, q]) => {
+      totals[p] = (totals[p] || 0) + q;
+    });
+  });
+
+  const catOrder = recipeCategories.map(c => c.name);
+  const allProducts = Object.entries(totals).sort(([a],[b]) => {
+    const ca = catOrder.indexOf(getProductCategory(a));
+    const cb = catOrder.indexOf(getProductCategory(b));
+    if (ca !== cb) return (ca===-1?999:ca)-(cb===-1?999:cb);
+    return a.localeCompare(b);
+  });
+
+  // --- Page 1: Weekly Demand Summary ---
+  let lastCat = null;
+  const summaryRows = allProducts.map(([product, weekUnits]) => {
+    const lineCat = getProductCategory(product);
+    const catMeta = getCatMeta(lineCat);
+    let catHeader = '';
+    if (lineCat !== lastCat) {
+      lastCat = lineCat;
+      catHeader = `<tr><td colspan="${DAYS_SHORT.length+2}" style="padding:8px 10px 3px;border-bottom:1px solid ${catMeta.color}66">
+        <span style="font-size:9px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:${catMeta.color}">${catMeta.name}</span>
+      </td></tr>`;
+    }
+    const meta = getPackMeta(product);
+    return catHeader + `<tr style="border-bottom:1px solid #eee">
+      <td style="padding:7px 10px;font-weight:600;font-size:13px;border-left:3px solid ${catMeta.color}66">
+        ${product}${meta.unitsPerPack>1?`<div style="font-size:10px;color:#888;font-weight:400">${meta.packLabel} · ×${meta.unitsPerPack}</div>`:''}
+      </td>
+      ${DAYS_SHORT.map((d,i) => {
+        const q = byDay[d][product] || 0;
+        return `<td style="padding:7px 6px;text-align:center;font-size:14px;font-weight:${q>0?'700':'400'};color:${q>0?'#1a1a1a':'#ccc'};${i%2?'background:#f9f9f9':''}">${q>0?q:'—'}</td>`;
+      }).join('')}
+      <td style="padding:7px 8px;text-align:center;font-weight:700;font-size:15px;color:#c47800;border-left:2px solid #1a1a1a;background:#fffbf2">${weekUnits}</td>
+    </tr>`;
+  }).join('');
+
+  // --- Per-channel pages ---
+  const channelPages = activeChannels.map(ch => {
+    const state = getOrderState(ch.id);
+    const activeDays = ch.activeDays || [];
+    const typeColors = { retail:'#1a4a8a', wholesale:'#2a7d4f', event:'#8a4a1a' };
+    const color = typeColors[ch.type] || '#1a1a1a';
+
+    let catHeaderSeen = {};
+    const rows = (ch.orderLines || [])
+      .filter(line => activeDays.some(d => line.days && (line.days[d] || 0) > 0))
+      .map(line => {
+        const lineCat = getProductCategory(line.product);
+        const catMeta = getCatMeta(lineCat);
+        let catHeader = '';
+        if (!catHeaderSeen[lineCat]) {
+          catHeaderSeen[lineCat] = true;
+          catHeader = `<tr><td colspan="${activeDays.length+2}" style="padding:6px 10px 2px;border-bottom:1px solid ${catMeta.color}66">
+            <span style="font-size:9px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:${catMeta.color}">${catMeta.name}</span>
+          </td></tr>`;
+        }
+        const wkQty = activeDays.reduce((s,d) => s + ((line.days && line.days[d]) || 0), 0);
+        return catHeader + `<tr style="border-bottom:1px solid #eee">
+          <td style="padding:7px 10px;font-weight:600;font-size:13px;border-left:3px solid ${catMeta.color}66">
+            ${line.product}
+            ${line.variation && line.variation !== 'individual' ? `<div style="font-size:10px;color:#888;font-weight:400">${line.variation}</div>` : ''}
+          </td>
+          ${activeDays.map((d,i) => {
+            const q = (line.days && line.days[d]) || 0;
+            return `<td style="padding:7px 8px;text-align:center;font-size:14px;font-weight:${q>0?'700':'400'};color:${q>0?'#1a1a1a':'#ccc'};${i%2?'background:#f9f9f9':''}">${q>0?q:'—'}</td>`;
+          }).join('')}
+          <td style="padding:7px 8px;text-align:center;font-weight:700;font-size:14px;color:${color};border-left:2px solid ${color};background:${color}11">${wkQty}</td>
+        </tr>`;
+      }).join('');
+
+    if (!rows) return '';
+    return `<div class="page-break">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px">
+        <div>
+          <h2 style="margin:0;font-size:22px;font-family:Georgia,serif;color:#1a1a1a">${ch.name}</h2>
+          <div style="font-size:12px;color:#888;margin-top:3px">${(ch.type||'').charAt(0).toUpperCase()+(ch.type||'').slice(1)} · Pickup: ${activeDays.map(d => FULL_DAY_NAME[d]).join(', ')}</div>
+          ${state.contact ? `<div style="font-size:11px;color:#888;margin-top:1px">Contact: ${state.contact}</div>` : ''}
+        </div>
+        <div style="font-size:11px;color:${state.confirmed?'#155724':'#856404'};background:${state.confirmed?'#d4edda':'#fff3cd'};padding:4px 12px;border-radius:16px;font-weight:600">
+          ${state.confirmed ? '✓ Confirmed' : '⏳ Pending'}
+        </div>
+      </div>
+      <table style="width:100%;border-collapse:collapse;font-size:13px">
+        <thead>
+          <tr style="border-bottom:2.5px solid ${color}">
+            <th style="text-align:left;padding:8px 10px;min-width:180px;font-size:11px;text-transform:uppercase;letter-spacing:0.8px;color:#666">Product</th>
+            ${activeDays.map((d,i) => `<th style="padding:8px;text-align:center;font-size:12px;font-weight:700;color:${color};min-width:60px;${i%2?'background:#f9f9f9':''}">${d}</th>`).join('')}
+            <th style="padding:8px;text-align:center;font-size:11px;text-transform:uppercase;letter-spacing:0.8px;color:#666;border-left:2px solid ${color};background:${color}11">Week</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+      ${state.specialInstructions ? `<div style="margin-top:12px;padding:10px 14px;background:#fffbf2;border-left:3px solid #c47800;border-radius:0 4px 4px 0;font-size:12px"><span style="font-weight:700;color:#c47800">Instructions: </span>${state.specialInstructions}</div>` : ''}
+    </div>`;
+  }).filter(Boolean).join('\n');
+
+  const today = new Date().toLocaleDateString('en-US', { weekday:'long', month:'long', day:'numeric', year:'numeric' });
+  const win = window.open('', '_blank');
+  win.document.write(`<!DOCTYPE html><html><head><title>Channels Packet — ${today}</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: 'Arial', sans-serif; color: #1a1a1a; margin: 0; padding: 0; }
+    .cover { padding: 40px 48px; max-width: 900px; margin: 0 auto; }
+    .page-break { padding: 36px 48px; max-width: 900px; margin: 0 auto; page-break-before: always; }
+    h1 { font-family: Georgia, serif; font-size: 32px; margin: 0 0 4px; }
+    h2 { font-family: Georgia, serif; }
+    table { width: 100%; border-collapse: collapse; }
+    thead th { background: #f8f6f2; }
+    .footer { margin-top: 32px; padding-top: 12px; border-top: 1px solid #ddd; font-size: 10px; color: #bbb; display: flex; justify-content: space-between; }
+    @media print {
+      .cover { padding: 32px 40px; }
+      .page-break { padding: 32px 40px; }
+    }
+  </style></head><body>
+  <div class="cover">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #1a1a1a;padding-bottom:16px;margin-bottom:20px">
+      <div>
+        <h1>Channels Packet</h1>
+        <div style="font-size:13px;color:#888;margin-top:4px">${today}</div>
+      </div>
+      <div style="text-align:right;font-size:12px;color:#666">
+        <div style="font-weight:700;font-size:14px">Bella's Bakeshop</div>
+        <div>${activeChannels.length} active channel${activeChannels.length!==1?'s':''}</div>
+      </div>
+    </div>
+    <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#888;margin-bottom:10px">Weekly Demand Summary — All Active Channels</div>
+    <table>
+      <thead>
+        <tr style="border-bottom:2px solid #1a1a1a">
+          <th style="text-align:left;padding:8px 10px;font-size:11px;text-transform:uppercase;letter-spacing:0.8px;color:#666;min-width:200px">Product</th>
+          ${DAYS_SHORT.map((d,i) => `<th style="padding:8px 6px;text-align:center;font-size:12px;font-weight:700;min-width:52px;${i%2?'background:#f9f9f9':''}">${d}</th>`).join('')}
+          <th style="padding:8px 8px;text-align:center;font-size:11px;text-transform:uppercase;letter-spacing:0.8px;border-left:2px solid #1a1a1a;background:#fffbf2;color:#c47800">Week</th>
+        </tr>
+      </thead>
+      <tbody>${summaryRows}</tbody>
+    </table>
+    <div class="footer">
+      <span>Bella's Bakeshop · Channels Packet</span>
+      <span>Printed ${today}</span>
+    </div>
+  </div>
+  ${channelPages}
+  <script>window.onload = () => window.print();<\/script>
+  </body></html>`);
+  win.document.close();
+}
+
 function printInventorySheet() {
   const today = new Date().toLocaleDateString('en-US', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
   const day   = document.getElementById('inv-day')?.value || '';
@@ -33524,6 +33692,7 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.19': ['🖨 Channels Print Packet — new 🖨 Print Packet button on Channels page opens a print-ready document: page 1 is the full Weekly Demand Summary (all active channels, grouped by category with daily breakdown), then each active channel gets its own page with its per-day order quantities, week total, status (Confirmed/Pending), and special instructions.'],
   '2.6.18': ['🐛 Active this week fix — unchecking a channel on the Channels page now properly hides it from (1) Production Board channel order cards, (2) Production Board demand calculations (Needs Baking urgency/stock gap), and (3) demand-by-day pills. Previously wpGetChannelOrdersForDay filtered on ch.active (permanent flag) instead of ch.activeThisWeek (weekly toggle), so inactive channels still appeared.'],
   '2.6.17': ['☁ Cloud save audit — added ☁ Save buttons to Today\'s Board, Prep Items, FOH Ingredients, and Timeline tabs. These tabs auto-sync via the localStorage monkey-patch but had no way to unblock a stuck Firebase queue; the new buttons call forceSaveKeys to force-flush. Timeline note: per-day Gantt blocks are stored locally (date-keyed) and not cloud-synced by design — only checklist checks and templates sync. All other tabs (Staff, Supply Board, Price Library, Dough Plan, Weekly Plan, EOD, Checklists, Freezer, Station Guide, Hub Board, Standards) already had ☁ Save buttons or explicit forceSaveKeys on mutations.'],
   '2.6.16': ['🐛 Supply Board sync fix — moving items between columns (drag, quick-move, bulk move, return to stock) now immediately calls forceSaveKeys to push to Firebase; previously only saved to localStorage so other devices did not see the change.'],
