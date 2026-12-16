@@ -4340,7 +4340,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.27';
+const APP_VERSION      = '2.6.28';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -27321,6 +27321,7 @@ function secureRefresh(key) {
     case 'bk_crew_shifts': crewShifts = parsed || {}; break;
     case 'bk_vis_blocks': visBlocks = parsed || []; break;
     case 'bk_vis_checks': tlChecked = new Set(parsed || []); break;
+    case 'bk_restock_requests': rrOnFirebaseUpdate(); return; // handles its own render + badge
   }
   // Do not rebuild a form while somebody is typing. Models are already current.
   // Exception: sb-search is safe to re-render through (renderSupplyBoard reads it on every call).
@@ -31802,6 +31803,7 @@ function rrSubmitRequest() {
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   };
+  _rrSeenIds.add(ticket.id); // don't alert the device that created it
   const list = rrLoad();
   list.unshift(ticket);
   rrSave(list.slice(0, 100));
@@ -31817,6 +31819,7 @@ function rrAccept(id) {
   t.acceptedAt = new Date().toISOString();
   t.updatedAt = new Date().toISOString();
   rrSave(list);
+  if (_rrBannerTicketId === id) rrDismissBanner();
   renderRestockPage();
 }
 
@@ -31968,6 +31971,102 @@ function renderRestockPage() {
 
 // rrBakedAndDelivered kept as stub for any legacy references
 function rrBakedAndDelivered(id) { rrFulfill(id); }
+
+// ── Restock alert system ──────────────────────────────────────
+// IDs this device has already seen — prevents alerting for stale tickets on login
+const _rrSeenIds = new Set();
+
+function rrInitSeenIds() {
+  // On load, mark all existing tickets as already seen so we only alert for new arrivals
+  rrLoad().forEach(t => _rrSeenIds.add(t.id));
+}
+
+// Distinct two-note "new order" chime — different from the timer chime so it's recognisable
+function rrPlayChime() {
+  try {
+    const ctx = dtAudio();
+    [[440, 0], [660, 0.22]].forEach(([freq, delay]) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.type = 'triangle'; osc.frequency.value = freq;
+      const t = ctx.currentTime + delay;
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(0.4, t + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+      osc.start(t); osc.stop(t + 0.55);
+    });
+  } catch(e) {}
+}
+
+let _rrBannerTicketId = null;
+let _rrBannerQueue    = []; // tickets waiting to be shown if banner is already up
+
+function rrShowBanner(ticket) {
+  _rrBannerTicketId = ticket.id;
+  const banner = document.getElementById('rr-alert-banner');
+  const textEl = document.getElementById('rr-alert-text');
+  const subEl  = document.getElementById('rr-alert-sub');
+  if (!banner || !textEl) return;
+  textEl.textContent = ticket.product + (ticket.qty ? '  ×' + ticket.qty : '');
+  if (subEl) subEl.textContent = ticket.par ? `Par: ${ticket.par}  ·  Tap to view full order before accepting` : 'Tap to view full order before accepting';
+  banner.style.display = 'block';
+  banner.style.animation = 'rrBannerSlide 0.3s ease';
+  rrPlayChime();
+  // Repeat chime after 3s if still showing
+  setTimeout(() => { if (document.getElementById('rr-alert-banner')?.style.display !== 'none') rrPlayChime(); }, 3000);
+}
+
+function rrDismissBanner() {
+  const banner = document.getElementById('rr-alert-banner');
+  if (banner) banner.style.display = 'none';
+  _rrBannerTicketId = null;
+  // Show next queued ticket if any
+  if (_rrBannerQueue.length) rrShowBanner(_rrBannerQueue.shift());
+}
+
+function rrBannerViewOrder() {
+  // Navigate to Restock tab — user must explicitly tap Accept there
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  const pg = document.getElementById('page-restock');
+  if (pg) pg.classList.add('active');
+  const btn = document.querySelector('.nav-btn[onclick*="\'restock\'"]');
+  if (btn) btn.classList.add('active');
+  renderRestockPage();
+  // Scroll the pending ticket into view
+  setTimeout(() => {
+    const col = document.getElementById('rr-col-pending');
+    if (col) col.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 150);
+  rrDismissBanner();
+}
+
+// Called by secureRefresh when bk_restock_requests arrives from Firebase
+function rrOnFirebaseUpdate() {
+  const tickets = rrLoad();
+  const newPending = tickets.filter(t => t.status === 'pending' && !_rrSeenIds.has(t.id));
+  newPending.forEach(t => _rrSeenIds.add(t.id));
+
+  if (newPending.length > 0) {
+    if (!_rrBannerTicketId) {
+      rrShowBanner(newPending[0]);
+      newPending.slice(1).forEach(t => _rrBannerQueue.push(t));
+    } else {
+      newPending.forEach(t => _rrBannerQueue.push(t));
+    }
+  }
+
+  // Auto-dismiss banner if its ticket is no longer pending (accepted or declined)
+  if (_rrBannerTicketId) {
+    const t = tickets.find(r => r.id === _rrBannerTicketId);
+    if (!t || t.status !== 'pending') rrDismissBanner();
+  }
+
+  // Update nav badge and re-render if on the tab
+  rrRefreshNavBadge();
+  if (activePage() === 'restock') renderRestockPage();
+}
 
 // ── Square sync status ────────────────────────────────────────
 function sqGetStatusHtml() {
@@ -34196,6 +34295,7 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.28': ['Restock KDS alert system — when a new restock request arrives on any device via Firebase, a full-width red banner slides down from the top with a two-note chime. Banner shows product name × qty and a single "View Order →" button (no dismiss). Tapping it navigates to the Restock tab so kitchen staff see full ticket details before deliberately tapping Accept — prevents accidental click-off. Banner auto-dismisses once the ticket is accepted or declined. Chime repeats at 3s if banner is still showing. Device that created the ticket is excluded from the alert via _rrSeenIds. Stale tickets at sign-in are pre-seeded so they never trigger an alert.'],
   '2.6.27': ['Dedicated Restock KDS tab — replaces the unused restock section on Today\'s Board. Three-column board: Requested / In Kitchen / Fulfilled Today. New request modal pulls products + pars from Bella\'s channel for today, auto-fills qty to par. Kitchen accepts → edits delivered qty → clicks Fulfilled → Square ADJUSTMENT fires automatically. Nav badge shows active ticket count. Old rrBakedAndDelivered/renderRestockSection removed.'],
   '2.6.26': ['Export Excel button on Channels page - downloads an XLSX with one tab per active-this-week channel (product rows, Mon-Sun quantities, week total) plus a SUMMARY tab with all active channels combined. SheetJS loaded from CDN on first click. Inactive-this-week channels excluded from export.'],
   '2.6.25': ['Channels quick-jump pill strip moved above the Weekly Demand Summary so it is the first thing visible when switching to the Channels tab.'],
@@ -34984,6 +35084,7 @@ async function secureSignIn(staffId, pin) {
       }
     });
     secureReady = true;
+    rrInitSeenIds(); // snapshot existing tickets so stale ones don't trigger an alert on login
     applyPendingChannelMigrations();
     backfillOrderLineRecipeIds();
     localStorage.removeItem('bk_staff_pins');
@@ -35102,6 +35203,23 @@ async function _loadFirebase() {
 </script>
 
 <!-- ══ GLOBAL SAVE TOAST ══ -->
+<!-- Restock alert banner — appears on all devices when a new ticket arrives via Firebase -->
+<div id="rr-alert-banner" style="display:none;position:fixed;top:0;left:0;right:0;z-index:999998;
+  background:#7c2d12;color:#fff;padding:16px 20px;
+  box-shadow:0 4px 24px rgba(0,0,0,0.5)">
+  <style>@keyframes rrBannerSlide{from{transform:translateY(-100%)}to{transform:translateY(0)}}</style>
+  <div style="max-width:900px;margin:0 auto;display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+    <span style="font-size:26px;animation:rrPulse 1s ease-in-out infinite alternate">🔁</span>
+    <style>@keyframes rrPulse{from{opacity:0.7}to{opacity:1}}</style>
+    <div style="flex:1;min-width:0">
+      <div style="font-size:11px;font-weight:800;letter-spacing:2px;text-transform:uppercase;opacity:0.8;margin-bottom:2px">Restock Request</div>
+      <div id="rr-alert-text" style="font-size:17px;font-weight:800"></div>
+      <div id="rr-alert-sub" style="font-size:12px;opacity:0.75;margin-top:2px">Tap to view full order details before accepting</div>
+    </div>
+    <button onclick="rrBannerViewOrder()" style="padding:12px 22px;background:#fff;color:#7c2d12;border:none;border-radius:8px;font-size:14px;font-weight:800;cursor:pointer;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,0.2)">View Order →</button>
+  </div>
+</div>
+
 <div id="save-toast" style="
   position:fixed;bottom:24px;right:24px;z-index:999999;
   background:var(--surface2);border:1px solid rgba(74,156,110,0.5);border-radius:8px;
