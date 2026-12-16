@@ -1971,16 +1971,16 @@ document.addEventListener('DOMContentLoaded', function() {
     </div>
   </div>
 
+  <!-- Channel quick-jump strip -->
+  <div id="ch-jump-strip" style="display:none;flex-wrap:wrap;gap:6px;margin-bottom:14px;align-items:center">
+    <span style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:var(--muted);white-space:nowrap;margin-right:2px">Jump to:</span>
+  </div>
+
   <!-- Weekly demand summary -->
   <div class="card" style="margin-bottom:20px">
     <div class="card-title" style="margin-bottom:4px">Weekly Demand Summary</div>
     <p style="font-size:11px;color:var(--muted);margin-bottom:14px">Total units needed across all active channels — feeds production planning</p>
     <div id="ch-weekly-summary"><div style="color:var(--muted);font-size:12px">Add channels to see weekly demand rollup</div></div>
-  </div>
-
-  <!-- Channel quick-jump strip -->
-  <div id="ch-jump-strip" style="display:none;flex-wrap:wrap;gap:6px;margin-bottom:14px;align-items:center">
-    <span style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:var(--muted);white-space:nowrap;margin-right:2px">Jump to:</span>
   </div>
 
   <!-- Channel cards -->
@@ -4304,7 +4304,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.24';
+const APP_VERSION      = '2.6.25';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -34051,6 +34051,7 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.25': ['Channels quick-jump pill strip moved above the Weekly Demand Summary so it is the first thing visible when switching to the Channels tab.'],
   '2.6.24': ['Channels quick-jump pill strip - a row of channel-name pills appears above the channel cards. Each pill scrolls to that channel and flashes a highlight ring. The pill for the currently visible channel fills with its type color as you scroll. Inactive-this-week channels appear dimmed.'],
   '2.6.23': ['Storage split - itemLinks (recipe/ingredient links) and itemCategories (grouping) moved out of bk_freezer_defs into separate bk_freezer_links and bk_freezer_cats keys. Prevents bk_freezer_defs from growing large and triggering repeated Save needs attention alerts. One-time auto-migration runs on load - existing links and categories are preserved. Both new keys added to FB_SYNC_KEYS and the freezer Save button.'],
   '2.6.22': ['Levain Build Calculator - double-click the Pre-ferments area on any Production Board day to open a build plan. Shows per-recipe levain breakdown, then per-bucket water + flour amounts (Sir Lancelot at 100% hydration by default). 2-day lookahead: if D+2 is 30%+ bigger than tomorrow, adds a configurable buffer % to keep the mother strong. Settings (buckets, hydration, flour, buffer) persist to localStorage.'],
