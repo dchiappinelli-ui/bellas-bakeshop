@@ -4340,7 +4340,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.28';
+const APP_VERSION      = '2.6.29';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -31804,7 +31804,7 @@ function rrSubmitRequest() {
     updatedAt: new Date().toISOString(),
   };
   _rrSeenIds.add(ticket.id); // don't alert the device that created it
-  const list = rrLoad();
+  const list = rrLoad().filter(t => (Date.now() - new Date(t.createdAt).getTime()) < 48 * 3600000);
   list.unshift(ticket);
   rrSave(list.slice(0, 100));
   rrCloseModal();
@@ -31875,9 +31875,7 @@ function rrRefreshNavBadge() {
 function renderRestockPage() {
   const tickets = rrLoad();
   const today = new Date().toDateString();
-  // Prune tickets older than 2 days automatically
   const pruned = tickets.filter(t => (Date.now() - new Date(t.createdAt).getTime()) < 48 * 3600000);
-  if (pruned.length !== tickets.length) rrSave(pruned);
 
   const pending    = pruned.filter(t => t.status === 'pending' && new Date(t.createdAt).toDateString() === today);
   const inKitchen  = pruned.filter(t => t.status === 'in_kitchen');
@@ -34295,6 +34293,7 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.29': ['🐛 Fix restock real-time sync — renderRestockPage was calling rrSave() to prune old tickets on every render, including renders triggered by incoming Firebase updates. That queued a write to secureQueue[\'bk_restock_requests\'] on the receiving device, causing the onSnapshot guard (if secureQueue[key] return) to silently drop all subsequent incoming updates from other devices. Fixed by removing the prune-save from renderRestockPage entirely; pruning now only happens in rrSubmitRequest when a new ticket is created.'],
   '2.6.28': ['Restock KDS alert system — when a new restock request arrives on any device via Firebase, a full-width red banner slides down from the top with a two-note chime. Banner shows product name × qty and a single "View Order →" button (no dismiss). Tapping it navigates to the Restock tab so kitchen staff see full ticket details before deliberately tapping Accept — prevents accidental click-off. Banner auto-dismisses once the ticket is accepted or declined. Chime repeats at 3s if banner is still showing. Device that created the ticket is excluded from the alert via _rrSeenIds. Stale tickets at sign-in are pre-seeded so they never trigger an alert.'],
   '2.6.27': ['Dedicated Restock KDS tab — replaces the unused restock section on Today\'s Board. Three-column board: Requested / In Kitchen / Fulfilled Today. New request modal pulls products + pars from Bella\'s channel for today, auto-fills qty to par. Kitchen accepts → edits delivered qty → clicks Fulfilled → Square ADJUSTMENT fires automatically. Nav badge shows active ticket count. Old rrBakedAndDelivered/renderRestockSection removed.'],
   '2.6.26': ['Export Excel button on Channels page - downloads an XLSX with one tab per active-this-week channel (product rows, Mon-Sun quantities, week total) plus a SUMMARY tab with all active channels combined. SheetJS loaded from CDN on first click. Inactive-this-week channels excluded from export.'],
