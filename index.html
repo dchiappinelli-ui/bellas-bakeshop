@@ -4361,7 +4361,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.31';
+const APP_VERSION      = '2.6.33';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -6108,26 +6108,45 @@ function _buildRecipeModalHtml(r, tab) {
     box-shadow:0 24px 80px rgba(0,0,0,.55);border:1px solid var(--border);
     display:flex;flex-direction:column;max-height:88vh;min-height:300px;
   ">
-    <div style="padding:22px 24px 0;flex-shrink:0">
-      <div style="display:flex;align-items:center;gap:10px">
+    <div style="padding:16px 20px 0;flex-shrink:0">
+      <!-- Header row: icon + title + action buttons + close -->
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <span style="font-size:22px;line-height:1;flex-shrink:0">${icon}</span>
         <input id="rm-name-input" type="text" value="${r.name.replace(/"/g,'&quot;')}"
-          style="flex:1;font-size:20px;font-weight:700;color:var(--text);background:transparent;
+          style="flex:1;min-width:140px;font-size:18px;font-weight:700;color:var(--text);background:transparent;
             border:none;border-bottom:2px solid transparent;outline:none;padding:2px 0;transition:border-color .15s"
           onfocus="this.style.borderColor='var(--accent)'" onblur="this.style.borderColor='transparent'"
           onchange="updateRecipe(${r.id},'name',this.value);recipeMarkSaved(${r.id})">
         <span id="recipe-saved-${r.id}" style="display:none;font-size:11px;font-weight:600;color:#4a9c6e;background:#1e3a2f;border-radius:3px;padding:1px 8px;white-space:nowrap">✓ saved</span>
-        <button onclick="closeRecipeModal()" style="
-          background:none;border:none;cursor:pointer;font-size:22px;color:var(--muted);
-          line-height:1;padding:4px 6px;border-radius:4px;flex-shrink:0"
-          onmouseover="this.style.color='var(--text)'" onmouseout="this.style.color='var(--muted)'">✕</button>
+        <!-- Action buttons in header -->
+        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+          <button onclick="sendRecipeToDoughTimer(${r.id})"
+            style="background:#1a3a8a;color:#fff;border:none;border-radius:6px;padding:7px 12px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap">
+            ⏱ Timer</button>
+          <button onclick="printRecipe(${r.id})"
+            style="background:transparent;color:var(--muted);border:1px solid var(--border);border-radius:6px;padding:7px 10px;font-size:11px;font-weight:600;cursor:pointer" title="Print">
+            🖨</button>
+          <button onclick="event.stopPropagation();duplicateRecipe(${r.id})"
+            style="background:transparent;color:var(--muted);border:1px solid var(--border);border-radius:6px;padding:7px 10px;font-size:11px;font-weight:600;cursor:pointer" title="Duplicate">
+            ⧉</button>
+          <button onclick="event.stopPropagation();archiveRecipe(${r.id})"
+            style="background:transparent;color:var(--muted);border:1px solid var(--border);border-radius:6px;padding:7px 10px;font-size:11px;font-weight:600;cursor:pointer" title="Archive">
+            🗄</button>
+          <button onclick="closeRecipeModal()"
+            style="background:var(--accent);color:#fff;border:none;border-radius:6px;padding:7px 16px;font-size:12px;font-weight:700;cursor:pointer">
+            Done</button>
+          <button onclick="closeRecipeModal()" style="
+            background:none;border:none;cursor:pointer;font-size:20px;color:var(--muted);
+            line-height:1;padding:4px 6px;border-radius:4px;flex-shrink:0;margin-left:2px"
+            onmouseover="this.style.color='var(--text)'" onmouseout="this.style.color='var(--muted)'">✕</button>
+        </div>
       </div>
       <div style="font-size:12px;color:var(--muted);padding-left:32px;margin-top:3px">
         ${r.yield ? r.yield + ' · ' : ''}${r.stages.length} stage${r.stages.length!==1?'s':''} · <span style="color:${catM.color}">${catM.name}</span>
       </div>
     </div>
 
-    <div id="recipe-modal-tabs" style="display:flex;padding:0 20px;border-bottom:1px solid var(--border);margin-top:16px;flex-shrink:0">
+    <div id="recipe-modal-tabs" style="display:flex;padding:0 20px;border-bottom:1px solid var(--border);margin-top:14px;flex-shrink:0">
       ${tabs.map(t => `<button class="rm-tab-btn" data-tab="${t.key}"
         onclick="setRecipeModalTab('${t.key}')"
         style="padding:10px 18px;border:none;background:none;cursor:pointer;font-size:13px;
@@ -6138,27 +6157,6 @@ function _buildRecipeModalHtml(r, tab) {
 
     <div id="recipe-modal-body" style="padding:22px 24px;overflow-y:auto;flex:1;min-height:0">
       ${_recipeModalTabContent(r, tab)}
-    </div>
-
-    <div style="padding:14px 24px;border-top:1px solid var(--border);flex-shrink:0;
-      display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:var(--surface2);border-radius:0 0 16px 16px">
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button onclick="sendRecipeToDoughTimer(${r.id})"
-          style="background:#1a3a8a;color:#fff;border:none;border-radius:6px;padding:8px 16px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap">
-          ⏱ Send to Production Timer</button>
-        <button onclick="printRecipe(${r.id})"
-          style="background:transparent;color:var(--muted);border:1px solid var(--border);border-radius:6px;padding:8px 14px;font-size:12px;font-weight:600;cursor:pointer">
-          🖨 Print</button>
-        <button onclick="event.stopPropagation();duplicateRecipe(${r.id})"
-          style="background:transparent;color:var(--muted);border:1px solid var(--border);border-radius:6px;padding:8px 14px;font-size:12px;font-weight:600;cursor:pointer">
-          ⧉ Duplicate</button>
-        <button onclick="event.stopPropagation();archiveRecipe(${r.id})"
-          style="background:transparent;color:var(--muted);border:1px solid var(--border);border-radius:6px;padding:8px 14px;font-size:12px;font-weight:600;cursor:pointer">
-          🗄 Archive</button>
-      </div>
-      <button onclick="closeRecipeModal()"
-        style="background:var(--accent);color:#fff;border:none;border-radius:6px;padding:9px 28px;font-size:13px;font-weight:700;cursor:pointer">
-        Done</button>
     </div>
   </div>`;
 }
@@ -6548,21 +6546,26 @@ function recipePrefermentHtml(r) {
       <div style="font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:1.5px;color:#2a7d4f">🌱 Pre-ferments</div>
       <div style="font-size:11px;color:#5a9a6f">Each batch of this recipe requires:</div>
     </div>
-    ${pfs.length?rows:'<div style="font-size:12px;color:#7ab08a;margin-bottom:10px">No pre-ferments defined — add one if this recipe uses levain, poolish, or biga</div>'}
-    <div style="display:grid;grid-template-columns:110px 100px 90px 75px 1fr auto;gap:8px;align-items:end;
-      border-top:1px dashed #c8e8d4;padding-top:10px;margin-top:${pfs.length?'8':'0'}px">
+    ${pfs.length ? rows : '<div style="font-size:12px;color:#7ab08a;margin-bottom:10px">No pre-ferments defined — add one if this recipe uses levain, poolish, or biga</div>'}
+    <div id="pf-add-form-${r.id}" style="display:none;grid-template-columns:110px 100px 90px 75px 1fr auto;gap:8px;align-items:end;
+      border-top:1px dashed #c8e8d4;padding-top:10px;margin-top:6px;margin-bottom:8px">
       <div class="form-group" style="margin:0"><label>Type</label>
         <select id="pf-type-${r.id}">${PF_TYPES.map(t=>`<option>${t}</option>`).join('')}</select></div>
       <div class="form-group" style="margin:0"><label>Grams / batch</label>
         <input type="number" min="0" step="50" id="pf-grams-${r.id}" placeholder="e.g. 500"></div>
       <div class="form-group" style="margin:0"><label>Lead time (hrs)</label>
-        <input type="number" min="1" max="48" step="1" id="pf-lead-${r.id}" value="12"></div>
+        <input type="number" min="1" max="48" step="1" id="pf-lead-${r.id}" placeholder="12"></div>
       <div class="form-group" style="margin:0"><label>Hydration %</label>
         <input type="number" min="50" max="200" step="5" id="pf-hydration-${r.id}" placeholder="—"></div>
       <div class="form-group" style="margin:0"><label>Notes</label>
         <input type="text" id="pf-notes-${r.id}" placeholder="Optional notes"></div>
-      <button class="btn btn-primary btn-sm" onclick="addPreferment(${r.id})" style="white-space:nowrap;align-self:end">+ Add</button>
+      <div style="display:flex;gap:6px;align-self:end">
+        <button class="btn btn-primary btn-sm" onclick="addPreferment(${r.id})" style="white-space:nowrap">Save</button>
+        <button class="btn btn-ghost btn-sm" onclick="document.getElementById('pf-add-form-${r.id}').style.display='none'" style="white-space:nowrap">✕</button>
+      </div>
     </div>
+    <button class="btn btn-ghost btn-sm" onclick="const f=document.getElementById('pf-add-form-${r.id}');f.style.display='grid';f.querySelector('select').focus()"
+      style="border:1px dashed #b8e0c8;color:#2a7d4f;font-size:12px;padding:6px 12px">+ Add Pre-Ferment</button>
   </div>`;
 }
 
@@ -34421,6 +34424,8 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.33': ['Recipe modal action buttons moved to header — Send to Production Timer, Print, Duplicate, Archive, and Done were in a bottom footer that appeared to float outside the modal card on wider screens. All actions are now in the header row alongside the recipe name, always visible and clearly inside the modal. Timer label shortened to "⏱ Timer"; Print/Duplicate/Archive shown as compact icon buttons with tooltips; Done amber button and ✕ close remain. Footer removed entirely.'],
+  '2.6.32': ['Pre-ferment add form hidden by default — the always-visible blank input row (Levain / e.g.500 / 12 / — / Optional notes) looked like a half-filled record and confused users. It is now hidden behind a dashed "+ Add Pre-Ferment" button. Clicking it reveals the form; Save or ✕ closes it. The form also resets to hidden after a successful add since renderRecipeModal re-renders the section.'],
   '2.6.31': ['Self-service Square product mapping — when a restock fulfillment fails with "no Square catalog mapping", a modal opens showing all 40 known Square items with a live search filter. User picks the correct match once; the mapping is saved permanently to bk_square_product_map (Firebase-synced across all devices) and used automatically on every subsequent fulfillment. No developer change needed for new products. sqMapResolve() checks saved mappings before hitting the server. Cancel leaves ticket in fulfilled state with error shown.'],
   '2.6.30': ['Restock Square error surfacing — Square push failures are now stored on the ticket (squareError field) and shown as a red inline error on the Fulfilled card: "⚠ Square failed: No Square catalog mapping found for X". Previously failures were silently swallowed in console.warn. This makes unmapped product names immediately visible so they can be added to SQUARE_ALIASES in functions/index.js.'],
   '2.6.29': ['🐛 Fix restock real-time sync — renderRestockPage was calling rrSave() to prune old tickets on every render, including renders triggered by incoming Firebase updates. That queued a write to secureQueue[\'bk_restock_requests\'] on the receiving device, causing the onSnapshot guard (if secureQueue[key] return) to silently drop all subsequent incoming updates from other devices. Fixed by removing the prune-save from renderRestockPage entirely; pruning now only happens in rrSubmitRequest when a new ticket is created.'],
