@@ -1917,7 +1917,8 @@ document.addEventListener('DOMContentLoaded', function() {
       <span style="font-size:11px;padding:3px 10px;border-radius:4px;background:rgba(159,196,123,0.15);color:var(--juan)">📦 Wholesale</span>
       <span style="font-size:11px;padding:3px 10px;border-radius:4px;background:rgba(232,160,69,0.15);color:var(--accent)">🎪 Event/Market</span>
     </div>
-    <button onclick="printChannelsPacket()" style="margin-left:auto;padding:6px 14px;border:1px solid var(--border);border-radius:5px;background:#fff;color:var(--text);font-size:12px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:5px" title="Print weekly summary + each channel on its own page">🖨 Print Packet</button>
+    <button onclick="chExportXlsx(this)" style="margin-left:auto;padding:6px 14px;border:1px solid var(--border);border-radius:5px;background:#fff;color:var(--text);font-size:12px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:5px" title="Export all channels to Excel for comparison with your spreadsheet">📊 Export Excel</button>
+    <button onclick="printChannelsPacket()" style="padding:6px 14px;border:1px solid var(--border);border-radius:5px;background:#fff;color:var(--text);font-size:12px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:5px" title="Print weekly summary + each channel on its own page">🖨 Print Packet</button>
   </div>
 
   <!-- Add channel form (hidden by default) -->
@@ -4304,7 +4305,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.25';
+const APP_VERSION      = '2.6.26';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -13793,6 +13794,115 @@ function printOrderSheet(chId) {
 }
 
 
+
+// ============ CHANNELS EXCEL EXPORT ============
+let _xlsxReady = false;
+function chExportXlsx(btn) {
+  if (!channels.length) { alert('No channels to export.'); return; }
+  const orig = btn.textContent;
+  btn.textContent = 'Loading…'; btn.disabled = true;
+
+  function doExport() {
+    const ALL_DAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+    const wb = XLSX.utils.book_new();
+
+    // ── Summary tab ──────────────────────────────────────────────────────────
+    const summaryRows = [
+      ['WEEKLY DEMAND SUMMARY — BELLA\'S BAKE SHOP', '', '', '', '', '', '', '', ''],
+      ['Generated: ' + new Date().toLocaleString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'}), '', '', '', '', '', '', '', ''],
+      [],
+      ['PRODUCT', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN', 'WEEK TOTAL']
+    ];
+    // Collect all products across all active channels
+    const allProducts = new Set();
+    channels.filter(ch => ch.activeThisWeek !== false).forEach(ch => {
+      (ch.orderLines || []).forEach(l => allProducts.add(l.product));
+    });
+    [...allProducts].sort().forEach(prod => {
+      const row = [prod];
+      let weekTotal = 0;
+      ALL_DAYS.forEach(d => {
+        let dayTotal = 0;
+        channels.filter(ch => ch.activeThisWeek !== false).forEach(ch => {
+          const line = (ch.orderLines || []).find(l => l.product === prod);
+          if (line && ch.activeDays.includes(d)) dayTotal += (line.days[d] || 0) * (line.unitsEach || 1);
+        });
+        row.push(dayTotal || null);
+        weekTotal += dayTotal;
+      });
+      row.push(weekTotal || null);
+      summaryRows.push(row);
+    });
+    const wsSummary = XLSX.utils.aoa_to_sheet(summaryRows);
+    wsSummary['!cols'] = [{ wch: 36 }, ...ALL_DAYS.map(() => ({ wch: 7 })), { wch: 12 }];
+    XLSX.utils.book_append_sheet(wb, wsSummary, 'SUMMARY');
+
+    // ── One tab per active channel ────────────────────────────────────────────
+    channels.filter(ch => ch.activeThisWeek !== false).forEach(ch => {
+      const typeLabel = { retail: 'Retail', wholesale: 'Wholesale', event: 'Event/Market' }[ch.type] || '';
+      const lines = ch.orderLines || [];
+
+      const rows = [
+        [ch.name.toUpperCase(), '', '', '', '', '', '', '', ''],
+        [typeLabel, '', '', '', '', '', '', '', ''],
+        [],
+        ['PRODUCT', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN', 'WEEK TOTAL']
+      ];
+
+      lines.forEach(line => {
+        const row = [line.product];
+        let weekTotal = 0;
+        ALL_DAYS.forEach(d => {
+          const qty = (ch.activeDays.includes(d) ? (line.days[d] || 0) : 0) * (line.unitsEach || 1);
+          row.push(qty || null);
+          weekTotal += qty;
+        });
+        row.push(weekTotal || null);
+        rows.push(row);
+      });
+
+      // Totals row
+      const totRow = ['TOTAL'];
+      let grandTotal = 0;
+      ALL_DAYS.forEach(d => {
+        const colTotal = lines.reduce((s, l) => {
+          return s + (ch.activeDays.includes(d) ? (l.days[d] || 0) * (l.unitsEach || 1) : 0);
+        }, 0);
+        totRow.push(colTotal || null);
+        grandTotal += colTotal;
+      });
+      totRow.push(grandTotal || null);
+      rows.push([]);
+      rows.push(totRow);
+
+      // Active days note
+      rows.push([]);
+      rows.push(['Delivery days: ' + (ch.activeDays.join(', ') || 'None set')]);
+      if (ch.notes) rows.push(['Notes: ' + ch.notes]);
+
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      ws['!cols'] = [{ wch: 36 }, ...ALL_DAYS.map(() => ({ wch: 7 })), { wch: 12 }];
+
+      // Tab name: max 31 chars (Excel limit), strip invalid chars
+      const tabName = ch.name.replace(/[:\\\/\?\*\[\]]/g, '').substring(0, 31);
+      XLSX.utils.book_append_sheet(wb, ws, tabName);
+    });
+
+    const date = new Date().toISOString().slice(0,10);
+    XLSX.writeFile(wb, `Bellas-Channels-${date}.xlsx`);
+    btn.textContent = orig; btn.disabled = false;
+  }
+
+  if (_xlsxReady) { doExport(); return; }
+  const s = document.createElement('script');
+  s.src = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
+  s.onload = () => { _xlsxReady = true; doExport(); };
+  s.onerror = () => {
+    btn.textContent = orig; btn.disabled = false;
+    alert('Could not load the Excel library — check your internet connection and try again.');
+  };
+  document.head.appendChild(s);
+}
 
 // SOURCE: operations.js
 // ============ PRINT INVENTORY SHEET ============
@@ -34051,6 +34161,7 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.26': ['Export Excel button on Channels page - downloads an XLSX with one tab per active-this-week channel (product rows, Mon-Sun quantities, week total) plus a SUMMARY tab with all active channels combined. SheetJS loaded from CDN on first click. Inactive-this-week channels excluded from export.'],
   '2.6.25': ['Channels quick-jump pill strip moved above the Weekly Demand Summary so it is the first thing visible when switching to the Channels tab.'],
   '2.6.24': ['Channels quick-jump pill strip - a row of channel-name pills appears above the channel cards. Each pill scrolls to that channel and flashes a highlight ring. The pill for the currently visible channel fills with its type color as you scroll. Inactive-this-week channels appear dimmed.'],
   '2.6.23': ['Storage split - itemLinks (recipe/ingredient links) and itemCategories (grouping) moved out of bk_freezer_defs into separate bk_freezer_links and bk_freezer_cats keys. Prevents bk_freezer_defs from growing large and triggering repeated Save needs attention alerts. One-time auto-migration runs on load - existing links and categories are preserved. Both new keys added to FB_SYNC_KEYS and the freezer Save button.'],
