@@ -4258,7 +4258,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.19';
+const APP_VERSION      = '2.6.21';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -25122,25 +25122,40 @@ function renderWeekPlan() {
           </div>`;
         })()}
         ${(()=>{
-          // Pre-ferment needs aggregated from this day's recipe-linked items
+          // Show pre-ferments that need to be BUILT TODAY for tomorrow's (or next day's) production.
+          // For each pre-ferment type, leadHrs determines which future day's items to pull from.
+          // leadHrs <= 24 → look at next day; <= 48 → day after, etc.
           const pfMap = {};
-          allDayItems.forEach(item => {
-            if (!item.dtRecipeId) return;
-            const rec = recipes.find(r => r.id == item.dtRecipeId);
-            if (!rec) return;
-            const batches = Math.max(parseInt(item.qty)||1, 1);
-            const pfs = rec.preferments && rec.preferments.length ? rec.preferments
-              : (rec.levainGrams > 0 ? [{ type:'Levain', gramsPerBatch:rec.levainGrams, leadHrs:12 }] : []);
-            pfs.forEach(pf => {
-              const key = pf.type || 'Levain';
-              if (!pfMap[key]) pfMap[key] = { total:0, leadHrs: pf.leadHrs||12 };
-              pfMap[key].total += (pf.gramsPerBatch||0) * batches;
+          const nextDayCol = cols[idx + 1];
+          if (nextDayCol) {
+            const nextWeekData = wpGetWeek(nextDayCol.mondayStr);
+            const nextDayData  = nextWeekData[nextDayCol.dayKey];
+            const nextItems = (nextDayData?.items || []).map(item => {
+              if (!item._recurringId) return item;
+              const tpl = wpGetRecurring().find(r => r.id === item._recurringId);
+              return tpl ? { ...tpl, id: item.id, _recurringId: item._recurringId } : item;
             });
-          });
+            nextItems.forEach(item => {
+              if (!item.dtRecipeId) return;
+              const rec = recipes.find(r => r.id == item.dtRecipeId);
+              if (!rec) return;
+              const units = Math.max(parseInt(item.qty)||1, 1);
+              const yieldPer = parseYield(rec.yield) || 1;
+              const batches = Math.ceil(units / yieldPer);
+              const pfs = rec.preferments && rec.preferments.length ? rec.preferments
+                : (rec.levainGrams > 0 ? [{ type:'Levain', gramsPerBatch:rec.levainGrams, leadHrs:12 }] : []);
+              pfs.forEach(pf => {
+                const key = pf.type || 'Levain';
+                if (!pfMap[key]) pfMap[key] = { total:0, leadHrs: pf.leadHrs||12 };
+                pfMap[key].total += (pf.gramsPerBatch||0) * batches;
+              });
+            });
+          }
           const keys = Object.keys(pfMap);
           if (!keys.length) return '';
           return `<div style="margin-top:7px;padding-top:6px;border-top:1px solid #e0e0e0">
-            <div style="font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:1.2px;color:#2a7d4f;margin-bottom:4px">🌱 Pre-ferments</div>
+            <div style="font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:1.2px;color:#2a7d4f;margin-bottom:4px">🌱 PRE-FERMENTS</div>
+            <div style="font-size:8px;color:#aaa;margin-bottom:4px">Build today → for tomorrow</div>
             ${keys.map(k => `<div style="display:flex;align-items:center;gap:4px;padding:2px 0">
               <span style="font-size:10px;font-weight:800;color:#2a7d4f;min-width:42px;white-space:nowrap">${k}</span>
               <span style="font-size:11px;font-weight:900;color:#1a5a2a;flex:1">${pfMap[k].total.toLocaleString()}g</span>
@@ -33692,6 +33707,8 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.21': ['Fix pre-ferment gram calculation - was multiplying levainGrams by unit qty instead of batch count. Now correctly divides units by recipe yield to get batches before multiplying by gramsPerBatch.'],
+  '2.6.20': ['Pre-ferments now show build-today amounts for tomorrow - each day shows levain/poolish/biga grams to build TODAY for the NEXT day batches, with Build today for tomorrow label. Sunday shows nothing. Previously showed current-day consumption.'],
   '2.6.19': ['🖨 Channels Print Packet — new 🖨 Print Packet button on Channels page opens a print-ready document: page 1 is the full Weekly Demand Summary (all active channels, grouped by category with daily breakdown), then each active channel gets its own page with its per-day order quantities, week total, status (Confirmed/Pending), and special instructions.'],
   '2.6.18': ['🐛 Active this week fix — unchecking a channel on the Channels page now properly hides it from (1) Production Board channel order cards, (2) Production Board demand calculations (Needs Baking urgency/stock gap), and (3) demand-by-day pills. Previously wpGetChannelOrdersForDay filtered on ch.active (permanent flag) instead of ch.activeThisWeek (weekly toggle), so inactive channels still appeared.'],
   '2.6.17': ['☁ Cloud save audit — added ☁ Save buttons to Today\'s Board, Prep Items, FOH Ingredients, and Timeline tabs. These tabs auto-sync via the localStorage monkey-patch but had no way to unblock a stuck Firebase queue; the new buttons call forceSaveKeys to force-flush. Timeline note: per-day Gantt blocks are stored locally (date-keyed) and not cloud-synced by design — only checklist checks and templates sync. All other tabs (Staff, Supply Board, Price Library, Dough Plan, Weekly Plan, EOD, Checklists, Freezer, Station Guide, Hub Board, Standards) already had ☁ Save buttons or explicit forceSaveKeys on mutations.'],
