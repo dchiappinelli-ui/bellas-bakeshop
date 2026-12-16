@@ -3855,6 +3855,27 @@ document.addEventListener('DOMContentLoaded', function() {
 </div>
 
 <!-- ======== RESTOCK REQUEST MODAL ======== -->
+<!-- Square product mapping modal — shown when a product name has no Square match -->
+<div id="sq-map-modal" style="display:none;position:fixed;inset:0;z-index:10001;background:rgba(0,0,0,0.75);align-items:center;justify-content:center">
+  <div class="modal-card" style="width:min(480px,96vw);max-height:90vh;display:flex;flex-direction:column">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title">🟦 Map to Square Item</div>
+        <div class="modal-subtitle" id="sq-map-subtitle">Select the matching Square item for this product</div>
+      </div>
+    </div>
+    <div style="padding:16px 20px 8px">
+      <div style="font-size:12px;color:var(--muted);margin-bottom:6px">App product name</div>
+      <div id="sq-map-product-name" style="font-size:17px;font-weight:800;color:var(--text);margin-bottom:14px"></div>
+      <input id="sq-map-search" type="text" class="form-input" placeholder="Search Square items…" oninput="sqMapFilter()" style="margin-bottom:10px">
+    </div>
+    <div id="sq-map-list" style="flex:1;overflow-y:auto;padding:0 20px 8px;display:flex;flex-direction:column;gap:6px"></div>
+    <div style="padding:12px 20px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end">
+      <button onclick="sqMapCancel()" style="padding:9px 18px;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:7px;font-size:13px;font-weight:600;cursor:pointer">Cancel</button>
+    </div>
+  </div>
+</div>
+
 <div id="rr-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.65);align-items:center;justify-content:center">
   <div class="modal-card" style="width:min(440px,96vw)">
     <div class="modal-header">
@@ -4340,7 +4361,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.29';
+const APP_VERSION      = '2.6.31';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -27239,7 +27260,7 @@ function wpPrintBakerChecklists(dayData, dateStr) {
 }
 
 // SOURCE: sync.js
-const FB_SYNC_KEYS = new Set(["bk_staff","bk_recipes","bk_standing_tasks","bk_role_slots","bk_freezer_defs","bk_freezer_links","bk_freezer_cats","bk_ing_defs","bk_cl_defs_opening","bk_cl_defs_closing","bk_cl_defs_baker","bk_side_tasks","bk_dough_recipes","bk_sandwich_recipes","bk_sg_recipes","bk_shift_templates","bk_display_defs","bk_channels","bk_ing_lib","bk_price_lib","bk_freezer","bk_freezer_pars","bk_freezer_last_submit","bk_freezer_last_scan","bk_ingredients","bk_ing_last_submit","bk_cl_state_opening","bk_cl_state_closing","bk_cl_state_baker","bk_cl_log_opening","bk_cl_log_closing","bk_cl_log_baker","bk_eod_log","bk_eod_locations","bk_side_task_log","bk_staff_board","bk_alert","bk_dough_batches","bk_week_plan","bk_display_log","bk_inv_state","bk_orders_state","bk_order_batches","bk_ingredient_status","bk_custom_ingredients","bk_hidden_ingredients","bk_prep_status","bk_custom_prep_items","bk_hidden_prep_items","bk_daily_sel","bk_weekly_buffers","bk_weekly_confirmed","bk_levain_pool","bk_closed_days","bk_dough_pool","bk_today_tasks","bk_crew_shifts","bk_vis_blocks","bk_vis_checks","bk_tl_templates","bk_supply_board","bk_restock_requests","bk_hub_state","bk_standards","bk_observations","bk_dev_topics","bk_wastage_log"]);
+const FB_SYNC_KEYS = new Set(["bk_staff","bk_recipes","bk_standing_tasks","bk_role_slots","bk_freezer_defs","bk_freezer_links","bk_freezer_cats","bk_ing_defs","bk_cl_defs_opening","bk_cl_defs_closing","bk_cl_defs_baker","bk_side_tasks","bk_dough_recipes","bk_sandwich_recipes","bk_sg_recipes","bk_shift_templates","bk_display_defs","bk_channels","bk_ing_lib","bk_price_lib","bk_freezer","bk_freezer_pars","bk_freezer_last_submit","bk_freezer_last_scan","bk_ingredients","bk_ing_last_submit","bk_cl_state_opening","bk_cl_state_closing","bk_cl_state_baker","bk_cl_log_opening","bk_cl_log_closing","bk_cl_log_baker","bk_eod_log","bk_eod_locations","bk_side_task_log","bk_staff_board","bk_alert","bk_dough_batches","bk_week_plan","bk_display_log","bk_inv_state","bk_orders_state","bk_order_batches","bk_ingredient_status","bk_custom_ingredients","bk_hidden_ingredients","bk_prep_status","bk_custom_prep_items","bk_hidden_prep_items","bk_daily_sel","bk_weekly_buffers","bk_weekly_confirmed","bk_levain_pool","bk_closed_days","bk_dough_pool","bk_today_tasks","bk_crew_shifts","bk_vis_blocks","bk_vis_checks","bk_tl_templates","bk_supply_board","bk_restock_requests","bk_hub_state","bk_standards","bk_observations","bk_dev_topics","bk_wastage_log","bk_square_product_map"]);
 const _ls = { set: localStorage.setItem.bind(localStorage), get: localStorage.getItem.bind(localStorage) };
 let _fbDb = null, _fbFunctions = null, _fbLastSync = null;
 let _squareSyncLog = null; // last Square push result loaded from Firestore
@@ -31846,17 +31867,40 @@ async function rrFulfill(id) {
   t.updatedAt = new Date().toISOString();
   rrSave(list);
   renderRestockPage();
-  // Push to Square
+  // Push to Square — check saved product mapping first, prompt if unknown
   if (_fbFunctions) {
-    try {
+    let productName = t.product;
+    // If a saved mapping exists, send the resolved Square name so the server can match it directly
+    const savedMapping = sqMapResolve(productName);
+    if (savedMapping) productName = savedMapping;
+    const doSquarePush = async (nameToSend) => {
       const fn = _fbFunctions.httpsCallable('squareRestockDelivered');
-      await fn({ productName: t.product, qty: deliveredQty });
+      await fn({ productName: nameToSend, qty: deliveredQty });
       const list2 = rrLoad();
       const t2 = list2.find(r => r.id === id);
-      if (t2) { t2.squarePushed = true; rrSave(list2); }
+      if (t2) { t2.squarePushed = true; t2.squareError = null; rrSave(list2); }
       renderRestockPage();
+    };
+    try {
+      await doSquarePush(productName);
     } catch(e) {
-      console.warn('Square restock push failed:', e.message);
+      // If not found, open mapping modal so user can pick the right Square item once
+      if (e.code === 'not-found' || (e.message || '').includes('No Square catalog mapping')) {
+        try {
+          const squareName = await sqMapOpen(t.product);
+          await doSquarePush(squareName);
+        } catch(e2) {
+          if (e2.message !== 'cancelled') {
+            const list2 = rrLoad(); const t2 = list2.find(r => r.id === id);
+            if (t2) { t2.squareError = e2.message || 'Unknown error'; rrSave(list2); }
+            renderRestockPage();
+          }
+        }
+      } else {
+        const list2 = rrLoad(); const t2 = list2.find(r => r.id === id);
+        if (t2) { t2.squareError = e.message || 'Unknown error'; rrSave(list2); }
+        renderRestockPage();
+      }
     }
   }
 }
@@ -31956,8 +32000,9 @@ function renderRestockPage() {
           <div style="font-size:15px;font-weight:700;margin-bottom:4px;color:#2a7d4f">✓ ${t.product}</div>
           <div style="font-size:12px;color:var(--muted)">
             ${t.deliveredQty || t.qty} delivered
-            ${t.squarePushed ? ' &nbsp;·&nbsp; <span style="color:#2a7d4f;font-weight:700">Square ✓</span>' : ''}
+            ${t.squarePushed ? ' &nbsp;·&nbsp; <span style="color:#2a7d4f;font-weight:700">Square ✓</span>' : t.squareError ? '' : ' &nbsp;·&nbsp; <span style="color:var(--muted)">Square pending…</span>'}
           </div>
+          ${t.squareError ? `<div style="font-size:11px;color:#cc3333;margin-top:6px;padding:6px 8px;background:rgba(204,51,51,0.08);border-radius:5px">⚠ Square failed: ${t.squareError}</div>` : ''}
           <div style="font-size:11px;color:var(--muted);margin-top:4px">${timeStr(t.fulfilledAt || t.updatedAt)}</div>
         </div>`).join('');
     }
@@ -32064,6 +32109,89 @@ function rrOnFirebaseUpdate() {
   // Update nav badge and re-render if on the tab
   rrRefreshNavBadge();
   if (activePage() === 'restock') renderRestockPage();
+}
+
+// ── Square product mapping ────────────────────────────────────
+// All known Square items (kept in sync with SQUARE_VARIATION_IDS in functions/index.js)
+const SQ_KNOWN_ITEMS = [
+  'SOURDOUGH','BAGUETTE','SOURDOUGH BAGELS','SOURDOUGH EVERYTHING BAGELS','OLIVE SOURDOUGH',
+  'CRANBERRY WALNUT SOURDOUGH','BRIOCHE LOAF','BRIOCHE BUN PACKS','SOURDOUGH PRETZEL (FREEZER PACKS)',
+  'BACON CHEDDAR SCONE','CHOCOLATE CHIP COOKIE','OATMEAL CRANBERRY','RASPBERRY WHITE CHOCOLATE',
+  'FRENCH MACARON (VANILLA)','FRENCH MACARON (DOUBLE CHOCOLATE)','FUNFETTI MACARON',
+  'BLUEBERRY CHEESECAKE MACARON','CREAMSICLE MACARON','CHOCOLATE CUPCAKE','VANILLA CUPCAKE',
+  'CAKE POP CHOCOLATE','CAKE POP FUNFETTI','CAKE POP LEMON','CAKE POP RED VELVET',
+  'LEMON CAKE','COFFEE CAKE','CROISSANT','CHOCOLATE CROISSANT','ALMOND CROISSANT',
+  'CROISSANT CINNAMON BUN','APPLE CINNAMON PULL APART','GARLIC TWISTS','RASPBERRY CREAM CROISSANT',
+  'EVERYTHING ROUND CROISSANT','CROOKIE CROISSANT','CHEESE DANISH','BREAD PUDDING',
+  'GARLIC BREAD (FREEZER STOCK)','ENGLISH MUFFIN (FREEZER PACKS)','PIZZA DOUGH (FREEZER)',
+];
+
+function sqMapLoad() {
+  try { return JSON.parse(localStorage.getItem('bk_square_product_map') || '{}'); } catch { return {}; }
+}
+function sqMapSave(map) { localStorage.setItem('bk_square_product_map', JSON.stringify(map)); }
+
+// Resolve app product name → Square map key, checking saved mappings first
+function sqMapResolve(productName) {
+  const up = (productName || '').toUpperCase().trim();
+  const saved = sqMapLoad();
+  return saved[up] || null; // null = not saved yet, let server try static map
+}
+
+let _sqMapPendingResolve = null; // { productName, resolve, reject }
+
+function sqMapOpen(productName) {
+  return new Promise((resolve, reject) => {
+    _sqMapPendingResolve = { productName, resolve, reject };
+    const modal = document.getElementById('sq-map-modal');
+    const nameEl = document.getElementById('sq-map-product-name');
+    const sub = document.getElementById('sq-map-subtitle');
+    const search = document.getElementById('sq-map-search');
+    if (!modal || !nameEl) { reject(new Error('Modal not found')); return; }
+    nameEl.textContent = productName;
+    if (sub) sub.textContent = 'Pick the Square item that matches — this mapping is saved permanently';
+    if (search) search.value = '';
+    sqMapFilter();
+    modal.style.display = 'flex';
+    if (search) setTimeout(() => search.focus(), 100);
+  });
+}
+
+function sqMapFilter() {
+  const q = (document.getElementById('sq-map-search')?.value || '').toUpperCase().trim();
+  const list = document.getElementById('sq-map-list');
+  if (!list) return;
+  // Score: items containing query first, then alphabetical
+  const scored = SQ_KNOWN_ITEMS.map(name => {
+    if (!q) return { name, score: 0 };
+    if (name === q) return { name, score: 3 };
+    if (name.startsWith(q)) return { name, score: 2 };
+    if (name.includes(q)) return { name, score: 1 };
+    return { name, score: -1 };
+  }).filter(x => !q || x.score >= 0).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+  list.innerHTML = scored.map(x => `
+    <button onclick="sqMapSelect(${JSON.stringify(x.name)})"
+      style="text-align:left;padding:11px 14px;background:var(--surface);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;font-weight:600;cursor:pointer;width:100%"
+      onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background='var(--surface)'">
+      ${x.name}
+    </button>`).join('');
+}
+
+function sqMapSelect(squareName) {
+  if (!_sqMapPendingResolve) return;
+  const { productName, resolve } = _sqMapPendingResolve;
+  _sqMapPendingResolve = null;
+  // Save mapping permanently
+  const map = sqMapLoad();
+  map[(productName || '').toUpperCase().trim()] = squareName;
+  sqMapSave(map);
+  document.getElementById('sq-map-modal').style.display = 'none';
+  resolve(squareName);
+}
+
+function sqMapCancel() {
+  if (_sqMapPendingResolve) { _sqMapPendingResolve.reject(new Error('cancelled')); _sqMapPendingResolve = null; }
+  document.getElementById('sq-map-modal').style.display = 'none';
 }
 
 // ── Square sync status ────────────────────────────────────────
@@ -34293,6 +34421,8 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.31': ['Self-service Square product mapping — when a restock fulfillment fails with "no Square catalog mapping", a modal opens showing all 40 known Square items with a live search filter. User picks the correct match once; the mapping is saved permanently to bk_square_product_map (Firebase-synced across all devices) and used automatically on every subsequent fulfillment. No developer change needed for new products. sqMapResolve() checks saved mappings before hitting the server. Cancel leaves ticket in fulfilled state with error shown.'],
+  '2.6.30': ['Restock Square error surfacing — Square push failures are now stored on the ticket (squareError field) and shown as a red inline error on the Fulfilled card: "⚠ Square failed: No Square catalog mapping found for X". Previously failures were silently swallowed in console.warn. This makes unmapped product names immediately visible so they can be added to SQUARE_ALIASES in functions/index.js.'],
   '2.6.29': ['🐛 Fix restock real-time sync — renderRestockPage was calling rrSave() to prune old tickets on every render, including renders triggered by incoming Firebase updates. That queued a write to secureQueue[\'bk_restock_requests\'] on the receiving device, causing the onSnapshot guard (if secureQueue[key] return) to silently drop all subsequent incoming updates from other devices. Fixed by removing the prune-save from renderRestockPage entirely; pruning now only happens in rrSubmitRequest when a new ticket is created.'],
   '2.6.28': ['Restock KDS alert system — when a new restock request arrives on any device via Firebase, a full-width red banner slides down from the top with a two-note chime. Banner shows product name × qty and a single "View Order →" button (no dismiss). Tapping it navigates to the Restock tab so kitchen staff see full ticket details before deliberately tapping Accept — prevents accidental click-off. Banner auto-dismisses once the ticket is accepted or declined. Chime repeats at 3s if banner is still showing. Device that created the ticket is excluded from the alert via _rrSeenIds. Stale tickets at sign-in are pre-seeded so they never trigger an alert.'],
   '2.6.27': ['Dedicated Restock KDS tab — replaces the unused restock section on Today\'s Board. Three-column board: Requested / In Kitchen / Fulfilled Today. New request modal pulls products + pars from Bella\'s channel for today, auto-fills qty to par. Kitchen accepts → edits delivered qty → clicks Fulfilled → Square ADJUSTMENT fires automatically. Nav badge shows active ticket count. Old rrBakedAndDelivered/renderRestockSection removed.'],
