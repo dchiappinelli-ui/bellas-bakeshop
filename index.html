@@ -2256,6 +2256,47 @@ document.addEventListener('DOMContentLoaded', function() {
   <div id="wp-timeline-panel" style="display:none;margin-top:20px;background:#fff;border:2px solid #111;border-radius:4px;padding:20px;overflow:hidden"></div>
 </div>
 
+<!-- Levain Build Calculator Modal -->
+<div id="levain-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:1500;align-items:center;justify-content:center;padding:16px">
+  <div style="background:#fff;border-radius:10px;padding:0;width:100%;max-width:520px;max-height:90vh;overflow-y:auto;box-shadow:0 8px 40px rgba(0,0,0,0.25)">
+    <!-- Header -->
+    <div style="background:#1a3a1a;color:#fff;padding:18px 20px 14px;border-radius:10px 10px 0 0;position:relative">
+      <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#7ab08a;margin-bottom:4px">🌱 Levain Build Calculator</div>
+      <div style="font-size:18px;font-weight:900">Build today · for tomorrow's production</div>
+      <button onclick="document.getElementById('levain-modal').style.display='none';document.body.style.overflow=''"
+        style="position:absolute;top:14px;right:16px;background:none;border:none;color:#fff;font-size:20px;cursor:pointer;padding:4px;line-height:1;opacity:0.7">✕</button>
+    </div>
+    <div style="padding:18px 20px" id="levain-modal-body">
+    </div>
+    <!-- Settings footer -->
+    <div style="padding:12px 20px 16px;border-top:1px solid #e8e8e8;background:#f9f9f9;border-radius:0 0 10px 10px">
+      <div style="font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#999;margin-bottom:10px">Build Settings</div>
+      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+        <div style="display:flex;flex-direction:column;gap:3px">
+          <label style="font-size:10px;color:#888">Buckets</label>
+          <input type="number" id="lev-buckets" min="1" max="20" value="4" onchange="wpRecalcLevain()"
+            style="width:60px;padding:5px 7px;border:1px solid #ccc;border-radius:4px;font-size:13px;font-weight:700;text-align:center">
+        </div>
+        <div style="display:flex;flex-direction:column;gap:3px">
+          <label style="font-size:10px;color:#888">Hydration %</label>
+          <input type="number" id="lev-hydration" min="50" max="200" value="100" onchange="wpRecalcLevain()"
+            style="width:70px;padding:5px 7px;border:1px solid #ccc;border-radius:4px;font-size:13px;font-weight:700;text-align:center">
+        </div>
+        <div style="display:flex;flex-direction:column;gap:3px">
+          <label style="font-size:10px;color:#888">Flour</label>
+          <input type="text" id="lev-flour" value="Sir Lancelot" onchange="wpRecalcLevain()"
+            style="width:130px;padding:5px 7px;border:1px solid #ccc;border-radius:4px;font-size:12px">
+        </div>
+        <div style="display:flex;flex-direction:column;gap:3px">
+          <label style="font-size:10px;color:#888">Buffer for big D+2 (%)</label>
+          <input type="number" id="lev-buffer" min="0" max="50" value="20" onchange="wpRecalcLevain()"
+            style="width:70px;padding:5px 7px;border:1px solid #ccc;border-radius:4px;font-size:13px;font-weight:700;text-align:center">
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- Production Board — Print modal -->
 <div id="wp-print-modal"
   style="display:none;position:fixed;inset:0;z-index:99994;background:rgba(0,0,0,0.65);
@@ -3218,7 +3259,7 @@ document.addEventListener('DOMContentLoaded', function() {
         <div id="freezer-scan-warning" style="display:none;font-size:11px;font-weight:600;color:#c87a4a;padding:2px 4px;line-height:1.4"></div>
       </div>
       <input id="freezer-scan-input" type="file" accept="image/*" style="display:none" onchange="freezerScanFileChosen(event)">
-      <button class="fz-btn-save" onclick="forceSaveKeys(['bk_freezer','bk_freezer_pars','bk_freezer_defs','bk_freezer_last_submit','bk_freezer_last_scan'])"
+      <button class="fz-btn-save" onclick="forceSaveKeys(['bk_freezer','bk_freezer_pars','bk_freezer_defs','bk_freezer_links','bk_freezer_cats','bk_freezer_last_submit','bk_freezer_last_scan'])"
         style="background:#2a7d4f;color:#fff;border:none;border-radius:6px;
                padding:13px 18px;font-size:14px;font-weight:700;cursor:pointer" title="Save to cloud now">☁ Save</button>
     </div>
@@ -4258,7 +4299,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.21';
+const APP_VERSION      = '2.6.23';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -17276,7 +17317,9 @@ async function authClearPin(staffId) {
 // FREEZER STOCK PAGE
 // ============================================================
 const FREEZER_KEY      = 'bk_freezer';       // { itemKey: { count, updatedBy, updatedAt } }
-const FREEZER_DEFS_KEY = 'bk_freezer_defs';  // [ { id, name, items:[] } ]
+const FREEZER_DEFS_KEY  = 'bk_freezer_defs';   // [ { id, name, items[], lastPrintedAt? } ] — lean, no per-item metadata
+const FREEZER_LINKS_KEY = 'bk_freezer_links';  // { freezerId: { itemName: { sourceType, sourceId } } }
+const FREEZER_CATS_KEY  = 'bk_freezer_cats';   // { freezerId: { itemName: categoryString } }
 
 const DEFAULT_FREEZER_DEFS = [
   { id:'f-cc', name:'Croissant & Cookie Freezer',
@@ -17285,48 +17328,51 @@ const DEFAULT_FREEZER_DEFS = [
       'Chocolate Chip Cookie Dough','Raspberry White Chocolate Cookie Dough','Chocolate Chip Walnut Cookie Dough','Oatmeal Cranberry Walnut Cookie Dough',
       'French Macaron - Vanilla','French Macaron - Chocolate','French Macaron - Funfetti','French Macaron - Strawberry','French Macaron - Blueberry Cheesecake','French Macaron - French Toast',
       'Bread Pudding','Cake Pops','Coffee Cake Loaf','Almond Lemon Cake','Cinnamon Raisin Babka'
-    ],
-    itemCategories:{
-      'Croissant':'Croissants','Almond Croissant':'Croissants','Chocolate Croissant':'Croissants',
-      'Cinnamon Buns':'Croissants','Round Croissants':'Croissants','Danish':'Croissants','Crookie Croissant':'Croissants',
-      'Chocolate Chip Cookie Dough':'Cookie Dough','Raspberry White Chocolate Cookie Dough':'Cookie Dough',
-      'Chocolate Chip Walnut Cookie Dough':'Cookie Dough','Oatmeal Cranberry Walnut Cookie Dough':'Cookie Dough',
-      'French Macaron - Vanilla':'Macarons','French Macaron - Chocolate':'Macarons','French Macaron - Funfetti':'Macarons',
-      'French Macaron - Strawberry':'Macarons','French Macaron - Blueberry Cheesecake':'Macarons','French Macaron - French Toast':'Macarons',
-      'Bread Pudding':'Finished','Cake Pops':'Finished','Coffee Cake Loaf':'Finished','Almond Lemon Cake':'Finished','Cinnamon Raisin Babka':'Finished'
-    }
+    ]
   },
   { id:'f-bread', name:'Bread Freezer',
     items:[
       'Sourdough','Olive Sourdough','Cranberry Walnut Sourdough',
       'Baguette','Focaccia 6x4','Ciabatta Roll Bags of 6','Brioche Loaves',
       'Pizza Dough','Sourdough Pretzel Bags of 3','English Muffins'
-    ],
-    itemCategories:{
-      'Sourdough':'Sourdough','Olive Sourdough':'Sourdough','Cranberry Walnut Sourdough':'Sourdough',
-      'Baguette':'Breads','Focaccia 6x4':'Breads','Ciabatta Roll Bags of 6':'Breads','Brioche Loaves':'Breads',
-      'Pizza Dough':'Packaged','Sourdough Pretzel Bags of 3':'Packaged','English Muffins':'Packaged'
-    }
+    ]
   },
-  { id:'f-chest1', name:'Chest Freezer 1', items:['Raspberries','Blueberries'], itemCategories:{} },
-  { id:'f-chest2', name:'Chest Freezer 2', items:['Pesto'], itemCategories:{} },
+  { id:'f-chest1', name:'Chest Freezer 1', items:['Raspberries','Blueberries'] },
+  { id:'f-chest2', name:'Chest Freezer 2', items:['Pesto'] },
   { id:'f-retail', name:'Retail Freezer',
     items:[
       'Pizza Dough','Garlic Bread','3-Pack Sourdough Pretzels','Bagel 4-pack Everything','Bagel 4-pack Plain',
       'Ice Cream - Strawberry','Ice Cream - Vanilla','Ice Cream - Chocolate',
       'Cookie Dough 6-pack - Chocolate Chip','Cookie Dough 6-pack - Raspberry White Chocolate','Cookie Dough 6-pack - Chocolate Chip Walnut','Cookie Dough 6-pack - Oatmeal Cranberry Walnut',
       'Frozen Ravioli 6-pack'
-    ],
-    itemCategories:{
-      'Pizza Dough':'Bakery','Garlic Bread':'Bakery','3-Pack Sourdough Pretzels':'Bakery','Bagel 4-pack Everything':'Bakery','Bagel 4-pack Plain':'Bakery',
-      'Ice Cream - Strawberry':'Ice Cream','Ice Cream - Vanilla':'Ice Cream','Ice Cream - Chocolate':'Ice Cream',
-      'Cookie Dough 6-pack - Chocolate Chip':'Cookie Dough Packs','Cookie Dough 6-pack - Raspberry White Chocolate':'Cookie Dough Packs',
-      'Cookie Dough 6-pack - Chocolate Chip Walnut':'Cookie Dough Packs','Cookie Dough 6-pack - Oatmeal Cranberry Walnut':'Cookie Dough Packs',
-      'Frozen Ravioli 6-pack':'Prepared'
-    }
+    ]
   },
-  { id:'f-bakery', name:'Bakery Chest Freezer', items:['Smoothie - Tropical','Smoothie - Mixed Berry'], itemCategories:{} }
+  { id:'f-bakery', name:'Bakery Chest Freezer', items:['Smoothie - Tropical','Smoothie - Mixed Berry'] }
 ];
+
+const DEFAULT_FREEZER_CATS = {
+  'f-cc': {
+    'Croissant':'Croissants','Almond Croissant':'Croissants','Chocolate Croissant':'Croissants',
+    'Cinnamon Buns':'Croissants','Round Croissants':'Croissants','Danish':'Croissants','Crookie Croissant':'Croissants',
+    'Chocolate Chip Cookie Dough':'Cookie Dough','Raspberry White Chocolate Cookie Dough':'Cookie Dough',
+    'Chocolate Chip Walnut Cookie Dough':'Cookie Dough','Oatmeal Cranberry Walnut Cookie Dough':'Cookie Dough',
+    'French Macaron - Vanilla':'Macarons','French Macaron - Chocolate':'Macarons','French Macaron - Funfetti':'Macarons',
+    'French Macaron - Strawberry':'Macarons','French Macaron - Blueberry Cheesecake':'Macarons','French Macaron - French Toast':'Macarons',
+    'Bread Pudding':'Finished','Cake Pops':'Finished','Coffee Cake Loaf':'Finished','Almond Lemon Cake':'Finished','Cinnamon Raisin Babka':'Finished'
+  },
+  'f-bread': {
+    'Sourdough':'Sourdough','Olive Sourdough':'Sourdough','Cranberry Walnut Sourdough':'Sourdough',
+    'Baguette':'Breads','Focaccia 6x4':'Breads','Ciabatta Roll Bags of 6':'Breads','Brioche Loaves':'Breads',
+    'Pizza Dough':'Packaged','Sourdough Pretzel Bags of 3':'Packaged','English Muffins':'Packaged'
+  },
+  'f-retail': {
+    'Pizza Dough':'Bakery','Garlic Bread':'Bakery','3-Pack Sourdough Pretzels':'Bakery','Bagel 4-pack Everything':'Bakery','Bagel 4-pack Plain':'Bakery',
+    'Ice Cream - Strawberry':'Ice Cream','Ice Cream - Vanilla':'Ice Cream','Ice Cream - Chocolate':'Ice Cream',
+    'Cookie Dough 6-pack - Chocolate Chip':'Cookie Dough Packs','Cookie Dough 6-pack - Raspberry White Chocolate':'Cookie Dough Packs',
+    'Cookie Dough 6-pack - Chocolate Chip Walnut':'Cookie Dough Packs','Cookie Dough 6-pack - Oatmeal Cranberry Walnut':'Cookie Dough Packs',
+    'Frozen Ravioli 6-pack':'Prepared'
+  }
+};
 
 let _activeFreezer = null; // currently selected freezer id
 
@@ -17335,15 +17381,60 @@ function freezerGetData() {
 }
 function freezerSaveData(d) { localStorage.setItem(FREEZER_KEY, JSON.stringify(d)); }
 
+// ---- Separate accessors for links and categories ----
+function freezerGetLinks() {
+  try { return JSON.parse(localStorage.getItem(FREEZER_LINKS_KEY) || '{}'); } catch { return {}; }
+}
+function freezerSaveLinks(links) { localStorage.setItem(FREEZER_LINKS_KEY, JSON.stringify(links)); }
+
+function freezerGetCats() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(FREEZER_CATS_KEY) || 'null');
+    return stored || DEFAULT_FREEZER_CATS;
+  } catch { return DEFAULT_FREEZER_CATS; }
+}
+function freezerSaveCats(cats) { localStorage.setItem(FREEZER_CATS_KEY, JSON.stringify(cats)); }
+
+// Convenience: get links for one freezer
+function freezerGetFreezerLinks(freezerId) { return freezerGetLinks()[freezerId] || {}; }
+// Convenience: get cats for one freezer
+function freezerGetFreezerCats(freezerId) { return freezerGetCats()[freezerId] || {}; }
+
 function freezerGetDefs() {
   try {
     const stored = JSON.parse(localStorage.getItem(FREEZER_DEFS_KEY) || 'null');
-    // Migrate: if stored defs missing itemCategories, reset to defaults
-    if (!stored || !stored[0]?.itemCategories) return DEFAULT_FREEZER_DEFS;
+    if (!stored) return DEFAULT_FREEZER_DEFS;
+
+    // One-time migration: strip itemLinks and itemCategories out of defs into their own keys
+    let needsMigration = stored.some(f => f.itemLinks || f.itemCategories);
+    if (needsMigration) {
+      const links = freezerGetLinks();
+      const cats  = freezerGetCats();
+      stored.forEach(f => {
+        if (f.itemLinks && Object.keys(f.itemLinks).length) {
+          links[f.id] = Object.assign({}, links[f.id] || {}, f.itemLinks);
+          delete f.itemLinks;
+        }
+        if (f.itemCategories && Object.keys(f.itemCategories).length) {
+          cats[f.id] = Object.assign({}, cats[f.id] || {}, f.itemCategories);
+          delete f.itemCategories;
+        }
+      });
+      freezerSaveLinks(links);
+      freezerSaveCats(cats);
+      freezerSaveDefs(stored); // write clean defs back
+    }
     return stored;
   } catch { return DEFAULT_FREEZER_DEFS; }
 }
-function freezerSaveDefs(defs) { localStorage.setItem(FREEZER_DEFS_KEY, JSON.stringify(defs)); }
+function freezerSaveDefs(defs) {
+  // Guard: strip any stray itemLinks/itemCategories before writing (belt-and-suspenders)
+  const clean = defs.map(f => {
+    const { itemLinks, itemCategories, ...rest } = f;
+    return rest;
+  });
+  localStorage.setItem(FREEZER_DEFS_KEY, JSON.stringify(clean));
+}
 
 // item key = freezerId + '::' + itemName (prevents cross-freezer collisions)
 function freezerKey(freezerId, itemName) { return freezerId + '::' + itemName; }
@@ -17428,7 +17519,7 @@ function freezerRenderItems(canEdit) {
   const freezer = defs.find(f => f.id === _activeFreezer);
   if (!freezer) return;
   const data = freezerGetData();
-  const cats = freezer.itemCategories || {};
+  const cats = freezerGetFreezerCats(freezer.id);
 
   document.getElementById('freezer-subtitle').textContent =
     `${freezer.name} · ${freezer.items.length} item${freezer.items.length !== 1 ? 's' : ''}`;
@@ -17446,7 +17537,7 @@ function freezerRenderItems(canEdit) {
   });
 
   // Group items by category, preserving order
-  const links = freezer.itemLinks || {};
+  const links = freezerGetFreezerLinks(freezer.id);
   const groups = {};
   const groupOrder = [];
   freezer.items.forEach(name => {
@@ -17696,7 +17787,7 @@ function freezerSetPar(freezerId, name, val) {
 function freezerGetLinkedRecipe(itemName) {
   const defs = freezerGetDefs();
   for (const f of defs) {
-    const link = (f.itemLinks || {})[itemName];
+    const link = freezerGetFreezerLinks(f.id)[itemName];
     if (link && link.sourceType === 'recipe') {
       const rec = (recipes || []).find(r => r.id === link.sourceId);
       if (rec) return rec;
@@ -17712,7 +17803,7 @@ function freezerGetMatchNames(itemName) {
   const names = new Set([itemName.toLowerCase().trim()]);
   const defs = freezerGetDefs();
   for (const f of defs) {
-    const link = (f.itemLinks || {})[itemName];
+    const link = freezerGetFreezerLinks(f.id)[itemName];
     if (!link) continue;
     if (link.sourceType === 'recipe') {
       const rec = (recipes || []).find(r => r.id === link.sourceId);
@@ -17854,7 +17945,7 @@ function freezerShowConfirmSheet(freezerId) {
   const freezer = defs.find(f => f.id === freezerId);
   if (!freezer) return;
   const data = freezerGetData();
-  const cats = freezer.itemCategories || {};
+  const cats = freezerGetFreezerCats(freezerId);
 
   // Build rows grouped by category
   const groups = {}, groupOrder = [];
@@ -18078,8 +18169,9 @@ function wpLtfFindBestFreezer(itemName, bohDefs, recipeId) {
   // 1. ID-based reverse lookup via itemLinks
   if (recipeId) {
     for (const f of bohDefs) {
+      const fLinks = freezerGetFreezerLinks(f.id);
       for (const fi of f.items) {
-        const link = (f.itemLinks || {})[fi];
+        const link = fLinks[fi];
         if (link && link.sourceType === 'recipe' && link.sourceId === recipeId) return f.id;
       }
     }
@@ -18101,8 +18193,9 @@ function wpLtfFindBestItem(itemName, freezerItems, recipeId) {
   if (recipeId) {
     const defs = freezerGetDefs();
     for (const f of defs) {
+      const fLinks = freezerGetFreezerLinks(f.id);
       const found = freezerItems.find(fi => {
-        const link = (f.itemLinks || {})[fi];
+        const link = fLinks[fi];
         return link && link.sourceType === 'recipe' && link.sourceId === recipeId;
       });
       if (found) return found;
@@ -18173,7 +18266,7 @@ function freezerPopulateCatSelect() {
   if (!sel) return;
   const defs = freezerGetDefs();
   const freezer = defs.find(f => f.id === _activeFreezer);
-  const cats = freezer ? [...new Set(Object.values(freezer.itemCategories || {}))] : [];
+  const cats = freezer ? [...new Set(Object.values(freezerGetFreezerCats(freezer.id)))] : [];
   sel.innerHTML = cats.map(c => `<option value="${c}">${c}</option>`).join('') +
     `<option value="__new__">+ New category…</option>` +
     (cats.length === 0 ? '' : '');
@@ -18257,7 +18350,7 @@ function freezerLinkBannerCheck() {
   const defs = freezerGetDefs();
   let count = 0;
   defs.forEach(f => {
-    const links = f.itemLinks || {};
+    const links = freezerGetFreezerLinks(f.id);
     f.items.forEach(name => { if (!links[name]) count++; });
   });
   const banner = document.getElementById('freezer-link-banner');
@@ -18300,7 +18393,7 @@ function freezerOpenLinkModal() {
   const defs = freezerGetDefs();
   _fzLinkQueue = [];
   defs.forEach(f => {
-    const links = f.itemLinks || {};
+    const links = freezerGetFreezerLinks(f.id);
     f.items.forEach(name => {
       if (!links[name]) _fzLinkQueue.push({ freezerId: f.id, freezerName: f.name, name });
     });
@@ -18409,13 +18502,10 @@ function freezerLinkSaveAndNext() {
     sourceType = 'ingredient'; sourceId = id;
   }
 
-  const defs = freezerGetDefs();
-  const freezer = defs.find(f => f.id === item.freezerId);
-  if (freezer) {
-    if (!freezer.itemLinks) freezer.itemLinks = {};
-    freezer.itemLinks[item.name] = { sourceType, sourceId };
-    freezerSaveDefs(defs);
-  }
+  const links = freezerGetLinks();
+  if (!links[item.freezerId]) links[item.freezerId] = {};
+  links[item.freezerId][item.name] = { sourceType, sourceId };
+  freezerSaveLinks(links);
 
   _fzLinkIdx++;
   if (_fzLinkIdx >= _fzLinkQueue.length) { freezerLinkDone(); return; }
@@ -18495,14 +18585,18 @@ function freezerAddItem() {
     : (catInput ? catInput.value.trim() : '');
 
   freezer.items.push(name);
-  if (cat) {
-    if (!freezer.itemCategories) freezer.itemCategories = {};
-    freezer.itemCategories[name] = cat;
-  }
-  if (!freezer.itemLinks) freezer.itemLinks = {};
-  freezer.itemLinks[name] = { sourceType, sourceId };
-
   freezerSaveDefs(defs);
+
+  if (cat) {
+    const cats = freezerGetCats();
+    if (!cats[freezer.id]) cats[freezer.id] = {};
+    cats[freezer.id][name] = cat;
+    freezerSaveCats(cats);
+  }
+  const links = freezerGetLinks();
+  if (!links[freezer.id]) links[freezer.id] = {};
+  links[freezer.id][name] = { sourceType, sourceId };
+  freezerSaveLinks(links);
 
   // Reset pickers
   const recSel = document.getElementById('fz-add-recipe-sel');
@@ -18524,8 +18618,12 @@ function freezerRemoveItem(freezerId, name) {
   const freezer = defs.find(f => f.id === freezerId);
   if (!freezer) return;
   freezer.items = freezer.items.filter(i => i !== name);
-  if (freezer.itemCategories) delete freezer.itemCategories[name];
   freezerSaveDefs(defs);
+
+  const cats = freezerGetCats();
+  if (cats[freezerId]) { delete cats[freezerId][name]; freezerSaveCats(cats); }
+  const links = freezerGetLinks();
+  if (links[freezerId]) { delete links[freezerId][name]; freezerSaveLinks(links); }
   freezerRenderItems(authCanAccess('Baker'));
   freezerRenderScanWarning(freezerId);
 }
@@ -18567,21 +18665,25 @@ function freezerConfirmMove() {
   src.items = src.items.filter(i => i !== _fzMoveName);
   if (!dest.items.includes(_fzMoveName)) dest.items.push(_fzMoveName);
 
+  freezerSaveDefs(defs);
+
   // Transfer itemCategory
-  if (src.itemCategories && src.itemCategories[_fzMoveName]) {
-    if (!dest.itemCategories) dest.itemCategories = {};
-    dest.itemCategories[_fzMoveName] = src.itemCategories[_fzMoveName];
-    delete src.itemCategories[_fzMoveName];
+  const cats = freezerGetCats();
+  if (cats[_fzMoveSourceId]?.[_fzMoveName]) {
+    if (!cats[destId]) cats[destId] = {};
+    cats[destId][_fzMoveName] = cats[_fzMoveSourceId][_fzMoveName];
+    delete cats[_fzMoveSourceId][_fzMoveName];
+    freezerSaveCats(cats);
   }
 
   // Transfer itemLinks
-  if (src.itemLinks && src.itemLinks[_fzMoveName]) {
-    if (!dest.itemLinks) dest.itemLinks = {};
-    dest.itemLinks[_fzMoveName] = src.itemLinks[_fzMoveName];
-    delete src.itemLinks[_fzMoveName];
+  const links = freezerGetLinks();
+  if (links[_fzMoveSourceId]?.[_fzMoveName]) {
+    if (!links[destId]) links[destId] = {};
+    links[destId][_fzMoveName] = links[_fzMoveSourceId][_fzMoveName];
+    delete links[_fzMoveSourceId][_fzMoveName];
+    freezerSaveLinks(links);
   }
-
-  freezerSaveDefs(defs);
 
   // Transfer stock count
   const data   = freezerGetData();
@@ -18621,7 +18723,7 @@ function freezerGenerateReport(freezerId) {
   const now = new Date().toLocaleString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
 
   // Group items by category
-  const cats = freezer.itemCategories || {};
+  const cats = freezerGetFreezerCats(fid);
   const groups = {};
   const groupOrder = [];
   freezer.items.forEach(name => {
@@ -23553,6 +23655,121 @@ function wpBakerColor(name) {
   return WP_BAKER_COLORS[Math.abs(h) % WP_BAKER_COLORS.length];
 }
 
+// ======== LEVAIN BUILD CALCULATOR ========
+var _levainModalData = null;
+
+function wpLevainCfg() {
+  try { return JSON.parse(localStorage.getItem('bk_levain_build_cfg') || '{}'); } catch(e) { return {}; }
+}
+function wpSaveLevainCfg() {
+  const cfg = {
+    buckets:    parseInt(document.getElementById('lev-buckets')?.value) || 4,
+    hydration:  parseInt(document.getElementById('lev-hydration')?.value) || 100,
+    flourName:  document.getElementById('lev-flour')?.value || 'Sir Lancelot',
+    buffer:     parseInt(document.getElementById('lev-buffer')?.value) || 20
+  };
+  localStorage.setItem('bk_levain_build_cfg', JSON.stringify(cfg));
+  return cfg;
+}
+
+function wpOpenLevainModal(encodedData) {
+  try { _levainModalData = JSON.parse(decodeURIComponent(encodedData)); } catch(e) { return; }
+  const modal = document.getElementById('levain-modal');
+  if (!modal) return;
+
+  // Load saved settings into inputs
+  const cfg = wpLevainCfg();
+  document.getElementById('lev-buckets').value   = cfg.buckets   || 4;
+  document.getElementById('lev-hydration').value = cfg.hydration || 100;
+  document.getElementById('lev-flour').value     = cfg.flourName || 'Sir Lancelot';
+  document.getElementById('lev-buffer').value    = cfg.buffer    !== undefined ? cfg.buffer : 20;
+
+  wpRecalcLevain();
+  modal.style.display = 'flex';
+  document.body.style.overflow = 'hidden';
+}
+
+function wpRecalcLevain() {
+  if (!_levainModalData) return;
+  const cfg = wpSaveLevainCfg();
+  const { pfMap, pfBreakdown, tomorrowTotal, day2Total } = _levainModalData;
+
+  const buckets   = cfg.buckets;
+  const hydration = cfg.hydration / 100;  // e.g. 1.0 for 100%
+  const flour     = cfg.flourName;
+  const bufferPct = cfg.buffer / 100;
+
+  // Determine build target — if day+2 is significantly bigger, build more
+  const bigD2 = day2Total > tomorrowTotal * 1.3;
+  const buildTarget = (bigD2 && bufferPct > 0)
+    ? Math.round(tomorrowTotal * (1 + bufferPct))
+    : tomorrowTotal;
+
+  const perBucket    = Math.ceil(buildTarget / buckets);
+  // At hydration H: water = H/(1+H) × total, flour = 1/(1+H) × total
+  const flourPerBkt  = Math.round(perBucket / (1 + hydration));
+  const waterPerBkt  = Math.round(perBucket - flourPerBkt);
+
+  // Per-type breakdown (e.g. Levain only, or Levain + Poolish)
+  const pfTypes = Object.keys(pfMap);
+
+  // Render body
+  let breakdownRows = '';
+  if (pfBreakdown && pfBreakdown.length) {
+    const grouped = {};
+    pfBreakdown.forEach(b => {
+      if (!grouped[b.name]) grouped[b.name] = 0;
+      grouped[b.name] += b.grams;
+    });
+    breakdownRows = Object.entries(grouped).map(([name, g]) =>
+      `<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid #f0f0f0">
+        <div style="font-size:13px;font-weight:600;color:#1a1a1a">${name}</div>
+        <div style="font-family:monospace;font-size:14px;font-weight:900;color:#1a5a2a">${g.toLocaleString()}g</div>
+      </div>`
+    ).join('');
+  }
+
+  const bigD2Note = bigD2
+    ? `<div style="margin-bottom:14px;padding:10px 14px;background:#fffbf0;border-left:3px solid #c47800;border-radius:0 6px 6px 0;font-size:12px;color:#8a5c00">
+        <strong>Big production day in 2 days</strong> (${day2Total.toLocaleString()}g needed) — building ${cfg.buffer}% extra so the mother stays strong for the next feed.
+      </div>` : '';
+
+  const totalLine = buildTarget !== tomorrowTotal
+    ? `<div style="font-size:11px;color:#c47800;margin-top:2px">+${cfg.buffer}% buffer for D+2 · base need: ${tomorrowTotal.toLocaleString()}g</div>` : '';
+
+  document.getElementById('levain-modal-body').innerHTML = `
+    ${bigD2Note}
+    <div style="margin-bottom:16px">
+      <div style="font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#999;margin-bottom:8px">Tomorrow's levain needs</div>
+      ${breakdownRows || `<div style="color:#aaa;font-size:12px">No recipe-linked items found for tomorrow</div>`}
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;margin-top:4px">
+        <div style="font-size:13px;font-weight:800;color:#1a1a1a">Total needed</div>
+        <div style="font-family:monospace;font-size:16px;font-weight:900;color:#1a3a1a">${buildTarget.toLocaleString()}g</div>
+      </div>
+      ${totalLine}
+    </div>
+
+    <div style="background:#f0faf4;border-radius:8px;padding:16px 18px;margin-bottom:4px">
+      <div style="font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#2a7d4f;margin-bottom:12px">Build instructions — per bucket</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px">
+        <div style="background:#fff;border-radius:6px;padding:12px 14px;text-align:center;border:2px solid #d0ead8">
+          <div style="font-size:11px;color:#888;margin-bottom:4px">Water</div>
+          <div style="font-size:28px;font-weight:900;color:#1a4a8a;font-family:monospace">${waterPerBkt.toLocaleString()}<span style="font-size:14px;font-weight:600">g</span></div>
+        </div>
+        <div style="background:#fff;border-radius:6px;padding:12px 14px;text-align:center;border:2px solid #d0ead8">
+          <div style="font-size:11px;color:#888;margin-bottom:4px">${flour}</div>
+          <div style="font-size:28px;font-weight:900;color:#8a4a1a;font-family:monospace">${flourPerBkt.toLocaleString()}<span style="font-size:14px;font-weight:600">g</span></div>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#1a3a1a;border-radius:6px;color:#fff">
+        <div style="font-size:12px;font-weight:600;color:#7ab08a">Total per bucket</div>
+        <div style="font-family:monospace;font-size:18px;font-weight:900">${perBucket.toLocaleString()}g</div>
+      </div>
+      <div style="text-align:center;font-size:11px;color:#5a9a6a;margin-top:8px">${buckets} buckets × ${perBucket.toLocaleString()}g = ${(buckets * perBucket).toLocaleString()}g total</div>
+    </div>
+  `;
+}
+
 function wpGetAllPlan()       { try { return JSON.parse(localStorage.getItem(WP_KEY) || '{}'); } catch(e) { return {}; } }
 function wpSaveAllPlan(data)  { localStorage.setItem(WP_KEY, JSON.stringify(data)); }
 function wpGetRecurring()     { return wpGetAllPlan()._recurring || []; }
@@ -25153,9 +25370,58 @@ function renderWeekPlan() {
           }
           const keys = Object.keys(pfMap);
           if (!keys.length) return '';
-          return `<div style="margin-top:7px;padding-top:6px;border-top:1px solid #e0e0e0">
-            <div style="font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:1.2px;color:#2a7d4f;margin-bottom:4px">🌱 PRE-FERMENTS</div>
-            <div style="font-size:8px;color:#aaa;margin-bottom:4px">Build today → for tomorrow</div>
+          // Build breakdown data for modal (per-item detail)
+          const pfBreakdown = [];
+          if (nextDayCol) {
+            const nextWeekData2 = wpGetWeek(nextDayCol.mondayStr);
+            const nextDayData2  = nextWeekData2[nextDayCol.dayKey];
+            (nextDayData2?.items || []).map(item => {
+              if (!item._recurringId) return item;
+              const tpl = wpGetRecurring().find(r => r.id === item._recurringId);
+              return tpl ? { ...tpl, id: item.id } : item;
+            }).forEach(item => {
+              if (!item.dtRecipeId) return;
+              const rec = recipes.find(r => r.id == item.dtRecipeId);
+              if (!rec) return;
+              const units = Math.max(parseInt(item.qty)||1, 1);
+              const yieldPer = parseYield(rec.yield) || 1;
+              const batches = Math.ceil(units / yieldPer);
+              const pfs = rec.preferments && rec.preferments.length ? rec.preferments
+                : (rec.levainGrams > 0 ? [{ type:'Levain', gramsPerBatch:rec.levainGrams, leadHrs:12 }] : []);
+              pfs.forEach(pf => {
+                pfBreakdown.push({ name: rec.name, type: pf.type||'Levain', grams: (pf.gramsPerBatch||0)*batches, batches });
+              });
+            });
+          }
+          // Also build day+2 total for lookahead
+          let day2Total = 0;
+          const day2Col = cols[idx + 2];
+          if (day2Col) {
+            const d2w = wpGetWeek(day2Col.mondayStr);
+            const d2d = d2w[day2Col.dayKey];
+            (d2d?.items || []).map(item => {
+              if (!item._recurringId) return item;
+              const tpl = wpGetRecurring().find(r => r.id === item._recurringId);
+              return tpl ? { ...tpl, id: item.id } : item;
+            }).forEach(item => {
+              if (!item.dtRecipeId) return;
+              const rec = recipes.find(r => r.id == item.dtRecipeId);
+              if (!rec) return;
+              const units = Math.max(parseInt(item.qty)||1, 1);
+              const yieldPer = parseYield(rec.yield) || 1;
+              const batches = Math.ceil(units / yieldPer);
+              const pfs = rec.preferments && rec.preferments.length ? rec.preferments
+                : (rec.levainGrams > 0 ? [{ type:'Levain', gramsPerBatch:rec.levainGrams, leadHrs:12 }] : []);
+              pfs.forEach(pf => { day2Total += (pf.gramsPerBatch||0)*batches; });
+            });
+          }
+          const tomorrowTotal = Object.values(pfMap).reduce((s,v)=>s+v.total,0);
+          const modalData = encodeURIComponent(JSON.stringify({ pfMap, pfBreakdown, tomorrowTotal, day2Total, dayLabel: nextDayCol ? nextDayCol.dayKey : '' }));
+          return `<div ondblclick="wpOpenLevainModal('${modalData}')" title="Double-click to open build calculator"
+            style="margin-top:7px;padding-top:6px;border-top:1px solid #e0e0e0;cursor:pointer;border-radius:4px;padding:6px 4px;transition:background 0.15s"
+            onmouseenter="this.style.background='#f0faf4'" onmouseleave="this.style.background='transparent'">
+            <div style="font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:1.2px;color:#2a7d4f;margin-bottom:2px">🌱 PRE-FERMENTS</div>
+            <div style="font-size:8px;color:#aaa;margin-bottom:4px">Build today → for tomorrow · dbl-click to calculate</div>
             ${keys.map(k => `<div style="display:flex;align-items:center;gap:4px;padding:2px 0">
               <span style="font-size:10px;font-weight:800;color:#2a7d4f;min-width:42px;white-space:nowrap">${k}</span>
               <span style="font-size:11px;font-weight:900;color:#1a5a2a;flex:1">${pfMap[k].total.toLocaleString()}g</span>
@@ -26748,7 +27014,7 @@ function wpPrintBakerChecklists(dayData, dateStr) {
 }
 
 // SOURCE: sync.js
-const FB_SYNC_KEYS = new Set(["bk_staff","bk_recipes","bk_standing_tasks","bk_role_slots","bk_freezer_defs","bk_ing_defs","bk_cl_defs_opening","bk_cl_defs_closing","bk_cl_defs_baker","bk_side_tasks","bk_dough_recipes","bk_sandwich_recipes","bk_sg_recipes","bk_shift_templates","bk_display_defs","bk_channels","bk_ing_lib","bk_price_lib","bk_freezer","bk_freezer_pars","bk_freezer_last_submit","bk_freezer_last_scan","bk_ingredients","bk_ing_last_submit","bk_cl_state_opening","bk_cl_state_closing","bk_cl_state_baker","bk_cl_log_opening","bk_cl_log_closing","bk_cl_log_baker","bk_eod_log","bk_eod_locations","bk_side_task_log","bk_staff_board","bk_alert","bk_dough_batches","bk_week_plan","bk_display_log","bk_inv_state","bk_orders_state","bk_order_batches","bk_ingredient_status","bk_custom_ingredients","bk_hidden_ingredients","bk_prep_status","bk_custom_prep_items","bk_hidden_prep_items","bk_daily_sel","bk_weekly_buffers","bk_weekly_confirmed","bk_levain_pool","bk_closed_days","bk_dough_pool","bk_today_tasks","bk_crew_shifts","bk_vis_blocks","bk_vis_checks","bk_tl_templates","bk_supply_board","bk_restock_requests","bk_hub_state","bk_standards","bk_observations","bk_dev_topics","bk_wastage_log"]);
+const FB_SYNC_KEYS = new Set(["bk_staff","bk_recipes","bk_standing_tasks","bk_role_slots","bk_freezer_defs","bk_freezer_links","bk_freezer_cats","bk_ing_defs","bk_cl_defs_opening","bk_cl_defs_closing","bk_cl_defs_baker","bk_side_tasks","bk_dough_recipes","bk_sandwich_recipes","bk_sg_recipes","bk_shift_templates","bk_display_defs","bk_channels","bk_ing_lib","bk_price_lib","bk_freezer","bk_freezer_pars","bk_freezer_last_submit","bk_freezer_last_scan","bk_ingredients","bk_ing_last_submit","bk_cl_state_opening","bk_cl_state_closing","bk_cl_state_baker","bk_cl_log_opening","bk_cl_log_closing","bk_cl_log_baker","bk_eod_log","bk_eod_locations","bk_side_task_log","bk_staff_board","bk_alert","bk_dough_batches","bk_week_plan","bk_display_log","bk_inv_state","bk_orders_state","bk_order_batches","bk_ingredient_status","bk_custom_ingredients","bk_hidden_ingredients","bk_prep_status","bk_custom_prep_items","bk_hidden_prep_items","bk_daily_sel","bk_weekly_buffers","bk_weekly_confirmed","bk_levain_pool","bk_closed_days","bk_dough_pool","bk_today_tasks","bk_crew_shifts","bk_vis_blocks","bk_vis_checks","bk_tl_templates","bk_supply_board","bk_restock_requests","bk_hub_state","bk_standards","bk_observations","bk_dev_topics","bk_wastage_log"]);
 const _ls = { set: localStorage.setItem.bind(localStorage), get: localStorage.getItem.bind(localStorage) };
 let _fbDb = null, _fbFunctions = null, _fbLastSync = null;
 let _squareSyncLog = null; // last Square push result loaded from Firestore
@@ -33707,6 +33973,8 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.23': ['Storage split - itemLinks (recipe/ingredient links) and itemCategories (grouping) moved out of bk_freezer_defs into separate bk_freezer_links and bk_freezer_cats keys. Prevents bk_freezer_defs from growing large and triggering repeated Save needs attention alerts. One-time auto-migration runs on load - existing links and categories are preserved. Both new keys added to FB_SYNC_KEYS and the freezer Save button.'],
+  '2.6.22': ['Levain Build Calculator - double-click the Pre-ferments area on any Production Board day to open a build plan. Shows per-recipe levain breakdown, then per-bucket water + flour amounts (Sir Lancelot at 100% hydration by default). 2-day lookahead: if D+2 is 30%+ bigger than tomorrow, adds a configurable buffer % to keep the mother strong. Settings (buckets, hydration, flour, buffer) persist to localStorage.'],
   '2.6.21': ['Fix pre-ferment gram calculation - was multiplying levainGrams by unit qty instead of batch count. Now correctly divides units by recipe yield to get batches before multiplying by gramsPerBatch.'],
   '2.6.20': ['Pre-ferments now show build-today amounts for tomorrow - each day shows levain/poolish/biga grams to build TODAY for the NEXT day batches, with Build today for tomorrow label. Sunday shows nothing. Previously showed current-day consumption.'],
   '2.6.19': ['🖨 Channels Print Packet — new 🖨 Print Packet button on Channels page opens a print-ready document: page 1 is the full Weekly Demand Summary (all active channels, grouped by category with daily breakdown), then each active channel gets its own page with its per-day order quantities, week total, status (Confirmed/Pending), and special instructions.'],
