@@ -1140,6 +1140,7 @@ document.addEventListener('DOMContentLoaded', function() {
   <button class="nav-btn" data-min-role="Owner" onclick="showPage('pricelib')">Supply<span id="sb-nav-badge" style="display:none;margin-left:5px;background:#991b1b;color:#fff;border-radius:10px;padding:1px 6px;font-size:10px;font-weight:700;vertical-align:middle"></span></button>
   <button class="nav-btn" data-min-role="Owner" onclick="showPage('leadership')">Standards</button>
   <button class="nav-btn" data-min-role="Owner" onclick="showPage('board')">Today's Board</button>
+  <button class="nav-btn" onclick="showPage('restock')">Restock<span id="rr-nav-badge" style="display:none;margin-left:5px;background:#cc4444;color:#fff;border-radius:10px;padding:1px 6px;font-size:10px;font-weight:700;vertical-align:middle"></span></button>
   <!-- All staff tabs -->
   <button class="nav-btn" onclick="showPage('doughtimer')">Production Timer</button>
   <button class="nav-btn" onclick="showPage('weekplan')">Production Board</button>
@@ -3855,27 +3856,61 @@ document.addEventListener('DOMContentLoaded', function() {
 
 <!-- ======== RESTOCK REQUEST MODAL ======== -->
 <div id="rr-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.65);align-items:center;justify-content:center">
-  <div class="modal-card" style="width:min(400px,96vw)">
+  <div class="modal-card" style="width:min(440px,96vw)">
     <div class="modal-header">
       <div>
-        <div class="modal-title">🔁 Request Restock</div>
+        <div class="modal-title">🔁 New Restock Request</div>
         <div class="modal-subtitle">Kitchen will bake and deliver to the retail floor</div>
       </div>
     </div>
-    <div class="modal-body" style="display:flex;flex-direction:column;gap:12px">
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:14px">
       <div>
-        <label class="label-sm" for="rr-product">Product</label>
-        <input id="rr-product" type="text" placeholder="e.g. Chocolate Chip Cookie" list="rr-product-list" class="form-input">
-        <datalist id="rr-product-list"></datalist>
+        <label class="label-sm">Product</label>
+        <select id="rr-product-sel" class="form-input" onchange="rrModalProductChange()">
+          <option value="">— select a product —</option>
+        </select>
+        <div id="rr-par-hint" style="font-size:11px;color:var(--muted);margin-top:4px"></div>
       </div>
       <div>
-        <label class="label-sm" for="rr-qty">Quantity</label>
-        <input id="rr-qty" type="number" min="1" step="1" placeholder="e.g. 12" class="form-input">
+        <label class="label-sm">Quantity needed</label>
+        <input id="rr-qty" type="number" min="1" step="1" placeholder="e.g. 6" class="form-input">
+        <div style="font-size:11px;color:var(--muted);margin-top:4px">Default is today's full par — adjust if some are still on the floor</div>
       </div>
     </div>
     <div class="modal-footer" style="justify-content:flex-end">
       <button onclick="rrCloseModal()" class="btn btn-secondary">Cancel</button>
-      <button onclick="rrSubmitRequest()" class="btn btn-primary">Send to Kitchen</button>
+      <button onclick="rrSubmitRequest()" class="btn btn-primary">Send to Kitchen →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ======== RESTOCK KDS PAGE ======== -->
+<div id="page-restock" class="page">
+  <div style="max-width:1200px;margin:0 auto;padding:20px 16px">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:22px;flex-wrap:wrap">
+      <div>
+        <h2 style="margin:0;font-size:20px">🔁 Restock</h2>
+        <div style="font-size:12px;color:var(--muted);margin-top:2px">FOH requests · Kitchen fulfills · Square updates automatically</div>
+      </div>
+      <button onclick="rrShowRequestModal()" style="margin-left:auto;padding:10px 20px;background:var(--accent);color:#fff;border:none;border-radius:7px;font-size:14px;font-weight:700;cursor:pointer">+ New Request</button>
+      <button onclick="forceSaveKeys(['bk_restock_requests'])" style="padding:10px 16px;background:#2a7d4f;color:#fff;border:none;border-radius:7px;font-size:13px;font-weight:700;cursor:pointer">☁ Save</button>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;align-items:start">
+      <!-- REQUESTED -->
+      <div>
+        <div style="font-size:11px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:#c87a00;margin-bottom:10px;padding:6px 10px;background:rgba(200,122,0,0.1);border-radius:6px">📋 Requested <span id="rr-cnt-pending" style="font-size:10px;background:#c87a00;color:#fff;border-radius:8px;padding:1px 6px;margin-left:4px"></span></div>
+        <div id="rr-col-pending" style="display:flex;flex-direction:column;gap:10px"></div>
+      </div>
+      <!-- IN KITCHEN -->
+      <div>
+        <div style="font-size:11px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:#3a1f72;margin-bottom:10px;padding:6px 10px;background:rgba(58,31,114,0.08);border-radius:6px">🍳 In Kitchen <span id="rr-cnt-kitchen" style="font-size:10px;background:#3a1f72;color:#fff;border-radius:8px;padding:1px 6px;margin-left:4px"></span></div>
+        <div id="rr-col-kitchen" style="display:flex;flex-direction:column;gap:10px"></div>
+      </div>
+      <!-- FULFILLED -->
+      <div>
+        <div style="font-size:11px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:#2a7d4f;margin-bottom:10px;padding:6px 10px;background:rgba(42,125,79,0.08);border-radius:6px">✓ Fulfilled Today <span id="rr-cnt-done" style="font-size:10px;background:#2a7d4f;color:#fff;border-radius:8px;padding:1px 6px;margin-left:4px"></span></div>
+        <div id="rr-col-done" style="display:flex;flex-direction:column;gap:10px"></div>
+      </div>
     </div>
   </div>
 </div>
@@ -4305,7 +4340,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.26';
+const APP_VERSION      = '2.6.27';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -5219,6 +5254,7 @@ function showPageDirect(page) {
   if (page === 'standing') renderStandingLibrary();
   if (page === 'weekly')   renderWeeklySchedule();
   if (page === 'board') { boardInitTabs(); }
+  if (page === 'restock') renderRestockPage();
   if (page === 'countsheet') renderCountSheet();
   if (page === 'timeline') { tlInitRangeSelectors(); renderTimeline(); }
   if (page === 'eod') renderEodPage();
@@ -5258,6 +5294,7 @@ function showPage(page) {
   if (page === 'standing') renderStandingLibrary();
   if (page === 'weekly')   renderWeeklySchedule();
   if (page === 'board') { boardInitTabs(); }
+  if (page === 'restock') renderRestockPage();
   if (page === 'countsheet') renderCountSheet();
   if (page === 'timeline') { tlInitRangeSelectors(); renderTimeline(); }
   if (page === 'eod') renderEodPage();
@@ -7913,7 +7950,7 @@ function renderTodaysBoard() {
   }
 
   html += renderProductionBaseSummary();
-  html += renderRestockSection();
+  // Restock requests moved to dedicated Restock tab
 
   el.innerHTML = html;
 }
@@ -31703,29 +31740,44 @@ function sbRoleArea(role) {
 }
 
 // ============================================================
-// RESTOCK REQUESTS  (bk_restock_requests)
+// ============================================================
+// RESTOCK KDS  (bk_restock_requests)
 // ============================================================
 const RR_KEY = 'bk_restock_requests';
 function rrLoad() { return JSON.parse(localStorage.getItem(RR_KEY) || '[]'); }
 function rrSave(data) { localStorage.setItem(RR_KEY, JSON.stringify(data)); }
 
+// Get today's products + pars from Bella's channel
+function rrGetBellasProducts() {
+  const ch = (channels || []).find(c => c.name && c.name.toLowerCase().includes('bella'));
+  if (!ch) return [];
+  const dayAbbr = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][new Date().getDay()];
+  return (ch.orderLines || [])
+    .filter(l => l.product && ((l.days || {})[dayAbbr] || 0) > 0)
+    .map(l => ({ product: l.product, par: ((l.days || {})[dayAbbr] || 0) * (l.unitsEach || 1) }))
+    .sort((a,b) => a.product.localeCompare(b.product));
+}
+
 function rrShowRequestModal() {
   if (!_fbFunctions) { alert('Cloud sync isn\'t connected — restock requests need an active session.'); return; }
-  // Populate datalist with PRODUCTS catalog names
-  const dl = document.getElementById('rr-product-list');
-  if (dl) {
-    const names = [];
-    try {
-      const products = getProducts ? getProducts() : (JSON.parse(localStorage.getItem('bk_products') || '[]'));
-      (Array.isArray(products) ? products : []).forEach(p => { if (p.name) names.push(p.name); });
-    } catch(e) {}
-    dl.innerHTML = names.map(n => `<option value="${n.replace(/"/g,'&quot;')}">`).join('');
+  const sel = document.getElementById('rr-product-sel');
+  if (sel) {
+    const prods = rrGetBellasProducts();
+    sel.innerHTML = '<option value="">— select a product —</option>' +
+      prods.map(p => `<option value="${p.product.replace(/"/g,'&quot;')}" data-par="${p.par}">${p.product} (par: ${p.par})</option>`).join('');
   }
-  document.getElementById('rr-product').value = '';
   document.getElementById('rr-qty').value = '';
-  const modal = document.getElementById('rr-modal');
-  modal.style.display = 'flex';
-  setTimeout(() => document.getElementById('rr-product').focus(), 50);
+  document.getElementById('rr-par-hint').textContent = '';
+  document.getElementById('rr-modal').style.display = 'flex';
+  setTimeout(() => sel && sel.focus(), 50);
+}
+
+function rrModalProductChange() {
+  const sel = document.getElementById('rr-product-sel');
+  const opt = sel.options[sel.selectedIndex];
+  const par = opt ? parseInt(opt.dataset.par || '0', 10) : 0;
+  document.getElementById('rr-qty').value = par > 0 ? par : '';
+  document.getElementById('rr-par-hint').textContent = par > 0 ? `Today's par: ${par}` : '';
 }
 
 function rrCloseModal() {
@@ -31733,206 +31785,189 @@ function rrCloseModal() {
 }
 
 function rrSubmitRequest() {
-  const product = (document.getElementById('rr-product').value || '').trim();
+  const sel = document.getElementById('rr-product-sel');
+  const product = (sel.value || '').trim();
+  const opt = sel.options[sel.selectedIndex];
+  const par = opt ? parseInt(opt.dataset.par || '0', 10) : 0;
   const qty = parseInt(document.getElementById('rr-qty').value || '0', 10);
-  if (!product) { alert('Please enter a product name.'); return; }
+  if (!product) { alert('Please select a product.'); return; }
   if (!qty || qty <= 0) { alert('Please enter a quantity greater than 0.'); return; }
   const me = (() => { try { return JSON.parse(localStorage.getItem('bk_auth_session') || '{}'); } catch(e) { return {}; } })();
   const ticket = {
     id: 'rr-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-    product,
-    qty,
+    product, par, qty,
     requestedBy: me.name || 'Staff',
     status: 'pending',
-    rejectionReason: '',
     squarePushed: false,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   };
   const list = rrLoad();
   list.unshift(ticket);
-  rrSave(list.slice(0, 50));
+  rrSave(list.slice(0, 100));
   rrCloseModal();
-  renderTodaysBoard();
+  renderRestockPage();
 }
 
 function rrAccept(id) {
   const list = rrLoad();
   const t = list.find(r => r.id === id);
   if (!t || t.status !== 'pending') return;
-  t.status = 'accepted';
+  t.status = 'in_kitchen';
+  t.acceptedAt = new Date().toISOString();
   t.updatedAt = new Date().toISOString();
   rrSave(list);
-  renderTodaysBoard();
-  renderHubPage();
+  renderRestockPage();
 }
 
-function rrReject(id) {
-  const reason = prompt('Reason for rejection:');
-  if (reason === null) return; // cancelled
+function rrDecline(id) {
   const list = rrLoad();
   const t = list.find(r => r.id === id);
   if (!t || t.status !== 'pending') return;
-  t.status = 'rejected';
-  t.rejectionReason = (reason || '').trim() || 'Unable to fulfil';
-  t.updatedAt = new Date().toISOString();
+  list.splice(list.indexOf(t), 1);
   rrSave(list);
-  renderTodaysBoard();
-  renderHubPage();
+  renderRestockPage();
 }
 
-let _rrFzPendingId = null;
-
-function rrBakedAndDelivered(id) {
+// Called when kitchen marks an item as fulfilled
+async function rrFulfill(id) {
   const list = rrLoad();
   const t = list.find(r => r.id === id);
-  if (!t || t.status !== 'accepted') return;
-  _rrFzPendingId = id;
-
-  document.getElementById('rr-fz-title').textContent = t.product + ' × ' + t.qty;
-
-  const defs = freezerGetDefs();
-  const selEl = document.getElementById('rr-fz-freezer-sel');
-  selEl.innerHTML = defs.map(f => `<option value="${f.id}">${f.name}</option>`).join('');
-
-  const bestFreezer = wpLtfFindBestFreezer(t.product, defs);
-  if (bestFreezer) selEl.value = bestFreezer;
-
-  rrFzSelectFreezer(selEl.value, t.product);
-
-  document.getElementById('rr-fz-qty').value = t.qty;
-  document.getElementById('rr-fz-confirm-btn').disabled = false;
-  document.getElementById('rr-fz-confirm-btn').textContent = '❄️ Confirm Pull & Mark Delivered';
-
-  document.getElementById('rr-fz-modal').style.display = 'flex';
-  document.body.style.overflow = 'hidden';
-}
-
-function rrCloseFzModal() {
-  document.getElementById('rr-fz-modal').style.display = 'none';
-  document.body.style.overflow = '';
-  _rrFzPendingId = null;
-}
-
-function rrFzSelectFreezer(freezerId, suggestName) {
-  const defs = freezerGetDefs();
-  const freezer = defs.find(f => f.id === freezerId);
-  if (!freezer) return;
-  const itemSel = document.getElementById('rr-fz-item-sel');
-  itemSel.innerHTML = freezer.items.map(name => `<option value="${name}">${name}</option>`).join('');
-  const list = rrLoad();
-  const t = _rrFzPendingId ? list.find(r => r.id === _rrFzPendingId) : null;
-  const name = suggestName || (t ? t.product : '');
-  const best = wpLtfFindBestItem(name, freezer.items);
-  if (best) itemSel.value = best;
-}
-
-async function rrFzConfirm() {
-  if (!_rrFzPendingId) return;
-  const list = rrLoad();
-  const t = list.find(r => r.id === _rrFzPendingId);
-  if (!t) return;
-
-  const freezerId = document.getElementById('rr-fz-freezer-sel').value;
-  const freezerItem = document.getElementById('rr-fz-item-sel').value;
-  const qty = parseInt(document.getElementById('rr-fz-qty').value);
-  if (!freezerId || !freezerItem) { alert('Please select a freezer and item.'); return; }
-  if (!qty || qty <= 0) { alert('Please enter a valid quantity.'); return; }
-
-  // Deduct from freezer immediately (no permission check needed — kitchen is Baker+)
-  freezerDeductCount(freezerId, freezerItem, qty, 'Restock Pull');
-
-  const btn = document.getElementById('rr-fz-confirm-btn');
-  btn.disabled = true;
-  btn.textContent = 'Pushing to Square…';
-
+  if (!t || t.status !== 'in_kitchen') return;
+  const inp = document.getElementById('rr-deliver-qty-' + id);
+  const deliveredQty = inp ? parseInt(inp.value || '0', 10) : t.qty;
+  if (!deliveredQty || deliveredQty <= 0) { alert('Enter the quantity delivered.'); return; }
+  t.deliveredQty = deliveredQty;
+  t.status = 'fulfilled';
+  t.fulfilledAt = new Date().toISOString();
+  t.updatedAt = new Date().toISOString();
+  rrSave(list);
+  renderRestockPage();
+  // Push to Square
   if (_fbFunctions) {
     try {
       const fn = _fbFunctions.httpsCallable('squareRestockDelivered');
-      await fn({ productName: t.product, qty: t.qty });
-      t.squarePushed = true;
+      await fn({ productName: t.product, qty: deliveredQty });
+      const list2 = rrLoad();
+      const t2 = list2.find(r => r.id === id);
+      if (t2) { t2.squarePushed = true; rrSave(list2); }
+      renderRestockPage();
     } catch(e) {
-      btn.disabled = false;
-      btn.textContent = '❄️ Confirm Pull & Mark Delivered';
-      alert('Square update failed: ' + (e.message || e));
-      return;
+      console.warn('Square restock push failed:', e.message);
     }
   }
-
-  t.status = 'delivered';
-  t.updatedAt = new Date().toISOString();
-  rrSave(list);
-  rrCloseFzModal();
-  renderTodaysBoard();
-  renderHubPage();
-  toastBy('❄️ Pulled ' + qty + ' × ' + freezerItem + ' · Square updated');
 }
 
-function rrDismiss(id) {
-  const list = rrLoad();
-  rrSave(list.filter(r => r.id !== id));
-  renderTodaysBoard();
-}
-
-function renderRestockSection() {
+// Update nav badge with pending count
+function rrRefreshNavBadge() {
+  const badge = document.getElementById('rr-nav-badge');
+  if (!badge) return;
   const tickets = rrLoad();
-  const active = tickets.filter(t => t.status !== 'delivered' || (Date.now() - new Date(t.updatedAt).getTime()) < 2 * 60 * 60 * 1000);
-  const pendingCount = active.filter(t => t.status === 'pending').length;
+  const today = new Date().toDateString();
+  const active = tickets.filter(t => (t.status === 'pending' || t.status === 'in_kitchen') && new Date(t.createdAt).toDateString() === today);
+  if (active.length > 0) { badge.textContent = active.length; badge.style.display = 'inline'; }
+  else { badge.style.display = 'none'; }
+}
 
-  let html = `
-  <div style="margin-top:24px;border-top:2px solid var(--border);padding-top:16px">
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
-      <div style="display:flex;align-items:center;gap:8px">
-        <span style="font-size:13px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#e8a045">🔁 Restock Requests</span>
-        ${pendingCount > 0 ? `<span style="background:#cc4444;color:#fff;border-radius:8px;padding:1px 7px;font-size:10px;font-weight:900">${pendingCount} pending</span>` : ''}
-      </div>
-      <button onclick="rrShowRequestModal()" style="background:#e8a045;border:none;color:#1a1209;border-radius:5px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer">+ Request Restock</button>
-    </div>`;
+function renderRestockPage() {
+  const tickets = rrLoad();
+  const today = new Date().toDateString();
+  // Prune tickets older than 2 days automatically
+  const pruned = tickets.filter(t => (Date.now() - new Date(t.createdAt).getTime()) < 48 * 3600000);
+  if (pruned.length !== tickets.length) rrSave(pruned);
 
-  if (active.length === 0) {
-    html += `<div style="color:var(--muted);font-size:13px;padding:8px 0">No active restock requests today.</div>`;
-  } else {
-    active.forEach(t => {
-      const age = Math.round((Date.now() - new Date(t.createdAt).getTime()) / 60000);
-      const ageStr = age < 60 ? age + 'm ago' : Math.round(age / 60) + 'h ago';
-      let statusBadge = '';
-      let actions = '';
-      if (t.status === 'pending') {
-        statusBadge = '<span style="background:#c87a00;color:#fff;border-radius:4px;padding:2px 7px;font-size:10px;font-weight:700">PENDING</span>';
-        if (authCanAccess('Baker')) {
-          actions = `
-          <button onclick="rrAccept('${t.id}')" style="background:#2a7d4f;border:none;color:#fff;border-radius:4px;padding:5px 11px;font-size:11px;font-weight:700;cursor:pointer;margin-right:4px">✓ Accept</button>
-          <button onclick="rrReject('${t.id}')" style="background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:4px;padding:5px 11px;font-size:11px;font-weight:700;cursor:pointer">✗ Reject</button>`;
-        }
-      } else if (t.status === 'accepted') {
-        statusBadge = '<span style="background:#2a7d4f;color:#fff;border-radius:4px;padding:2px 7px;font-size:10px;font-weight:700">ACCEPTED</span>';
-        if (authCanAccess('Baker')) {
-          actions = `<button data-rr-deliver="${t.id}" onclick="rrBakedAndDelivered('${t.id}')" style="background:#3a1f72;border:none;color:#fff;border-radius:4px;padding:5px 11px;font-size:11px;font-weight:700;cursor:pointer">🍞 Baked &amp; Delivered</button>`;
-        }
-      } else if (t.status === 'rejected') {
-        statusBadge = '<span style="background:#993333;color:#fff;border-radius:4px;padding:2px 7px;font-size:10px;font-weight:700">REJECTED</span>';
-        actions = `<button onclick="rrDismiss('${t.id}')" style="background:var(--surface2);border:1px solid var(--border);color:var(--muted);border-radius:4px;padding:5px 11px;font-size:11px;cursor:pointer">Dismiss</button>`;
-      } else if (t.status === 'delivered') {
-        statusBadge = '<span style="background:#1a5c38;color:#aef;border-radius:4px;padding:2px 7px;font-size:10px;font-weight:700">✓ DELIVERED' + (t.squarePushed ? ' · Square ✓' : '') + '</span>';
-        actions = `<button onclick="rrDismiss('${t.id}')" style="background:var(--surface2);border:1px solid var(--border);color:var(--muted);border-radius:4px;padding:5px 11px;font-size:11px;cursor:pointer">Dismiss</button>`;
-      }
-      html += `
-      <div style="display:flex;align-items:center;gap:10px;padding:10px 8px;border-bottom:1px solid var(--border)33;flex-wrap:wrap">
-        <div style="flex:1;min-width:0">
-          <div style="font-size:14px;font-weight:700">${t.product} <span style="font-weight:400;color:var(--muted)">×${t.qty}</span></div>
-          <div style="font-size:11px;color:var(--muted);margin-top:2px">Requested by ${t.requestedBy} · ${ageStr}${t.rejectionReason ? ' · <em>' + t.rejectionReason + '</em>' : ''}</div>
-        </div>
-        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-          ${statusBadge}
-          ${actions}
-        </div>
-      </div>`;
-    });
+  const pending    = pruned.filter(t => t.status === 'pending' && new Date(t.createdAt).toDateString() === today);
+  const inKitchen  = pruned.filter(t => t.status === 'in_kitchen');
+  const fulfilled  = pruned.filter(t => t.status === 'fulfilled' && new Date(t.fulfilledAt || t.updatedAt).toDateString() === today);
+
+  function timeAgo(iso) {
+    const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+    if (mins < 1) return 'just now';
+    if (mins < 60) return mins + 'm ago';
+    return Math.round(mins / 60) + 'h ago';
+  }
+  function timeStr(iso) {
+    return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
   }
 
-  html += '</div>';
-  return html;
+  const cardBase = 'background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px;';
+
+  // PENDING column
+  const pendingEl = document.getElementById('rr-col-pending');
+  const cntPending = document.getElementById('rr-cnt-pending');
+  if (pendingEl) {
+    if (pending.length === 0) {
+      pendingEl.innerHTML = `<div style="font-size:13px;color:var(--muted);padding:16px 0;text-align:center">No pending requests</div>`;
+    } else {
+      pendingEl.innerHTML = pending.map(t => `
+        <div style="${cardBase}border-left:4px solid #c87a00">
+          <div style="font-size:17px;font-weight:800;margin-bottom:4px">${t.product}</div>
+          <div style="font-size:13px;color:var(--muted);margin-bottom:12px">
+            Need: <strong style="color:var(--text)">${t.qty}</strong>
+            ${t.par ? ` &nbsp;·&nbsp; Par: <strong style="color:var(--text)">${t.par}</strong>` : ''}
+            &nbsp;·&nbsp; ${t.requestedBy} &nbsp;·&nbsp; ${timeAgo(t.createdAt)}
+          </div>
+          ${authCanAccess('Baker') ? `
+          <div style="display:flex;gap:8px">
+            <button onclick="rrAccept('${t.id}')" style="flex:1;padding:10px;background:#2a7d4f;color:#fff;border:none;border-radius:7px;font-size:13px;font-weight:700;cursor:pointer">✓ Accept</button>
+            <button onclick="rrDecline('${t.id}')" style="padding:10px 14px;background:var(--surface2);border:1px solid var(--border);color:var(--muted);border-radius:7px;font-size:13px;font-weight:600;cursor:pointer">✗</button>
+          </div>` : `<div style="font-size:11px;color:var(--muted)">Waiting for kitchen</div>`}
+        </div>`).join('');
+    }
+    if (cntPending) { cntPending.textContent = pending.length || ''; cntPending.style.display = pending.length ? 'inline' : 'none'; }
+  }
+
+  // IN KITCHEN column
+  const kitchenEl = document.getElementById('rr-col-kitchen');
+  const cntKitchen = document.getElementById('rr-cnt-kitchen');
+  if (kitchenEl) {
+    if (inKitchen.length === 0) {
+      kitchenEl.innerHTML = `<div style="font-size:13px;color:var(--muted);padding:16px 0;text-align:center">Nothing baking right now</div>`;
+    } else {
+      kitchenEl.innerHTML = inKitchen.map(t => `
+        <div style="${cardBase}border-left:4px solid #3a1f72">
+          <div style="font-size:17px;font-weight:800;margin-bottom:4px">${t.product}</div>
+          <div style="font-size:13px;color:var(--muted);margin-bottom:14px">
+            Requested: <strong style="color:var(--text)">${t.qty}</strong>
+            ${t.par ? ` &nbsp;·&nbsp; Par: <strong style="color:var(--text)">${t.par}</strong>` : ''}
+            &nbsp;·&nbsp; accepted ${timeAgo(t.acceptedAt || t.updatedAt)}
+          </div>
+          <div style="margin-bottom:10px">
+            <label style="font-size:11px;font-weight:700;color:var(--muted);display:block;margin-bottom:4px">QTY DELIVERED</label>
+            <input id="rr-deliver-qty-${t.id}" type="number" min="1" step="1" value="${t.qty}"
+              style="width:80px;padding:8px;border:2px solid var(--border);border-radius:6px;font-size:16px;font-weight:700;text-align:center">
+          </div>
+          <button onclick="rrFulfill('${t.id}')" style="width:100%;padding:12px;background:#3a1f72;color:#fff;border:none;border-radius:7px;font-size:14px;font-weight:700;cursor:pointer">✓ Fulfilled → Square</button>
+        </div>`).join('');
+    }
+    if (cntKitchen) { cntKitchen.textContent = inKitchen.length || ''; cntKitchen.style.display = inKitchen.length ? 'inline' : 'none'; }
+  }
+
+  // FULFILLED column
+  const doneEl = document.getElementById('rr-col-done');
+  const cntDone = document.getElementById('rr-cnt-done');
+  if (doneEl) {
+    if (fulfilled.length === 0) {
+      doneEl.innerHTML = `<div style="font-size:13px;color:var(--muted);padding:16px 0;text-align:center">None yet today</div>`;
+    } else {
+      doneEl.innerHTML = fulfilled.map(t => `
+        <div style="${cardBase}border-left:4px solid #2a7d4f;opacity:0.85">
+          <div style="font-size:15px;font-weight:700;margin-bottom:4px;color:#2a7d4f">✓ ${t.product}</div>
+          <div style="font-size:12px;color:var(--muted)">
+            ${t.deliveredQty || t.qty} delivered
+            ${t.squarePushed ? ' &nbsp;·&nbsp; <span style="color:#2a7d4f;font-weight:700">Square ✓</span>' : ''}
+          </div>
+          <div style="font-size:11px;color:var(--muted);margin-top:4px">${timeStr(t.fulfilledAt || t.updatedAt)}</div>
+        </div>`).join('');
+    }
+    if (cntDone) { cntDone.textContent = fulfilled.length || ''; cntDone.style.display = fulfilled.length ? 'inline' : 'none'; }
+  }
+
+  rrRefreshNavBadge();
 }
+
+// rrBakedAndDelivered kept as stub for any legacy references
+function rrBakedAndDelivered(id) { rrFulfill(id); }
 
 // ── Square sync status ────────────────────────────────────────
 function sqGetStatusHtml() {
@@ -34161,6 +34196,7 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.27': ['Dedicated Restock KDS tab — replaces the unused restock section on Today\'s Board. Three-column board: Requested / In Kitchen / Fulfilled Today. New request modal pulls products + pars from Bella\'s channel for today, auto-fills qty to par. Kitchen accepts → edits delivered qty → clicks Fulfilled → Square ADJUSTMENT fires automatically. Nav badge shows active ticket count. Old rrBakedAndDelivered/renderRestockSection removed.'],
   '2.6.26': ['Export Excel button on Channels page - downloads an XLSX with one tab per active-this-week channel (product rows, Mon-Sun quantities, week total) plus a SUMMARY tab with all active channels combined. SheetJS loaded from CDN on first click. Inactive-this-week channels excluded from export.'],
   '2.6.25': ['Channels quick-jump pill strip moved above the Weekly Demand Summary so it is the first thing visible when switching to the Channels tab.'],
   '2.6.24': ['Channels quick-jump pill strip - a row of channel-name pills appears above the channel cards. Each pill scrolls to that channel and flashes a highlight ring. The pill for the currently visible channel fills with its type color as you scroll. Inactive-this-week channels appear dimmed.'],
