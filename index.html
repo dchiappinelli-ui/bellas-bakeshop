@@ -4361,7 +4361,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.34';
+const APP_VERSION      = '2.6.35';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -32026,6 +32026,15 @@ const _rrSeenIds = new Set();
 function rrInitSeenIds() {
   // On load, mark all existing tickets as already seen so we only alert for new arrivals
   rrLoad().forEach(t => _rrSeenIds.add(t.id));
+  // Poll Firebase directly every 10s to catch onSnapshot updates that the secureQueue guard may have dropped
+  setInterval(() => {
+    if (!secureReady || !authGetSession() || secureQueue[RR_KEY]) return;
+    db.collection('bakery_data').doc(RR_KEY).get().then(snap => {
+      if (!snap.exists) return;
+      const remote = snap.data().value;
+      if (remote && remote !== _ls.get(RR_KEY)) secureApply(RR_KEY, remote);
+    }).catch(() => {});
+  }, 10000);
 }
 
 // Distinct two-note "new order" chime — different from the timer chime so it's recognisable
@@ -34425,6 +34434,7 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.35': ['Restock catch-up poll — onSnapshot updates for bk_restock_requests can be silently dropped by the secureQueue guard when the local device has a pending write. The dropped update is never replayed, leaving the device stuck with stale data until another write triggers a new snapshot. Added a 10s Firestore getDoc poll inside rrInitSeenIds that bypasses the guard and applies any missed remote changes.'],
   '2.6.34': ['Faster cross-device sync — reduced secureFlush retry interval from 15s to 3s, and added window online event listener to flush immediately when network connectivity is restored. Fixes up-to-1-minute delay when a restock status change on one device was not reflected on another.'],
   '2.6.33': ['Recipe modal action buttons moved to header — Send to Production Timer, Print, Duplicate, Archive, and Done were in a bottom footer that appeared to float outside the modal card on wider screens. All actions are now in the header row alongside the recipe name, always visible and clearly inside the modal. Timer label shortened to "⏱ Timer"; Print/Duplicate/Archive shown as compact icon buttons with tooltips; Done amber button and ✕ close remain. Footer removed entirely.'],
   '2.6.32': ['Pre-ferment add form hidden by default — the always-visible blank input row (Levain / e.g.500 / 12 / — / Optional notes) looked like a half-filled record and confused users. It is now hidden behind a dashed "+ Add Pre-Ferment" button. Clicking it reveals the form; Save or ✕ closes it. The form also resets to hidden after a successful add since renderRecipeModal re-renders the section.'],
