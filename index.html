@@ -4440,7 +4440,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.40';
+const APP_VERSION      = '2.6.41';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -11433,9 +11433,13 @@ function getWeeklyDemand() {
     if (!ch.activeThisWeek) return;
     (ch.orderLines || []).forEach(line => {
       if (!totals[line.product]) totals[line.product] = 0;
-      Object.values(line.days).forEach(qty => {
-        totals[line.product] += (qty || 0) * line.unitsEach;
-      });
+      if (line.freezerManaged) {
+        // Freezer items: sum displayPar across active days
+        const dp = line.displayPar || {};
+        (ch.activeDays || []).forEach(d => { totals[line.product] += (dp[d.toLowerCase()] || 0); });
+      } else {
+        Object.values(line.days).forEach(qty => { totals[line.product] += (qty || 0) * line.unitsEach; });
+      }
     });
   });
   return totals;
@@ -11466,7 +11470,9 @@ function getProductionBaseRollup() {
         if (!products.some(p => p.toUpperCase() === line.product.toUpperCase())) return;
         DAYS_SHORT.forEach(d => {
           if (!ch.activeDays || !ch.activeDays.includes(d)) return;
-          const qty = (line.days[d] || 0) * line.unitsEach;
+          const qty = line.freezerManaged
+            ? ((line.displayPar || {})[d.toLowerCase()] || 0)
+            : (line.days[d] || 0) * line.unitsEach;
           result[base][d] += qty;
           result[base].weekTotal += qty;
         });
@@ -12590,6 +12596,14 @@ function renderChannelsPage() {
                   </td></tr>`;
                 }
                 const lineRecipe = line.recipeId ? (recipes||[]).find(r=>r.id===line.recipeId) : null;
+                // Freezer-managed: use displayPar by DOW instead of line.days
+                const isFreezerLine = !!line.freezerManaged;
+                const dp = line.displayPar || {};
+                const wkOrderedFinal = isFreezerLine
+                  ? ALL_DAYS.reduce((s,d) => s + (ch.activeDays.includes(d) ? (dp[d.toLowerCase()]||0) : 0), 0)
+                  : wkOrdered;
+                const wkUnitsFinal = isFreezerLine ? wkOrderedFinal : wkUnits;
+
                 return catHeader + `<tr draggable="true"
                   ondragstart="chLineDragStart('${escapedChId}','${escapedLineId}')"
                   ondragover="chLineDragOver(event,this)"
@@ -12600,8 +12614,9 @@ function renderChannelsPage() {
                     <div style="display:flex;align-items:center;gap:5px">
                       <span style="color:var(--muted);font-size:12px;line-height:1;user-select:none;flex-shrink:0;opacity:0.5" title="Drag to reorder">⠿</span>
                       <div style="min-width:0">
-                        <div style="font-weight:600;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${line.product}</div>
-                        <div style="font-size:10px;color:var(--muted);margin-top:1px;white-space:nowrap">${line.variation} ×${line.unitsEach}${meta.deliveryLead>0?' · bake−1':''}${lineRecipe?'':' · <span style="color:#cc8844">⚠ no recipe</span>'}</div>
+                        <div style="font-weight:600;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+                          ${isFreezerLine ? '<span title="Freezer-managed — daily pull from freezer" style="font-size:10px;margin-right:3px">❄</span>' : ''}${line.product}</div>
+                        <div style="font-size:10px;color:var(--muted);margin-top:1px;white-space:nowrap">${isFreezerLine ? 'freezer pull ×1' : `${line.variation} ×${line.unitsEach}${meta.deliveryLead>0?' · bake−1':''}`}${lineRecipe?'':' · <span style="color:#cc8844">⚠ no recipe</span>'}</div>
                       </div>
                     </div>
                   </td>
@@ -12611,6 +12626,12 @@ function renderChannelsPage() {
                     if (!dayActive) {
                       return `<td class="ch-day-cell inactive" style="text-align:center">
                         <span style="font-size:12px;color:var(--border);font-family:'DM Mono',monospace">—</span>
+                      </td>`;
+                    }
+                    if (isFreezerLine) {
+                      const pullQty = dp[d.toLowerCase()] || 0;
+                      return `<td class="ch-day-cell" style="text-align:center">
+                        <span style="font-size:13px;font-family:'DM Mono',monospace;font-weight:600;color:${pullQty>0?'var(--text)':'var(--border)'}">${pullQty > 0 ? pullQty : '—'}</span>
                       </td>`;
                     }
                     const avgHtml = actual !== undefined
@@ -12625,8 +12646,9 @@ function renderChannelsPage() {
                     </td>`;
                   }).join('')}
                   <td id="wku-${ch.id.replace(/[^a-z0-9]/gi,'_')}-${String(line.id).replace(/[^a-z0-9]/gi,'_')}" style="padding:4px 8px;text-align:center;white-space:nowrap">
-                    <div style="font-family:'DM Mono',monospace;font-size:13px;color:var(--accent);font-weight:700">${wkUnits}</div>
-                    ${line.unitsEach>1?`<div style="font-size:10px;color:var(--muted)">${wkOrdered}×</div>`:''}
+                    <div style="font-family:'DM Mono',monospace;font-size:13px;color:var(--accent);font-weight:700">${wkUnitsFinal}</div>
+                    ${!isFreezerLine && line.unitsEach>1?`<div style="font-size:10px;color:var(--muted)">${wkOrdered}×</div>`:''}
+                    ${isFreezerLine?`<div style="font-size:9px;color:var(--muted)">pull</div>`:''}
                   </td>
                   <td style="padding:2px 4px;text-align:center;white-space:nowrap">
                     <button data-ch="${ch.id}" data-line="${line.id}" class="edit-line-btn"
@@ -34905,6 +34927,7 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.41': ['Freezer-managed items in channel grid — rows with freezerManaged:true now display displayPar values read-only (not editable inputs) with ❄ badge and "freezer pull" label. Weekly total uses displayPar sum across active days. getWeeklyProductionTotals and getProductionBaseRollup both read displayPar for freezer lines. No need to zero out channel pars — freezer items are fully independent of line.days.'],
   '2.6.40': ['Morning Pull Sheet — Restock tab gains a third inner tab "Morning Pull". Channels order line editor gets a Freezer-managed checkbox with display par by DOW (Mon–Sun) and min freezer stock. Generate Pull Sheet reads Square via squareInventorySnapshot, computes pull = displayPar(today) − onHand per freezer-managed product, renders cards with pull qty. Baker taps ✓ Pulled per card. Push to Square fires squareSetInventory (new Cloud Function using PHYSICAL_COUNT to set absolute qty). Print Sheet generates a paper-friendly pull list with checkboxes, on-hand, par, pull qty, and baker signature lines. Print CSS hides all app UI.'],
   '2.6.39': ['Shelf life field on channel order line editor — Channels tab product edit modal now has a "Shelf life (days)" field. Value saved as shelfDays on the order line. Par Report reads this value first (channel wins), falls back to hardcoded RR_PAR_PRODUCTS default. No field value = no override.'],
   '2.6.38': ['Par Report tab in Restock — new squareInventorySnapshot Cloud Function pulls live on-hand counts from Square for all mapped products; Par Report tab shows three sections: Needs Baking (on-hand < par, sorted by gap), At or Above Par, and No Par Set. Par comes from today\'s Bella\'s channel order lines. Only carry-over items (shelfDays > 1) are shown. Tab switches between Board and Par Report with shared header actions. shelfDays currently hardcoded in RR_PAR_PRODUCTS.'],
