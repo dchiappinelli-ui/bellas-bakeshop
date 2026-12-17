@@ -11916,11 +11916,11 @@ function closeEditLineModal() {
 }
 function saveEditLine() {
   try {
-  if (!_editLineCtx) return;
+  if (!_editLineCtx) { alert('Save failed: no edit context'); return; }
   const ch = channels.find(c => c.id === _editLineCtx.chId);
-  if (!ch) return;
-  const line = (ch.orderLines || []).find(l => l.id === _editLineCtx.lineId);
-  if (!line) return;
+  if (!ch) { alert('Save failed: channel not found (id=' + _editLineCtx.chId + ')'); return; }
+  const line = (ch.orderLines || []).find(l => String(l.id) === String(_editLineCtx.lineId));
+  if (!line) { alert('Save failed: order line not found (id=' + _editLineCtx.lineId + ')'); return; }
   const newProduct = document.getElementById('el-product').value.trim().toUpperCase() || line.product;
   // If product name changed, migrate the recipe link to the new name
   if (newProduct !== line.product) {
