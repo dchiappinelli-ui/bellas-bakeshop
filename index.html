@@ -3908,39 +3908,70 @@ document.addEventListener('DOMContentLoaded', function() {
 <!-- ======== RESTOCK KDS PAGE ======== -->
 <div id="page-restock" class="page">
   <div style="max-width:1200px;margin:0 auto;padding:20px 16px">
-    <div style="display:flex;align-items:center;gap:12px;margin-bottom:22px;flex-wrap:wrap">
+    <!-- Header -->
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap">
       <div>
         <h2 style="margin:0;font-size:20px">🔁 Restock</h2>
-        <div style="font-size:12px;color:var(--muted);margin-top:2px">FOH requests · Kitchen fulfills · Square updates automatically</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:2px" id="rr-subtitle">FOH requests · Kitchen fulfills · Square updates automatically</div>
       </div>
-      <button onclick="rrShowRequestModal()" style="margin-left:auto;padding:10px 20px;background:var(--accent);color:#fff;border:none;border-radius:7px;font-size:14px;font-weight:700;cursor:pointer">+ New Request</button>
-      <div style="position:relative;display:inline-block" id="rr-clear-wrap">
-        <button onclick="document.getElementById('rr-clear-menu').style.display=document.getElementById('rr-clear-menu').style.display==='block'?'none':'block'"
-          style="padding:10px 14px;background:var(--surface2);border:1px solid var(--border);border-radius:7px;font-size:13px;font-weight:600;cursor:pointer;color:var(--muted)">⋯</button>
-        <div id="rr-clear-menu" style="display:none;position:absolute;right:0;top:calc(100% + 4px);background:var(--surface);border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.2);z-index:900;min-width:170px;overflow:hidden">
-          <button onclick="rrClearFulfilled();document.getElementById('rr-clear-menu').style.display='none'"
-            style="display:block;width:100%;padding:11px 16px;text-align:left;border:none;background:none;font-size:13px;cursor:pointer;color:var(--text)">Clear Fulfilled</button>
-          <button onclick="rrClearAll();document.getElementById('rr-clear-menu').style.display='none'"
-            style="display:block;width:100%;padding:11px 16px;text-align:left;border:none;background:none;font-size:13px;cursor:pointer;color:#cc3333;border-top:1px solid var(--border)">Clear Entire Board</button>
+      <!-- Board tab actions -->
+      <div id="rr-board-actions" style="display:flex;align-items:center;gap:8px;margin-left:auto;flex-wrap:wrap">
+        <button onclick="rrShowRequestModal()" style="padding:10px 20px;background:var(--accent);color:#fff;border:none;border-radius:7px;font-size:14px;font-weight:700;cursor:pointer">+ New Request</button>
+        <div style="position:relative;display:inline-block" id="rr-clear-wrap">
+          <button onclick="document.getElementById('rr-clear-menu').style.display=document.getElementById('rr-clear-menu').style.display==='block'?'none':'block'"
+            style="padding:10px 14px;background:var(--surface2);border:1px solid var(--border);border-radius:7px;font-size:13px;font-weight:600;cursor:pointer;color:var(--muted)">⋯</button>
+          <div id="rr-clear-menu" style="display:none;position:absolute;right:0;top:calc(100% + 4px);background:var(--surface);border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.2);z-index:900;min-width:170px;overflow:hidden">
+            <button onclick="rrClearFulfilled();document.getElementById('rr-clear-menu').style.display='none'"
+              style="display:block;width:100%;padding:11px 16px;text-align:left;border:none;background:none;font-size:13px;cursor:pointer;color:var(--text)">Clear Fulfilled</button>
+            <button onclick="rrClearAll();document.getElementById('rr-clear-menu').style.display='none'"
+              style="display:block;width:100%;padding:11px 16px;text-align:left;border:none;background:none;font-size:13px;cursor:pointer;color:#cc3333;border-top:1px solid var(--border)">Clear Entire Board</button>
+          </div>
+        </div>
+        <button onclick="forceSaveKeys(['bk_restock_requests'])" style="padding:10px 16px;background:#2a7d4f;color:#fff;border:none;border-radius:7px;font-size:13px;font-weight:700;cursor:pointer">☁ Save</button>
+      </div>
+      <!-- Par report tab actions -->
+      <div id="rr-par-actions" style="display:none;align-items:center;gap:8px;margin-left:auto">
+        <span id="rr-par-fetched" style="font-size:11px;color:var(--muted)"></span>
+        <button onclick="rrRunParReport()" id="rr-par-btn" style="padding:10px 20px;background:var(--accent);color:#fff;border:none;border-radius:7px;font-size:13px;font-weight:700;cursor:pointer">↻ Check Square</button>
+      </div>
+    </div>
+    <!-- Inner tab strip -->
+    <div style="display:flex;border-bottom:2px solid var(--border);margin-bottom:20px;gap:0">
+      <button id="rr-tab-board" onclick="rrInnerTab('board')"
+        style="padding:9px 20px;border:none;background:none;cursor:pointer;font-size:13px;font-weight:700;color:var(--accent);border-bottom:2px solid var(--accent);margin-bottom:-2px;transition:all .15s">
+        Board</button>
+      <button id="rr-tab-par" onclick="rrInnerTab('par')"
+        style="padding:9px 20px;border:none;background:none;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-2px;transition:all .15s">
+        Par Report</button>
+    </div>
+    <!-- BOARD -->
+    <div id="rr-pane-board">
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;align-items:start">
+        <!-- REQUESTED -->
+        <div>
+          <div style="font-size:11px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:#c87a00;margin-bottom:10px;padding:6px 10px;background:rgba(200,122,0,0.1);border-radius:6px">📋 Requested <span id="rr-cnt-pending" style="font-size:10px;background:#c87a00;color:#fff;border-radius:8px;padding:1px 6px;margin-left:4px"></span></div>
+          <div id="rr-col-pending" style="display:flex;flex-direction:column;gap:10px"></div>
+        </div>
+        <!-- IN KITCHEN -->
+        <div>
+          <div style="font-size:11px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:#3a1f72;margin-bottom:10px;padding:6px 10px;background:rgba(58,31,114,0.08);border-radius:6px">🍳 In Kitchen <span id="rr-cnt-kitchen" style="font-size:10px;background:#3a1f72;color:#fff;border-radius:8px;padding:1px 6px;margin-left:4px"></span></div>
+          <div id="rr-col-kitchen" style="display:flex;flex-direction:column;gap:10px"></div>
+        </div>
+        <!-- FULFILLED -->
+        <div>
+          <div style="font-size:11px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:#2a7d4f;margin-bottom:10px;padding:6px 10px;background:rgba(42,125,79,0.08);border-radius:6px">✓ Fulfilled Today <span id="rr-cnt-done" style="font-size:10px;background:#2a7d4f;color:#fff;border-radius:8px;padding:1px 6px;margin-left:4px"></span></div>
+          <div id="rr-col-done" style="display:flex;flex-direction:column;gap:10px"></div>
         </div>
       </div>
-      <button onclick="forceSaveKeys(['bk_restock_requests'])" style="padding:10px 16px;background:#2a7d4f;color:#fff;border:none;border-radius:7px;font-size:13px;font-weight:700;cursor:pointer">☁ Save</button>
     </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;align-items:start">
-      <!-- REQUESTED -->
-      <div>
-        <div style="font-size:11px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:#c87a00;margin-bottom:10px;padding:6px 10px;background:rgba(200,122,0,0.1);border-radius:6px">📋 Requested <span id="rr-cnt-pending" style="font-size:10px;background:#c87a00;color:#fff;border-radius:8px;padding:1px 6px;margin-left:4px"></span></div>
-        <div id="rr-col-pending" style="display:flex;flex-direction:column;gap:10px"></div>
-      </div>
-      <!-- IN KITCHEN -->
-      <div>
-        <div style="font-size:11px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:#3a1f72;margin-bottom:10px;padding:6px 10px;background:rgba(58,31,114,0.08);border-radius:6px">🍳 In Kitchen <span id="rr-cnt-kitchen" style="font-size:10px;background:#3a1f72;color:#fff;border-radius:8px;padding:1px 6px;margin-left:4px"></span></div>
-        <div id="rr-col-kitchen" style="display:flex;flex-direction:column;gap:10px"></div>
-      </div>
-      <!-- FULFILLED -->
-      <div>
-        <div style="font-size:11px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:#2a7d4f;margin-bottom:10px;padding:6px 10px;background:rgba(42,125,79,0.08);border-radius:6px">✓ Fulfilled Today <span id="rr-cnt-done" style="font-size:10px;background:#2a7d4f;color:#fff;border-radius:8px;padding:1px 6px;margin-left:4px"></span></div>
-        <div id="rr-col-done" style="display:flex;flex-direction:column;gap:10px"></div>
+    <!-- PAR REPORT -->
+    <div id="rr-pane-par" style="display:none">
+      <div id="rr-par-body">
+        <div style="text-align:center;padding:60px 0;color:var(--muted)">
+          <div style="font-size:32px;margin-bottom:12px">📦</div>
+          <div style="font-size:14px;font-weight:600;margin-bottom:6px">No data yet</div>
+          <div style="font-size:12px">Hit "Check Square" to pull live on-hand counts</div>
+        </div>
       </div>
     </div>
   </div>
@@ -4371,7 +4402,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.37';
+const APP_VERSION      = '2.6.39';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -11816,6 +11847,7 @@ function openEditLineModal(chId, lineId) {
   if ([...varSel.options].some(o => o.value === line.variation)) varSel.value = line.variation;
   else { const opt = document.createElement('option'); opt.value = line.variation; opt.textContent = line.variation; varSel.appendChild(opt); varSel.value = line.variation; }
   document.getElementById('el-units').value = line.unitsEach;
+  document.getElementById('el-shelf-days').value = line.shelfDays || '';
   document.getElementById('el-notes').value = line.notes || '';
   // Populate recipe select with active recipes
   const recSel = document.getElementById('el-recipe-link');
@@ -11850,6 +11882,8 @@ function saveEditLine() {
   line.product = newProduct;
   line.variation = document.getElementById('el-variation').value;
   line.unitsEach = parseInt(document.getElementById('el-units').value, 10) || 1;
+  const sd = parseInt(document.getElementById('el-shelf-days').value, 10);
+  if (sd > 0) line.shelfDays = sd; else delete line.shelfDays;
   const notes = document.getElementById('el-notes').value.trim();
   if (notes) line.notes = notes; else delete line.notes;
   // Save recipe link: store on the line directly AND in the runtime map for backwards compat
@@ -32055,6 +32089,146 @@ function renderRestockPage() {
 // rrBakedAndDelivered kept as stub for any legacy references
 function rrBakedAndDelivered(id) { rrFulfill(id); }
 
+// ── Restock inner tab (Board / Par Report) ───────────────────
+let _rrInnerTab = 'board';
+function rrInnerTab(tab) {
+  _rrInnerTab = tab;
+  document.getElementById('rr-pane-board').style.display = tab === 'board' ? '' : 'none';
+  document.getElementById('rr-pane-par').style.display   = tab === 'par'   ? '' : 'none';
+  document.getElementById('rr-board-actions').style.display = tab === 'board' ? 'flex' : 'none';
+  document.getElementById('rr-par-actions').style.display   = tab === 'par'   ? 'flex' : 'none';
+  const active   = 'font-weight:700;color:var(--accent);border-bottom:2px solid var(--accent);margin-bottom:-2px;';
+  const inactive = 'font-weight:600;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-2px;';
+  document.getElementById('rr-tab-board').style.cssText += tab === 'board' ? active : inactive;
+  document.getElementById('rr-tab-par').style.cssText   += tab === 'par'   ? active : inactive;
+}
+
+// Products with shelfDays > 1 that have Square mappings — the carry-over restockable set
+const RR_PAR_PRODUCTS = [
+  { name:'CHOCOLATE CHIP COOKIE',          squareName:'CHOCOLATE CHIP COOKIE',         shelfDays:2, cat:'Cookie'   },
+  { name:'OATMEAL CRANBERRY',              squareName:'OATMEAL CRANBERRY',              shelfDays:2, cat:'Cookie'   },
+  { name:'RASPBERRY WHITE CHOCOLATE',      squareName:'RASPBERRY WHITE CHOCOLATE',      shelfDays:2, cat:'Cookie'   },
+  { name:'BACON CHEDDAR SCONE',            squareName:'BACON CHEDDAR SCONE',            shelfDays:2, cat:'Cookie'   },
+  { name:'CHOCOLATE CUPCAKE',              squareName:'CHOCOLATE CUPCAKE',              shelfDays:2, cat:'Cake'     },
+  { name:'VANILLA CUPCAKE',               squareName:'VANILLA CUPCAKE',               shelfDays:2, cat:'Cake'     },
+  { name:'LEMON CAKE',                    squareName:'LEMON CAKE',                    shelfDays:3, cat:'Cake'     },
+  { name:'COFFEE CAKE',                   squareName:'COFFEE CAKE',                   shelfDays:3, cat:'Cake'     },
+  { name:'CAKE POP CHOCOLATE',            squareName:'CAKE POP CHOCOLATE',            shelfDays:4, cat:'Cake'     },
+  { name:'CAKE POP FUNFETTI',             squareName:'CAKE POP FUNFETTI',             shelfDays:4, cat:'Cake'     },
+  { name:'CAKE POP LEMON',               squareName:'CAKE POP LEMON',               shelfDays:4, cat:'Cake'     },
+  { name:'CAKE POP RED VELVET',           squareName:'CAKE POP RED VELVET',           shelfDays:4, cat:'Cake'     },
+  { name:'FRENCH MACARON (VANILLA)',      squareName:'FRENCH MACARON (VANILLA)',      shelfDays:3, cat:'Macaron'  },
+  { name:'FRENCH MACARON (DOUBLE CHOCOLATE)', squareName:'FRENCH MACARON (DOUBLE CHOCOLATE)', shelfDays:3, cat:'Macaron' },
+  { name:'FUNFETTI MACARON',              squareName:'FUNFETTI MACARON',              shelfDays:3, cat:'Macaron'  },
+  { name:'BLUEBERRY CHEESECAKE MACARON',  squareName:'BLUEBERRY CHEESECAKE MACARON',  shelfDays:3, cat:'Macaron'  },
+  { name:'CREAMSICLE MACARON',            squareName:'CREAMSICLE MACARON',            shelfDays:3, cat:'Macaron'  },
+  { name:'SOURDOUGH',                     squareName:'SOURDOUGH',                     shelfDays:2, cat:'Bread'    },
+  { name:'OLIVE SOURDOUGH',               squareName:'OLIVE SOURDOUGH',               shelfDays:2, cat:'Bread'    },
+  { name:'CRANBERRY WALNUT SOURDOUGH',    squareName:'CRANBERRY WALNUT SOURDOUGH',    shelfDays:2, cat:'Bread'    },
+  { name:'SOURDOUGH BAGELS',              squareName:'SOURDOUGH BAGELS',              shelfDays:2, cat:'Bread'    },
+  { name:'SOURDOUGH EVERYTHING BAGELS',   squareName:'SOURDOUGH EVERYTHING BAGELS',   shelfDays:2, cat:'Bread'    },
+  { name:'BRIOCHE LOAF',                  squareName:'BRIOCHE LOAF',                  shelfDays:3, cat:'Bread'    },
+  { name:'BRIOCHE BUN PACKS',             squareName:'BRIOCHE BUN PACKS',             shelfDays:3, cat:'Bread'    },
+  { name:'BREAD PUDDING',                 squareName:'BREAD PUDDING',                 shelfDays:2, cat:'Pastry'   },
+];
+
+async function rrRunParReport() {
+  const btn = document.getElementById('rr-par-btn');
+  const body = document.getElementById('rr-par-body');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Checking…'; }
+  body.innerHTML = '<div style="text-align:center;padding:40px;color:var(--muted);font-size:13px">Pulling Square counts…</div>';
+  try {
+    const result = await secureCall('squareInventorySnapshot', {});
+    const counts = result.counts || {};
+    // Get today's par from channel
+    const ch = (channels || []).find(c => c.name && c.name.toLowerCase().includes('bella'));
+    const dayAbbr = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][new Date().getDay()];
+    const parMap = {};
+    if (ch) (ch.orderLines || []).forEach(l => {
+      if (l.product) parMap[l.product.toUpperCase()] = ((l.days || {})[dayAbbr] || 0) * (l.unitsEach || 1);
+    });
+
+    // Build rows — look up par by product name or any alias
+    // Build shelfDays map from channel order lines (overrides hardcoded values)
+    const channelShelfDays = {};
+    if (ch) (ch.orderLines || []).forEach(l => {
+      if (l.product && l.shelfDays) channelShelfDays[l.product.toUpperCase()] = l.shelfDays;
+    });
+
+    const rows = RR_PAR_PRODUCTS.map(p => {
+      const onHand = counts[p.squareName] ?? null;
+      let par = parMap[p.name.toUpperCase()] ?? null;
+      if (par === null) {
+        const key = Object.keys(parMap).find(k => k.includes(p.squareName) || p.squareName.includes(k));
+        if (key) par = parMap[key];
+      }
+      const need = (onHand !== null && par !== null) ? Math.max(0, par - onHand) : null;
+      const shelfDays = channelShelfDays[p.squareName] || channelShelfDays[p.name.toUpperCase()] || p.shelfDays;
+      return { ...p, onHand, par, need, shelfDays };
+    });
+
+    // Sort: needs attention first (need > 0), then by gap desc, then alphabetically
+    rows.sort((a, b) => {
+      const aUrgent = (a.need ?? 0) > 0 ? 1 : 0;
+      const bUrgent = (b.need ?? 0) > 0 ? 1 : 0;
+      if (bUrgent !== aUrgent) return bUrgent - aUrgent;
+      return (b.need ?? 0) - (a.need ?? 0) || a.name.localeCompare(b.name);
+    });
+
+    const ts = new Date(result.fetchedAt).toLocaleTimeString('en-US', { hour:'numeric', minute:'2-digit', hour12:true });
+    const fetchedEl = document.getElementById('rr-par-fetched');
+    if (fetchedEl) fetchedEl.textContent = `Last checked ${ts}`;
+
+    const needRows = rows.filter(r => (r.need ?? 0) > 0);
+    const okRows   = rows.filter(r => r.need !== null && r.need === 0);
+    const noParRows = rows.filter(r => r.need === null && r.onHand !== null);
+
+    function renderRow(r) {
+      const statusColor = r.need > 0 ? '#cc3333' : '#2a7d4f';
+      const bg = r.need > 0 ? 'rgba(204,51,51,0.04)' : '';
+      return `<tr style="background:${bg};border-bottom:1px solid var(--border)">
+        <td style="padding:10px 12px;font-weight:600;font-size:13px">${r.name}</td>
+        <td style="padding:10px 12px;font-size:12px;color:var(--muted)">${r.cat}</td>
+        <td style="padding:10px 12px;font-size:13px;text-align:center">${r.onHand !== null ? r.onHand : '—'}</td>
+        <td style="padding:10px 12px;font-size:13px;text-align:center">${r.par !== null ? r.par : '—'}</td>
+        <td style="padding:10px 12px;font-size:14px;font-weight:800;text-align:center;color:${statusColor}">${r.need > 0 ? '+' + r.need : r.need === 0 ? '✓' : '—'}</td>
+        <td style="padding:10px 12px;font-size:12px;color:var(--muted);text-align:center">${r.shelfDays}d</td>
+      </tr>`;
+    }
+
+    const tableHead = `<table style="width:100%;border-collapse:collapse">
+      <thead><tr style="border-bottom:2px solid var(--border)">
+        <th style="padding:8px 12px;text-align:left;font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--muted)">Product</th>
+        <th style="padding:8px 12px;text-align:left;font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--muted)">Cat</th>
+        <th style="padding:8px 12px;text-align:center;font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--muted)">On Hand</th>
+        <th style="padding:8px 12px;text-align:center;font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--muted)">Today's Par</th>
+        <th style="padding:8px 12px;text-align:center;font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--muted)">Need</th>
+        <th style="padding:8px 12px;text-align:center;font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--muted)">Shelf</th>
+      </thead><tbody>`;
+
+    let html = '';
+    if (needRows.length) {
+      html += `<div style="font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#cc3333;margin:0 0 8px">⚠ Needs Baking (${needRows.length})</div>`;
+      html += tableHead + needRows.map(renderRow).join('') + '</tbody></table>';
+    }
+    if (okRows.length) {
+      html += `<div style="font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#2a7d4f;margin:${needRows.length?'24px':0} 0 8px">✓ At or Above Par (${okRows.length})</div>`;
+      html += tableHead + okRows.map(renderRow).join('') + '</tbody></table>';
+    }
+    if (noParRows.length) {
+      html += `<div style="font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin:24px 0 8px">No Par Set (${noParRows.length})</div>`;
+      html += tableHead + noParRows.map(r => ({ ...r, need: null })).map(renderRow).join('') + '</tbody></table>';
+    }
+    if (!html) html = '<div style="color:var(--muted);padding:20px;font-size:13px">No Square inventory data returned.</div>';
+
+    body.innerHTML = html;
+  } catch(e) {
+    body.innerHTML = `<div style="color:#cc3333;padding:20px;font-size:13px">⚠ ${e.message || 'Failed to fetch Square counts'}</div>`;
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '↻ Check Square'; }
+  }
+}
+
 function rrDelete(id) {
   if (!authCanAccess('Manager')) return;
   if (!confirm('Remove this restock ticket?')) return;
@@ -34497,6 +34671,8 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.39': ['Shelf life field on channel order line editor — Channels tab product edit modal now has a "Shelf life (days)" field. Value saved as shelfDays on the order line. Par Report reads this value first (channel wins), falls back to hardcoded RR_PAR_PRODUCTS default. No field value = no override.'],
+  '2.6.38': ['Par Report tab in Restock — new squareInventorySnapshot Cloud Function pulls live on-hand counts from Square for all mapped products; Par Report tab shows three sections: Needs Baking (on-hand < par, sorted by gap), At or Above Par, and No Par Set. Par comes from today\'s Bella\'s channel order lines. Only carry-over items (shelfDays > 1) are shown. Tab switches between Board and Par Report with shared header actions. shelfDays currently hardcoded in RR_PAR_PRODUCTS.'],
   '2.6.37': ['Restock board delete and clear controls — managers can now × any individual ticket from any column (Requested, In Kitchen, Fulfilled). A ⋯ menu in the page header adds Clear Fulfilled (removes all fulfilled tickets) and Clear Entire Board (removes everything, with confirmation). × buttons are manager-only; bakery staff do not see them.'],
   '2.6.36': ['Restock sync overhaul + Square alias gaps — (1) onSnapshot guard for bk_restock_requests now merges remote ticket changes into pending local writes instead of dropping them; remote status wins for unchanged tickets, local status wins for tickets this device just changed, local-only tickets are preserved; this fixes phone→computer sync being one-way. (2) Added missing Square aliases: OATMEAL CRANBERRY COOKIE (singular), OATMEAL CRANBERRY WALNUT, BUTTER CROISSANTS, SOURDOUGH BAGEL, EVERYTHING BAGEL/BAGELS, PRETZEL/PRETZELS, GARLIC TWIST, LEMON CUPCAKE.'],
   '2.6.35': ['Restock catch-up poll — onSnapshot updates for bk_restock_requests can be silently dropped by the secureQueue guard when the local device has a pending write. The dropped update is never replayed, leaving the device stuck with stale data until another write triggers a new snapshot. Added a 10s Firestore getDoc poll inside rrInitSeenIds that bypasses the guard and applies any missed remote changes.'],
@@ -35483,6 +35659,13 @@ async function _loadFirebase() {
         </label>
         <label style="font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:4px;width:90px">Units each
           <input id="el-units" type="number" min="1" style="padding:7px 10px;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:6px;font-size:13px;font-family:'DM Mono',monospace">
+        </label>
+        <label style="font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:4px;width:90px" title="Days this item stays fresh on the shelf">Shelf life
+          <div style="display:flex;align-items:center;gap:4px">
+            <input id="el-shelf-days" type="number" min="1" max="14" placeholder="1"
+              style="padding:7px 10px;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:6px;font-size:13px;font-family:'DM Mono',monospace;width:54px">
+            <span style="font-size:11px;color:var(--muted)">days</span>
+          </div>
         </label>
       </div>
       <label style="font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:4px">Linked Recipe <span style="font-weight:400">(used for production planning)</span>
