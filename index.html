@@ -3934,6 +3934,13 @@ document.addEventListener('DOMContentLoaded', function() {
         <span id="rr-par-fetched" style="font-size:11px;color:var(--muted)"></span>
         <button onclick="rrRunParReport()" id="rr-par-btn" style="padding:10px 20px;background:var(--accent);color:#fff;border:none;border-radius:7px;font-size:13px;font-weight:700;cursor:pointer">↻ Check Square</button>
       </div>
+      <!-- Morning pull tab actions -->
+      <div id="rr-pull-actions" style="display:none;align-items:center;gap:8px;margin-left:auto">
+        <span id="rr-pull-status" style="font-size:11px;color:var(--muted)"></span>
+        <button onclick="rrPrintPullSheet()" style="padding:10px 16px;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:7px;font-size:13px;font-weight:600;cursor:pointer">🖨 Print Sheet</button>
+        <button onclick="rrPushPullToSquare()" id="rr-pull-push-btn" style="padding:10px 20px;background:#2a7d4f;color:#fff;border:none;border-radius:7px;font-size:13px;font-weight:700;cursor:pointer;display:none">☁ Push to Square</button>
+        <button onclick="rrGeneratePullSheet()" id="rr-pull-btn" style="padding:10px 20px;background:var(--accent);color:#fff;border:none;border-radius:7px;font-size:13px;font-weight:700;cursor:pointer">↻ Generate Pull Sheet</button>
+      </div>
     </div>
     <!-- Inner tab strip -->
     <div style="display:flex;border-bottom:2px solid var(--border);margin-bottom:20px;gap:0">
@@ -3943,6 +3950,9 @@ document.addEventListener('DOMContentLoaded', function() {
       <button id="rr-tab-par" onclick="rrInnerTab('par')"
         style="padding:9px 20px;border:none;background:none;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-2px;transition:all .15s">
         Par Report</button>
+      <button id="rr-tab-pull" onclick="rrInnerTab('pull')"
+        style="padding:9px 20px;border:none;background:none;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-2px;transition:all .15s">
+        Morning Pull</button>
     </div>
     <!-- BOARD -->
     <div id="rr-pane-board">
@@ -3974,8 +3984,36 @@ document.addEventListener('DOMContentLoaded', function() {
         </div>
       </div>
     </div>
+    <!-- MORNING PULL -->
+    <div id="rr-pane-pull" style="display:none">
+      <div id="rr-pull-body">
+        <div style="text-align:center;padding:60px 0;color:var(--muted)">
+          <div style="font-size:32px;margin-bottom:12px">🧺</div>
+          <div style="font-size:14px;font-weight:600;margin-bottom:6px">No pull sheet yet</div>
+          <div style="font-size:12px">Hit "Generate Pull Sheet" to read Square and build today's list</div>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
+
+<!-- PRINT PULL SHEET (hidden, rendered on demand) -->
+<div id="rr-print-area" style="display:none"></div>
+<style>
+@media print {
+  body > *:not(#rr-print-area) { display:none !important; }
+  #rr-print-area { display:block !important; font-family:Arial,sans-serif; padding:20px; }
+  #rr-print-area h2 { font-size:18px; margin:0 0 4px; }
+  #rr-print-area .print-meta { font-size:12px; color:#555; margin-bottom:16px; }
+  #rr-print-area table { width:100%; border-collapse:collapse; font-size:13px; }
+  #rr-print-area th { text-align:left; border-bottom:2px solid #000; padding:6px 8px; font-size:11px; text-transform:uppercase; letter-spacing:.5px; }
+  #rr-print-area td { border-bottom:1px solid #ccc; padding:10px 8px; vertical-align:middle; }
+  #rr-print-area .check-box { width:20px; height:20px; border:2px solid #000; display:inline-block; }
+  #rr-print-area .pull-qty { font-size:18px; font-weight:900; }
+  #rr-print-area .ok { color:#666; font-style:italic; }
+  #rr-print-area .sig-line { margin-top:32px; border-top:1px solid #000; width:220px; padding-top:4px; font-size:11px; color:#555; }
+}
+</style>
 
 <!-- ======== RECEIVE MODAL ======== -->
 <div id="sb-unmatched-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.65);align-items:center;justify-content:center" onclick="if(event.target===this)sbCloseUnmatchedModal()">
@@ -4402,7 +4440,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.39';
+const APP_VERSION      = '2.6.40';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -11849,6 +11887,15 @@ function openEditLineModal(chId, lineId) {
   document.getElementById('el-units').value = line.unitsEach;
   document.getElementById('el-shelf-days').value = line.shelfDays || '';
   document.getElementById('el-notes').value = line.notes || '';
+  // Freezer-managed fields
+  const fm = !!line.freezerManaged;
+  document.getElementById('el-freezer-managed').checked = fm;
+  document.getElementById('el-freezer-section').style.display = fm ? '' : 'none';
+  const dp = line.displayPar || {};
+  ['mon','tue','wed','thu','fri','sat','sun'].forEach(d => {
+    document.getElementById('el-dp-'+d).value = dp[d] ?? 0;
+  });
+  document.getElementById('el-min-freezer').value = line.minFreezerStock ?? '';
   // Populate recipe select with active recipes
   const recSel = document.getElementById('el-recipe-link');
   recSel.innerHTML = '<option value="">— unlinked —</option>';
@@ -11868,6 +11915,7 @@ function closeEditLineModal() {
   _editLineCtx = null;
 }
 function saveEditLine() {
+  try {
   if (!_editLineCtx) return;
   const ch = channels.find(c => c.id === _editLineCtx.chId);
   if (!ch) return;
@@ -11884,6 +11932,23 @@ function saveEditLine() {
   line.unitsEach = parseInt(document.getElementById('el-units').value, 10) || 1;
   const sd = parseInt(document.getElementById('el-shelf-days').value, 10);
   if (sd > 0) line.shelfDays = sd; else delete line.shelfDays;
+  // Freezer-managed
+  const isFreezer = document.getElementById('el-freezer-managed').checked;
+  if (isFreezer) {
+    line.freezerManaged = true;
+    const dp = {};
+    ['mon','tue','wed','thu','fri','sat','sun'].forEach(d => {
+      const v = parseInt(document.getElementById('el-dp-'+d).value, 10);
+      if (v > 0) dp[d] = v;
+    });
+    line.displayPar = dp;
+    const mf = parseInt(document.getElementById('el-min-freezer').value, 10);
+    if (mf > 0) line.minFreezerStock = mf; else delete line.minFreezerStock;
+  } else {
+    delete line.freezerManaged;
+    delete line.displayPar;
+    delete line.minFreezerStock;
+  }
   const notes = document.getElementById('el-notes').value.trim();
   if (notes) line.notes = notes; else delete line.notes;
   // Save recipe link: store on the line directly AND in the runtime map for backwards compat
@@ -11899,6 +11964,7 @@ function saveEditLine() {
   saveChannels();
   closeEditLineModal();
   renderChannelsPage();
+  } catch(e) { alert('Save error: ' + e.message); console.error('saveEditLine error', e); }
 }
 
 function wsDemandEditCell(cellEl, chId, lineId, day) {
@@ -32089,18 +32155,186 @@ function renderRestockPage() {
 // rrBakedAndDelivered kept as stub for any legacy references
 function rrBakedAndDelivered(id) { rrFulfill(id); }
 
-// ── Restock inner tab (Board / Par Report) ───────────────────
+// ── Restock inner tab (Board / Par Report / Morning Pull) ────
 let _rrInnerTab = 'board';
 function rrInnerTab(tab) {
   _rrInnerTab = tab;
   document.getElementById('rr-pane-board').style.display = tab === 'board' ? '' : 'none';
   document.getElementById('rr-pane-par').style.display   = tab === 'par'   ? '' : 'none';
+  document.getElementById('rr-pane-pull').style.display  = tab === 'pull'  ? '' : 'none';
   document.getElementById('rr-board-actions').style.display = tab === 'board' ? 'flex' : 'none';
   document.getElementById('rr-par-actions').style.display   = tab === 'par'   ? 'flex' : 'none';
+  document.getElementById('rr-pull-actions').style.display  = tab === 'pull'  ? 'flex' : 'none';
   const active   = 'font-weight:700;color:var(--accent);border-bottom:2px solid var(--accent);margin-bottom:-2px;';
   const inactive = 'font-weight:600;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-2px;';
   document.getElementById('rr-tab-board').style.cssText += tab === 'board' ? active : inactive;
   document.getElementById('rr-tab-par').style.cssText   += tab === 'par'   ? active : inactive;
+  document.getElementById('rr-tab-pull').style.cssText  += tab === 'pull'  ? active : inactive;
+}
+
+// ── Morning Pull Sheet ────────────────────────────────────────
+const DOW_KEYS = ['sun','mon','tue','wed','thu','fri','sat'];
+let _pullItems = []; // {product, squareName, displayPar, onHand, pullQty, pulled, minFreezerStock}
+
+function rrGetFreezerProducts() {
+  // Collect all freezer-managed order lines across all channels
+  const seen = new Set();
+  const result = [];
+  for (const ch of (channels || [])) {
+    for (const line of (ch.orderLines || [])) {
+      if (!line.freezerManaged || seen.has(line.product)) continue;
+      seen.add(line.product);
+      result.push(line);
+    }
+  }
+  return result;
+}
+
+async function rrGeneratePullSheet() {
+  const btn = document.getElementById('rr-pull-btn');
+  const body = document.getElementById('rr-pull-body');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Checking Square…'; }
+  body.innerHTML = '<div style="text-align:center;padding:40px;color:var(--muted);font-size:13px">Pulling Square counts…</div>';
+  try {
+    const result = await secureCall('squareInventorySnapshot', {});
+    const counts = result.counts || {};
+    const dowKey = DOW_KEYS[new Date().getDay()];
+    const freeLines = rrGetFreezerProducts();
+
+    _pullItems = freeLines.map(line => {
+      const squareName = line.product; // must match Square mapping key
+      const onHand = counts[squareName] ?? null;
+      const displayPar = (line.displayPar || {})[dowKey] ?? 0;
+      const pullQty = onHand !== null ? Math.max(0, displayPar - onHand) : displayPar;
+      return {
+        product: line.product,
+        squareName,
+        displayPar,
+        onHand,
+        pullQty,
+        pulled: false,
+        minFreezerStock: line.minFreezerStock ?? 20,
+      };
+    }).sort((a,b) => b.pullQty - a.pullQty || a.product.localeCompare(b.product));
+
+    const ts = new Date(result.fetchedAt).toLocaleTimeString('en-US', { hour:'numeric', minute:'2-digit', hour12:true });
+    const statusEl = document.getElementById('rr-pull-status');
+    if (statusEl) statusEl.textContent = `Checked Square at ${ts}`;
+
+    rrRenderPullCards();
+  } catch(e) {
+    body.innerHTML = `<div style="color:#cc3333;padding:20px;font-size:13px">⚠ ${e.message || 'Failed to fetch Square counts'}</div>`;
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '↻ Generate Pull Sheet'; }
+  }
+}
+
+function rrRenderPullCards() {
+  const body = document.getElementById('rr-pull-body');
+  const pushBtn = document.getElementById('rr-pull-push-btn');
+  const anyPulled = _pullItems.some(i => i.pulled && i.pullQty > 0);
+  if (pushBtn) pushBtn.style.display = anyPulled ? '' : 'none';
+
+  const needItems = _pullItems.filter(i => i.pullQty > 0);
+  const okItems   = _pullItems.filter(i => i.pullQty === 0);
+
+  function card(item) {
+    const bg    = item.pulled ? 'rgba(42,125,79,0.08)' : item.pullQty > 0 ? 'var(--card)' : 'var(--surface2)';
+    const badge = item.pulled
+      ? `<span style="background:#2a7d4f;color:#fff;font-size:10px;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:8px">✓ PULLED</span>`
+      : '';
+    const btn = item.pullQty > 0
+      ? `<button onclick="rrMarkPulled('${item.product}')"
+           style="padding:8px 18px;background:${item.pulled?'#ccc':'var(--accent)'};color:#fff;border:none;border-radius:7px;font-size:13px;font-weight:700;cursor:pointer;${item.pulled?'opacity:.5':''}"
+           ${item.pulled?'disabled':''}>✓ Pulled</button>`
+      : `<span style="font-size:12px;color:#2a7d4f;font-weight:700">✓ At par</span>`;
+
+    return `<div style="background:${bg};border:1px solid var(--border);border-radius:10px;padding:14px 16px;display:flex;align-items:center;gap:14px;transition:background .3s">
+      <div style="font-size:28px;font-weight:900;font-family:'DM Mono',monospace;color:${item.pullQty>0?'var(--accent)':'#2a7d4f'};min-width:40px;text-align:center">${item.pullQty > 0 ? item.pullQty : '—'}</div>
+      <div style="flex:1">
+        <div style="font-weight:700;font-size:14px">${item.product}${badge}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:2px">On hand: ${item.onHand ?? '?'} · Today's par: ${item.displayPar} · Pull: ${item.pullQty}</div>
+      </div>
+      ${btn}
+    </div>`;
+  }
+
+  let html = '';
+  if (needItems.length) {
+    html += `<div style="font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--accent);margin-bottom:10px">Pull Needed (${needItems.length})</div>`;
+    html += `<div style="display:flex;flex-direction:column;gap:8px;margin-bottom:24px">${needItems.map(card).join('')}</div>`;
+  }
+  if (okItems.length) {
+    html += `<div style="font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#2a7d4f;margin-bottom:10px">At Par — No Pull Needed (${okItems.length})</div>`;
+    html += `<div style="display:flex;flex-direction:column;gap:8px">${okItems.map(card).join('')}</div>`;
+  }
+  if (!html) html = '<div style="color:var(--muted);padding:20px;font-size:13px">No freezer-managed products found. Mark items as "Freezer-managed" in Channels → edit order line.</div>';
+
+  body.innerHTML = html;
+}
+
+function rrMarkPulled(product) {
+  const item = _pullItems.find(i => i.product === product);
+  if (!item) return;
+  item.pulled = true;
+  rrRenderPullCards();
+}
+
+async function rrPushPullToSquare() {
+  const btn = document.getElementById('rr-pull-push-btn');
+  const toPush = _pullItems.filter(i => i.pulled && i.pullQty > 0);
+  if (!toPush.length) return;
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Pushing…'; }
+  try {
+    const items = toPush.map(i => ({ productName: i.squareName, qty: i.displayPar }));
+    const result = await secureCall('squareSetInventory', { items });
+    const statusEl = document.getElementById('rr-pull-status');
+    if (statusEl) statusEl.textContent = `Pushed ${result.pushed} item${result.pushed !== 1 ? 's' : ''} to Square ✓`;
+    // Mark as fully pushed
+    toPush.forEach(i => { i.pushedToSquare = true; i.onHand = i.displayPar; i.pullQty = 0; });
+    rrRenderPullCards();
+    if (result.errors && result.errors.length) alert('Some items could not be pushed:\n' + result.errors.join('\n'));
+  } catch(e) {
+    alert('Push failed: ' + (e.message || e));
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '☁ Push to Square'; }
+  }
+}
+
+function rrPrintPullSheet() {
+  if (!_pullItems.length) { alert('Generate the pull sheet first.'); return; }
+  const dow = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][new Date().getDay()];
+  const dateStr = new Date().toLocaleDateString('en-US', { weekday:'long', month:'long', day:'numeric', year:'numeric' });
+
+  const rows = _pullItems.map(i => `
+    <tr>
+      <td><span class="check-box"></span></td>
+      <td>${i.product}</td>
+      <td style="text-align:center">${i.onHand ?? '—'}</td>
+      <td style="text-align:center">${i.displayPar}</td>
+      <td style="text-align:center" class="${i.pullQty > 0 ? '' : 'ok'}">
+        ${i.pullQty > 0 ? `<span class="pull-qty">${i.pullQty}</span>` : '✓ OK'}
+      </td>
+    </tr>`).join('');
+
+  document.getElementById('rr-print-area').innerHTML = `
+    <h2>🧺 Morning Pull Sheet — ${dow}</h2>
+    <div class="print-meta">${dateStr} · Bella's Bakeshop · Printed ${new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',hour12:true})}</div>
+    <table>
+      <thead><tr>
+        <th style="width:30px">✓</th>
+        <th>Product</th>
+        <th style="text-align:center">On Hand</th>
+        <th style="text-align:center">Par</th>
+        <th style="text-align:center">Pull Qty</th>
+      </tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <div style="margin-top:24px;font-size:11px;color:#555">Items with ✓ OK are already at or above today's par — no pull needed.</div>
+    <div class="sig-line">Baker signature</div>
+    <div class="sig-line" style="margin-top:16px">Time completed</div>`;
+
+  window.print();
 }
 
 // Products with shelfDays > 1 that have Square mappings — the carry-over restockable set
@@ -34671,6 +34905,7 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.40': ['Morning Pull Sheet — Restock tab gains a third inner tab "Morning Pull". Channels order line editor gets a Freezer-managed checkbox with display par by DOW (Mon–Sun) and min freezer stock. Generate Pull Sheet reads Square via squareInventorySnapshot, computes pull = displayPar(today) − onHand per freezer-managed product, renders cards with pull qty. Baker taps ✓ Pulled per card. Push to Square fires squareSetInventory (new Cloud Function using PHYSICAL_COUNT to set absolute qty). Print Sheet generates a paper-friendly pull list with checkboxes, on-hand, par, pull qty, and baker signature lines. Print CSS hides all app UI.'],
   '2.6.39': ['Shelf life field on channel order line editor — Channels tab product edit modal now has a "Shelf life (days)" field. Value saved as shelfDays on the order line. Par Report reads this value first (channel wins), falls back to hardcoded RR_PAR_PRODUCTS default. No field value = no override.'],
   '2.6.38': ['Par Report tab in Restock — new squareInventorySnapshot Cloud Function pulls live on-hand counts from Square for all mapped products; Par Report tab shows three sections: Needs Baking (on-hand < par, sorted by gap), At or Above Par, and No Par Set. Par comes from today\'s Bella\'s channel order lines. Only carry-over items (shelfDays > 1) are shown. Tab switches between Board and Par Report with shared header actions. shelfDays currently hardcoded in RR_PAR_PRODUCTS.'],
   '2.6.37': ['Restock board delete and clear controls — managers can now × any individual ticket from any column (Requested, In Kitchen, Fulfilled). A ⋯ menu in the page header adds Clear Fulfilled (removes all fulfilled tickets) and Clear Entire Board (removes everything, with confirmation). × buttons are manager-only; bakery staff do not see them.'],
@@ -35676,6 +35911,30 @@ async function _loadFirebase() {
       <label style="font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:4px">Notes <span style="font-weight:400">(shown under product name)</span>
         <input id="el-notes" type="text" placeholder="e.g. allergen note, packaging detail…" style="padding:7px 10px;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:6px;font-size:13px">
       </label>
+      <!-- Freezer-managed section -->
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;font-weight:600;color:var(--text);padding:10px 12px;background:var(--surface2);border-radius:8px;border:1px solid var(--border)">
+        <input type="checkbox" id="el-freezer-managed" onchange="document.getElementById('el-freezer-section').style.display=this.checked?'':'none'" style="width:16px;height:16px;cursor:pointer">
+        Freezer-managed item <span style="font-weight:400;font-size:11px;color:var(--muted)">(macarons, cake pops — pulled from freezer daily)</span>
+      </label>
+      <div id="el-freezer-section" style="display:none;border:1px solid var(--border);border-radius:8px;padding:12px;background:rgba(58,31,114,0.04)">
+        <div style="font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin-bottom:10px">Display Par by Day <span style="font-weight:400;text-transform:none;letter-spacing:0">(how many to pull from freezer each morning)</span></div>
+        <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px">
+          <label style="display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;color:var(--muted);font-weight:600">Mon<input id="el-dp-mon" type="number" min="0" value="0" style="width:100%;padding:5px 4px;text-align:center;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:5px;font-size:13px;font-family:'DM Mono',monospace"></label>
+          <label style="display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;color:var(--muted);font-weight:600">Tue<input id="el-dp-tue" type="number" min="0" value="0" style="width:100%;padding:5px 4px;text-align:center;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:5px;font-size:13px;font-family:'DM Mono',monospace"></label>
+          <label style="display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;color:var(--muted);font-weight:600">Wed<input id="el-dp-wed" type="number" min="0" value="0" style="width:100%;padding:5px 4px;text-align:center;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:5px;font-size:13px;font-family:'DM Mono',monospace"></label>
+          <label style="display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;color:var(--muted);font-weight:600">Thu<input id="el-dp-thu" type="number" min="0" value="0" style="width:100%;padding:5px 4px;text-align:center;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:5px;font-size:13px;font-family:'DM Mono',monospace"></label>
+          <label style="display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;color:var(--muted);font-weight:600">Fri<input id="el-dp-fri" type="number" min="0" value="0" style="width:100%;padding:5px 4px;text-align:center;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:5px;font-size:13px;font-family:'DM Mono',monospace"></label>
+          <label style="display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;color:var(--muted);font-weight:600">Sat<input id="el-dp-sat" type="number" min="0" value="0" style="width:100%;padding:5px 4px;text-align:center;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:5px;font-size:13px;font-family:'DM Mono',monospace"></label>
+          <label style="display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;color:var(--muted);font-weight:600">Sun<input id="el-dp-sun" type="number" min="0" value="0" style="width:100%;padding:5px 4px;text-align:center;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:5px;font-size:13px;font-family:'DM Mono',monospace"></label>
+        </div>
+        <div style="margin-top:10px;display:flex;align-items:center;gap:8px">
+          <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;white-space:nowrap">Min freezer stock:
+            <input id="el-min-freezer" type="number" min="0" placeholder="20"
+              style="width:60px;padding:5px 8px;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:5px;font-size:13px;font-family:'DM Mono',monospace">
+          </label>
+          <span style="font-size:11px;color:var(--muted)">— triggers "Make It" alert when freezer drops below this</span>
+        </div>
+      </div>
     </div>
     <div style="display:flex;gap:10px;margin-top:18px;justify-content:flex-end">
       <button onclick="closeEditLineModal()" class="btn btn-secondary btn-sm">Cancel</button>
