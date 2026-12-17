@@ -3914,6 +3914,16 @@ document.addEventListener('DOMContentLoaded', function() {
         <div style="font-size:12px;color:var(--muted);margin-top:2px">FOH requests · Kitchen fulfills · Square updates automatically</div>
       </div>
       <button onclick="rrShowRequestModal()" style="margin-left:auto;padding:10px 20px;background:var(--accent);color:#fff;border:none;border-radius:7px;font-size:14px;font-weight:700;cursor:pointer">+ New Request</button>
+      <div style="position:relative;display:inline-block" id="rr-clear-wrap">
+        <button onclick="document.getElementById('rr-clear-menu').style.display=document.getElementById('rr-clear-menu').style.display==='block'?'none':'block'"
+          style="padding:10px 14px;background:var(--surface2);border:1px solid var(--border);border-radius:7px;font-size:13px;font-weight:600;cursor:pointer;color:var(--muted)">⋯</button>
+        <div id="rr-clear-menu" style="display:none;position:absolute;right:0;top:calc(100% + 4px);background:var(--surface);border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.2);z-index:900;min-width:170px;overflow:hidden">
+          <button onclick="rrClearFulfilled();document.getElementById('rr-clear-menu').style.display='none'"
+            style="display:block;width:100%;padding:11px 16px;text-align:left;border:none;background:none;font-size:13px;cursor:pointer;color:var(--text)">Clear Fulfilled</button>
+          <button onclick="rrClearAll();document.getElementById('rr-clear-menu').style.display='none'"
+            style="display:block;width:100%;padding:11px 16px;text-align:left;border:none;background:none;font-size:13px;cursor:pointer;color:#cc3333;border-top:1px solid var(--border)">Clear Entire Board</button>
+        </div>
+      </div>
       <button onclick="forceSaveKeys(['bk_restock_requests'])" style="padding:10px 16px;background:#2a7d4f;color:#fff;border:none;border-radius:7px;font-size:13px;font-weight:700;cursor:pointer">☁ Save</button>
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;align-items:start">
@@ -4361,7 +4371,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.35';
+const APP_VERSION      = '2.6.37';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -27512,8 +27522,31 @@ function pageSaveBtn(keys) { return '<button onclick="fbFlushNow()">☁ Save / r
 function fbUploadLocalData() { alert('Bulk upload is disabled to protect other devices. Use the reviewed migration procedure in ROLLOUT.md.'); }
 function fbSetupListeners(db) {
   FB_SYNC_KEYS.forEach(key => secureStops.push(db.collection('bakery_data').doc(key).onSnapshot(snap => {
-    if (!secureReady || secureQueue[key]) return;
+    if (!secureReady) return;
     const value = snap.data()?.value ?? null;
+    if (secureQueue[key]) {
+      // For restock requests: merge remote ticket changes into our pending local write
+      // rather than dropping the update — prevents missed status changes across devices
+      if (key === RR_KEY && value && value !== secureBases[key]) {
+        try {
+          const remote = JSON.parse(value);
+          const pending = JSON.parse(secureQueue[key].value);
+          const remoteById = Object.fromEntries(remote.map(t => [t.id, t]));
+          const pendingById = Object.fromEntries(pending.map(t => [t.id, t]));
+          // Remote wins for unchanged tickets; local wins for tickets we just changed
+          const merged = remote.map(t => (pendingById[t.id]?.status !== t.status ? (pendingById[t.id] || t) : t));
+          // Keep local-only tickets (new submissions not yet in Firebase)
+          pending.forEach(t => { if (!remoteById[t.id]) merged.unshift(t); });
+          const mergedStr = JSON.stringify(merged);
+          secureBases[key] = value;
+          secureQueue[key].base = value;
+          secureQueue[key].value = mergedStr;
+          _ls.set(key, mergedStr);
+          secureRefresh(key);
+        } catch(e) {}
+      }
+      return;
+    }
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) { secureHeld[key] = value; return; }
     if (value !== secureBases[key]) secureApply(key, value);
   }, () => { fbSetSyncStatus('error'); })));
@@ -31949,8 +31982,9 @@ function renderRestockPage() {
       pendingEl.innerHTML = `<div style="font-size:13px;color:var(--muted);padding:16px 0;text-align:center">No pending requests</div>`;
     } else {
       pendingEl.innerHTML = pending.map(t => `
-        <div style="${cardBase}border-left:4px solid #c87a00">
-          <div style="font-size:17px;font-weight:800;margin-bottom:4px">${t.product}</div>
+        <div style="${cardBase}border-left:4px solid #c87a00;position:relative">
+          ${authCanAccess('Manager') ? `<button onclick="rrDelete('${t.id}')" title="Delete" style="position:absolute;top:10px;right:10px;background:none;border:none;cursor:pointer;font-size:16px;color:var(--muted);line-height:1;padding:2px 4px" onmouseover="this.style.color='#cc3333'" onmouseout="this.style.color='var(--muted)'">×</button>` : ''}
+          <div style="font-size:17px;font-weight:800;margin-bottom:4px;padding-right:24px">${t.product}</div>
           <div style="font-size:13px;color:var(--muted);margin-bottom:12px">
             Need: <strong style="color:var(--text)">${t.qty}</strong>
             ${t.par ? ` &nbsp;·&nbsp; Par: <strong style="color:var(--text)">${t.par}</strong>` : ''}
@@ -31974,8 +32008,9 @@ function renderRestockPage() {
       kitchenEl.innerHTML = `<div style="font-size:13px;color:var(--muted);padding:16px 0;text-align:center">Nothing baking right now</div>`;
     } else {
       kitchenEl.innerHTML = inKitchen.map(t => `
-        <div style="${cardBase}border-left:4px solid #3a1f72">
-          <div style="font-size:17px;font-weight:800;margin-bottom:4px">${t.product}</div>
+        <div style="${cardBase}border-left:4px solid #3a1f72;position:relative">
+          ${authCanAccess('Manager') ? `<button onclick="rrDelete('${t.id}')" title="Delete" style="position:absolute;top:10px;right:10px;background:none;border:none;cursor:pointer;font-size:16px;color:var(--muted);line-height:1;padding:2px 4px" onmouseover="this.style.color='#cc3333'" onmouseout="this.style.color='var(--muted)'">×</button>` : ''}
+          <div style="font-size:17px;font-weight:800;margin-bottom:4px;padding-right:24px">${t.product}</div>
           <div style="font-size:13px;color:var(--muted);margin-bottom:14px">
             Requested: <strong style="color:var(--text)">${t.qty}</strong>
             ${t.par ? ` &nbsp;·&nbsp; Par: <strong style="color:var(--text)">${t.par}</strong>` : ''}
@@ -32000,8 +32035,9 @@ function renderRestockPage() {
       doneEl.innerHTML = `<div style="font-size:13px;color:var(--muted);padding:16px 0;text-align:center">None yet today</div>`;
     } else {
       doneEl.innerHTML = fulfilled.map(t => `
-        <div style="${cardBase}border-left:4px solid #2a7d4f;opacity:0.85">
-          <div style="font-size:15px;font-weight:700;margin-bottom:4px;color:#2a7d4f">✓ ${t.product}</div>
+        <div style="${cardBase}border-left:4px solid #2a7d4f;opacity:0.85;position:relative">
+          ${authCanAccess('Manager') ? `<button onclick="rrDelete('${t.id}')" title="Delete" style="position:absolute;top:10px;right:10px;background:none;border:none;cursor:pointer;font-size:16px;color:var(--muted);line-height:1;padding:2px 4px" onmouseover="this.style.color='#cc3333'" onmouseout="this.style.color='var(--muted)'">×</button>` : ''}
+          <div style="font-size:15px;font-weight:700;margin-bottom:4px;color:#2a7d4f;padding-right:24px">✓ ${t.product}</div>
           <div style="font-size:12px;color:var(--muted)">
             ${t.deliveredQty || t.qty} delivered
             ${t.squarePushed ? ' &nbsp;·&nbsp; <span style="color:#2a7d4f;font-weight:700">Square ✓</span>' : t.squareError ? '' : ' &nbsp;·&nbsp; <span style="color:var(--muted)">Square pending…</span>'}
@@ -32018,6 +32054,33 @@ function renderRestockPage() {
 
 // rrBakedAndDelivered kept as stub for any legacy references
 function rrBakedAndDelivered(id) { rrFulfill(id); }
+
+function rrDelete(id) {
+  if (!authCanAccess('Manager')) return;
+  if (!confirm('Remove this restock ticket?')) return;
+  rrSave(rrLoad().filter(t => t.id !== id));
+  renderRestockPage();
+}
+
+function rrClearFulfilled() {
+  if (!authCanAccess('Manager')) return;
+  rrSave(rrLoad().filter(t => t.status !== 'fulfilled'));
+  renderRestockPage();
+}
+
+function rrClearAll() {
+  if (!authCanAccess('Manager')) return;
+  if (!confirm('Clear the entire restock board? This cannot be undone.')) return;
+  rrSave([]);
+  renderRestockPage();
+}
+
+// Close the ⋯ menu when clicking outside
+document.addEventListener('click', e => {
+  const wrap = document.getElementById('rr-clear-wrap');
+  const menu = document.getElementById('rr-clear-menu');
+  if (menu && wrap && !wrap.contains(e.target)) menu.style.display = 'none';
+});
 
 // ── Restock alert system ──────────────────────────────────────
 // IDs this device has already seen — prevents alerting for stale tickets on login
@@ -34434,6 +34497,8 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.37': ['Restock board delete and clear controls — managers can now × any individual ticket from any column (Requested, In Kitchen, Fulfilled). A ⋯ menu in the page header adds Clear Fulfilled (removes all fulfilled tickets) and Clear Entire Board (removes everything, with confirmation). × buttons are manager-only; bakery staff do not see them.'],
+  '2.6.36': ['Restock sync overhaul + Square alias gaps — (1) onSnapshot guard for bk_restock_requests now merges remote ticket changes into pending local writes instead of dropping them; remote status wins for unchanged tickets, local status wins for tickets this device just changed, local-only tickets are preserved; this fixes phone→computer sync being one-way. (2) Added missing Square aliases: OATMEAL CRANBERRY COOKIE (singular), OATMEAL CRANBERRY WALNUT, BUTTER CROISSANTS, SOURDOUGH BAGEL, EVERYTHING BAGEL/BAGELS, PRETZEL/PRETZELS, GARLIC TWIST, LEMON CUPCAKE.'],
   '2.6.35': ['Restock catch-up poll — onSnapshot updates for bk_restock_requests can be silently dropped by the secureQueue guard when the local device has a pending write. The dropped update is never replayed, leaving the device stuck with stale data until another write triggers a new snapshot. Added a 10s Firestore getDoc poll inside rrInitSeenIds that bypasses the guard and applies any missed remote changes.'],
   '2.6.34': ['Faster cross-device sync — reduced secureFlush retry interval from 15s to 3s, and added window online event listener to flush immediately when network connectivity is restored. Fixes up-to-1-minute delay when a restock status change on one device was not reflected on another.'],
   '2.6.33': ['Recipe modal action buttons moved to header — Send to Production Timer, Print, Duplicate, Archive, and Done were in a bottom footer that appeared to float outside the modal card on wider screens. All actions are now in the header row alongside the recipe name, always visible and clearly inside the modal. Timer label shortened to "⏱ Timer"; Print/Duplicate/Archive shown as compact icon buttons with tooltips; Done amber button and ✕ close remain. Footer removed entirely.'],
