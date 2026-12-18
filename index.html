@@ -1139,14 +1139,14 @@ document.addEventListener('DOMContentLoaded', function() {
   <button class="nav-btn" data-min-role="Owner" onclick="showPage('recipes')">Recipes</button>
   <button class="nav-btn" data-min-role="Owner" onclick="showPage('pricelib')">Supply<span id="sb-nav-badge" style="display:none;margin-left:5px;background:#991b1b;color:#fff;border-radius:10px;padding:1px 6px;font-size:10px;font-weight:700;vertical-align:middle"></span></button>
   <button class="nav-btn" data-min-role="Owner" onclick="showPage('leadership')">Standards</button>
-  <button class="nav-btn" data-min-role="Owner" onclick="showPage('board')">Today's Board</button>
   <button class="nav-btn" onclick="showPage('restock')">Restock<span id="rr-nav-badge" style="display:none;margin-left:5px;background:#cc4444;color:#fff;border-radius:10px;padding:1px 6px;font-size:10px;font-weight:700;vertical-align:middle"></span></button>
+  <button class="nav-btn" onclick="showPage('invhub')">Inventory</button>
   <!-- All staff tabs -->
   <button class="nav-btn" onclick="showPage('doughtimer')">Production Timer</button>
   <button class="nav-btn" onclick="showPage('weekplan')">Production Board</button>
   <button class="nav-btn" onclick="showPage('timeline')">Schedule</button>
   <button class="nav-btn" onclick="showPage('dailyplan')">Daily Plan</button>
-  <button class="nav-btn" onclick="showPage('freezer')">Inventory</button>
+  <button class="nav-btn" onclick="showPage('freezer')">Freezer Stock</button>
 
   <button class="nav-btn" onclick="showPage('staffboard')">Hub</button>
   <button class="nav-btn" onclick="showPage('doughplan')">Dough Plan</button>
@@ -3929,30 +3929,6 @@ document.addEventListener('DOMContentLoaded', function() {
         </div>
         <button onclick="forceSaveKeys(['bk_restock_requests'])" style="padding:10px 16px;background:#2a7d4f;color:#fff;border:none;border-radius:7px;font-size:13px;font-weight:700;cursor:pointer">☁ Save</button>
       </div>
-      <!-- Par report tab actions -->
-      <div id="rr-par-actions" style="display:none;align-items:center;gap:8px;margin-left:auto">
-        <span id="rr-par-fetched" style="font-size:11px;color:var(--muted)"></span>
-        <button onclick="rrRunParReport()" id="rr-par-btn" style="padding:10px 20px;background:var(--accent);color:#fff;border:none;border-radius:7px;font-size:13px;font-weight:700;cursor:pointer">↻ Check Square</button>
-      </div>
-      <!-- Morning pull tab actions -->
-      <div id="rr-pull-actions" style="display:none;align-items:center;gap:8px;margin-left:auto">
-        <span id="rr-pull-status" style="font-size:11px;color:var(--muted)"></span>
-        <button onclick="rrPrintPullSheet()" style="padding:10px 16px;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:7px;font-size:13px;font-weight:600;cursor:pointer">🖨 Print Sheet</button>
-        <button onclick="rrPushPullToSquare()" id="rr-pull-push-btn" style="padding:10px 20px;background:#2a7d4f;color:#fff;border:none;border-radius:7px;font-size:13px;font-weight:700;cursor:pointer;display:none">☁ Push to Square</button>
-        <button onclick="rrGeneratePullSheet()" id="rr-pull-btn" style="padding:10px 20px;background:var(--accent);color:#fff;border:none;border-radius:7px;font-size:13px;font-weight:700;cursor:pointer">↻ Generate Pull Sheet</button>
-      </div>
-    </div>
-    <!-- Inner tab strip -->
-    <div style="display:flex;border-bottom:2px solid var(--border);margin-bottom:20px;gap:0">
-      <button id="rr-tab-board" onclick="rrInnerTab('board')"
-        style="padding:9px 20px;border:none;background:none;cursor:pointer;font-size:13px;font-weight:700;color:var(--accent);border-bottom:2px solid var(--accent);margin-bottom:-2px;transition:all .15s">
-        Board</button>
-      <button id="rr-tab-par" onclick="rrInnerTab('par')"
-        style="padding:9px 20px;border:none;background:none;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-2px;transition:all .15s">
-        Par Report</button>
-      <button id="rr-tab-pull" onclick="rrInnerTab('pull')"
-        style="padding:9px 20px;border:none;background:none;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-2px;transition:all .15s">
-        Morning Pull</button>
     </div>
     <!-- BOARD -->
     <div id="rr-pane-board">
@@ -3974,8 +3950,47 @@ document.addEventListener('DOMContentLoaded', function() {
         </div>
       </div>
     </div>
-    <!-- PAR REPORT -->
-    <div id="rr-pane-par" style="display:none">
+  </div>
+</div>
+
+<!-- ======== INVENTORY HUB PAGE ======== -->
+<div id="page-invhub" class="page">
+  <div style="max-width:1200px;margin:0 auto;padding:20px 16px">
+    <!-- Header -->
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap">
+      <div>
+        <h2 style="margin:0;font-size:20px">📦 Inventory</h2>
+        <div style="font-size:12px;color:var(--muted);margin-top:2px">Par · Morning Pull · Internal Use</div>
+      </div>
+      <!-- Par report actions -->
+      <div id="rr-par-actions" style="display:flex;align-items:center;gap:8px;margin-left:auto">
+        <span id="rr-par-fetched" style="font-size:11px;color:var(--muted)"></span>
+        <button onclick="rrRunParReport()" id="rr-par-btn" style="padding:10px 20px;background:var(--accent);color:#fff;border:none;border-radius:7px;font-size:13px;font-weight:700;cursor:pointer">↻ Check Square</button>
+      </div>
+      <!-- Morning pull actions -->
+      <div id="rr-pull-actions" style="display:none;align-items:center;gap:8px;margin-left:auto">
+        <span id="rr-pull-status" style="font-size:11px;color:var(--muted)"></span>
+        <button onclick="rrPrintPullSheet()" style="padding:10px 16px;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:7px;font-size:13px;font-weight:600;cursor:pointer">🖨 Print Sheet</button>
+        <button onclick="rrPushPullToSquare()" id="rr-pull-push-btn" style="padding:10px 20px;background:#2a7d4f;color:#fff;border:none;border-radius:7px;font-size:13px;font-weight:700;cursor:pointer;display:none">☁ Push to Square</button>
+        <button onclick="rrGeneratePullSheet()" id="rr-pull-btn" style="padding:10px 20px;background:var(--accent);color:#fff;border:none;border-radius:7px;font-size:13px;font-weight:700;cursor:pointer">↻ Generate Pull Sheet</button>
+      </div>
+      <!-- Consumption log actions (none needed — form is inline) -->
+      <div id="inv-consume-actions" style="display:none;align-items:center;gap:8px;margin-left:auto"></div>
+    </div>
+    <!-- Inner tab strip -->
+    <div style="display:flex;border-bottom:2px solid var(--border);margin-bottom:20px;gap:0">
+      <button id="inv-tab-par" onclick="invInnerTab('par')"
+        style="padding:9px 20px;border:none;background:none;cursor:pointer;font-size:13px;font-weight:700;color:var(--accent);border-bottom:2px solid var(--accent);margin-bottom:-2px;transition:all .15s">
+        Par Report</button>
+      <button id="inv-tab-pull" onclick="invInnerTab('pull')"
+        style="padding:9px 20px;border:none;background:none;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-2px;transition:all .15s">
+        Morning Pull</button>
+      <button id="inv-tab-consume" onclick="invInnerTab('consume')"
+        style="padding:9px 20px;border:none;background:none;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-2px;transition:all .15s">
+        Consumption Log</button>
+    </div>
+    <!-- PAR REPORT pane -->
+    <div id="rr-pane-par">
       <div id="rr-par-body">
         <div style="text-align:center;padding:60px 0;color:var(--muted)">
           <div style="font-size:32px;margin-bottom:12px">📦</div>
@@ -3984,13 +3999,45 @@ document.addEventListener('DOMContentLoaded', function() {
         </div>
       </div>
     </div>
-    <!-- MORNING PULL -->
+    <!-- MORNING PULL pane -->
     <div id="rr-pane-pull" style="display:none">
       <div id="rr-pull-body">
         <div style="text-align:center;padding:60px 0;color:var(--muted)">
           <div style="font-size:32px;margin-bottom:12px">🧺</div>
           <div style="font-size:14px;font-weight:600;margin-bottom:6px">No pull sheet yet</div>
           <div style="font-size:12px">Hit "Generate Pull Sheet" to read Square and build today's list</div>
+        </div>
+      </div>
+    </div>
+    <!-- CONSUMPTION LOG pane -->
+    <div id="inv-pane-consume" style="display:none">
+      <div style="max-width:520px">
+        <h3 style="margin:0 0 16px;font-size:16px;font-weight:700">Internal Use Logger</h3>
+        <div style="background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:24px">
+          <div style="margin-bottom:14px">
+            <label style="display:block;font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.5px;text-transform:uppercase;margin-bottom:6px">Product</label>
+            <select id="inv-consume-product" style="width:100%;padding:10px 12px;border:1.5px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font-size:14px">
+              <option value="">— pick a product —</option>
+            </select>
+          </div>
+          <div style="margin-bottom:16px">
+            <label style="display:block;font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.5px;text-transform:uppercase;margin-bottom:8px">Quantity Used</label>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <button onclick="invConsumeQuick(1)" style="padding:10px 20px;background:var(--surface2);border:1.5px solid var(--border);border-radius:8px;font-size:16px;font-weight:700;cursor:pointer;min-width:52px">1</button>
+              <button onclick="invConsumeQuick(2)" style="padding:10px 20px;background:var(--surface2);border:1.5px solid var(--border);border-radius:8px;font-size:16px;font-weight:700;cursor:pointer;min-width:52px">2</button>
+              <button onclick="invConsumeQuick(3)" style="padding:10px 20px;background:var(--surface2);border:1.5px solid var(--border);border-radius:8px;font-size:16px;font-weight:700;cursor:pointer;min-width:52px">3</button>
+              <span style="font-size:12px;color:var(--muted)">or</span>
+              <input id="inv-consume-qty" type="number" min="1" max="99" placeholder="qty" style="width:68px;padding:10px 10px;border:1.5px solid var(--border);border-radius:8px;font-size:14px;background:var(--surface);color:var(--text);text-align:center">
+              <button onclick="invConsumeCustom()" style="padding:10px 18px;background:var(--accent);color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer">Log &amp; Deduct</button>
+            </div>
+          </div>
+          <div id="inv-consume-feedback" style="font-size:12px;min-height:18px;color:var(--muted)"></div>
+        </div>
+        <div>
+          <div style="font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin-bottom:12px">Today's Deductions</div>
+          <div id="inv-consume-log" style="display:flex;flex-direction:column;gap:8px">
+            <div style="text-align:center;padding:24px;color:var(--muted);font-size:13px">No deductions logged yet today</div>
+          </div>
         </div>
       </div>
     </div>
@@ -4440,7 +4487,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.41';
+const APP_VERSION      = '2.6.42';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -5359,6 +5406,7 @@ function showPageDirect(page) {
   if (page === 'timeline') { tlInitRangeSelectors(); renderTimeline(); }
   if (page === 'eod') renderEodPage();
   if (page === 'freezer') renderFreezerPage();
+  if (page === 'invhub') renderInvHubPage();
   if (page === 'station') renderStation();
   if (page === 'yield') renderYieldPage();
   if (page === 'opening') renderOpeningPage();
@@ -5399,6 +5447,7 @@ function showPage(page) {
   if (page === 'timeline') { tlInitRangeSelectors(); renderTimeline(); }
   if (page === 'eod') renderEodPage();
   if (page === 'freezer') renderFreezerPage();
+  if (page === 'invhub') renderInvHubPage();
   if (page === 'yield') renderYieldPage();
   if (page === 'opening') renderOpeningPage();
   if (page === 'pricelib') { renderSupplyBoard(); setTimeout(renderSupplyBoard, 800); }
@@ -32177,22 +32226,140 @@ function renderRestockPage() {
 // rrBakedAndDelivered kept as stub for any legacy references
 function rrBakedAndDelivered(id) { rrFulfill(id); }
 
-// ── Restock inner tab (Board / Par Report / Morning Pull) ────
-let _rrInnerTab = 'board';
-function rrInnerTab(tab) {
-  _rrInnerTab = tab;
-  document.getElementById('rr-pane-board').style.display = tab === 'board' ? '' : 'none';
-  document.getElementById('rr-pane-par').style.display   = tab === 'par'   ? '' : 'none';
-  document.getElementById('rr-pane-pull').style.display  = tab === 'pull'  ? '' : 'none';
-  document.getElementById('rr-board-actions').style.display = tab === 'board' ? 'flex' : 'none';
-  document.getElementById('rr-par-actions').style.display   = tab === 'par'   ? 'flex' : 'none';
-  document.getElementById('rr-pull-actions').style.display  = tab === 'pull'  ? 'flex' : 'none';
-  const active   = 'font-weight:700;color:var(--accent);border-bottom:2px solid var(--accent);margin-bottom:-2px;';
-  const inactive = 'font-weight:600;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-2px;';
-  document.getElementById('rr-tab-board').style.cssText += tab === 'board' ? active : inactive;
-  document.getElementById('rr-tab-par').style.cssText   += tab === 'par'   ? active : inactive;
-  document.getElementById('rr-tab-pull').style.cssText  += tab === 'pull'  ? active : inactive;
+// ── Inventory Hub page ────────────────────────────────────────
+let _invInnerTab = 'par';
+
+function renderInvHubPage() {
+  invInnerTab(_invInnerTab);
+  invConsumePopulateDropdown();
+  invConsumeRenderLog();
 }
+
+function invInnerTab(tab) {
+  _invInnerTab = tab;
+  ['par','pull','consume'].forEach(t => {
+    const pane = document.getElementById(t === 'par' ? 'rr-pane-par' : t === 'pull' ? 'rr-pane-pull' : 'inv-pane-consume');
+    const btn  = document.getElementById('inv-tab-' + t);
+    if (pane) pane.style.display = t === tab ? '' : 'none';
+    if (btn) {
+      btn.style.color            = t === tab ? 'var(--accent)' : 'var(--muted)';
+      btn.style.fontWeight       = t === tab ? '700' : '600';
+      btn.style.borderBottomColor = t === tab ? 'var(--accent)' : 'transparent';
+    }
+  });
+  const parAct  = document.getElementById('rr-par-actions');
+  const pullAct = document.getElementById('rr-pull-actions');
+  if (parAct)  parAct.style.display  = tab === 'par'  ? 'flex' : 'none';
+  if (pullAct) pullAct.style.display = tab === 'pull' ? 'flex' : 'none';
+}
+
+// ── Consumption Log ───────────────────────────────────────────
+const FB_CONSUME_KEY = 'bk_consume_log';
+if (!FB_SYNC_KEYS.has(FB_CONSUME_KEY)) FB_SYNC_KEYS.add(FB_CONSUME_KEY);
+
+function invConsumeGetLog() {
+  try { return JSON.parse(localStorage.getItem(FB_CONSUME_KEY) || '[]'); } catch { return []; }
+}
+function invConsumeSaveLog(log) {
+  localStorage.setItem(FB_CONSUME_KEY, JSON.stringify(log));
+}
+
+function invConsumePopulateDropdown() {
+  const sel = document.getElementById('inv-consume-product');
+  if (!sel) return;
+  const seen = new Set();
+  const opts = ['<option value="">— pick a product —</option>'];
+  for (const ch of (channels || [])) {
+    for (const line of (ch.orderLines || [])) {
+      if (!line.product || seen.has(line.product)) continue;
+      seen.add(line.product);
+      opts.push(`<option value="${line.product.replace(/"/g,'&quot;')}">${line.product}</option>`);
+    }
+  }
+  sel.innerHTML = opts.join('');
+}
+
+function invConsumeQuick(qty) {
+  const product = (document.getElementById('inv-consume-product') || {}).value;
+  if (!product) { invConsumeFeedback('Pick a product first', '#cc3333'); return; }
+  invConsumeSubmit(product, qty);
+}
+
+function invConsumeCustom() {
+  const product = (document.getElementById('inv-consume-product') || {}).value;
+  const qty = parseInt((document.getElementById('inv-consume-qty') || {}).value, 10);
+  if (!product) { invConsumeFeedback('Pick a product first', '#cc3333'); return; }
+  if (!qty || qty < 1) { invConsumeFeedback('Enter a quantity', '#cc3333'); return; }
+  invConsumeSubmit(product, qty);
+}
+
+async function invConsumeSubmit(product, qty) {
+  invConsumeFeedback('Deducting from Square…', 'var(--muted)');
+  let squareOk = false, squareErr = null;
+  try {
+    await secureCall('squareConsumeItem', { productName: product, qty });
+    squareOk = true;
+  } catch (e) {
+    squareErr = e.message || String(e);
+  }
+  const entry = {
+    id: Date.now() + '_' + Math.random().toString(36).slice(2,6),
+    date: new Date().toDateString(),
+    product,
+    qty,
+    time: new Date().toLocaleTimeString('en-US', { hour:'numeric', minute:'2-digit', hour12:true }),
+    squareOk,
+    squareErr,
+  };
+  const log = invConsumeGetLog();
+  log.unshift(entry);
+  invConsumeSaveLog(log.slice(0, 200));
+  if (squareOk) {
+    invConsumeFeedback(`✓ Logged — Square updated`, '#2a7d4f');
+  } else {
+    invConsumeFeedback(`⚠ Logged locally but Square failed: ${squareErr}`, '#cc3333');
+  }
+  if (document.getElementById('inv-consume-qty')) document.getElementById('inv-consume-qty').value = '';
+  invConsumeRenderLog();
+}
+
+function invConsumeFeedback(msg, color) {
+  const el = document.getElementById('inv-consume-feedback');
+  if (el) { el.textContent = msg; el.style.color = color || 'var(--muted)'; }
+}
+
+function invConsumeRenderLog() {
+  const el = document.getElementById('inv-consume-log');
+  if (!el) return;
+  const today = new Date().toDateString();
+  const log = invConsumeGetLog().filter(e => e.date === today);
+  if (!log.length) {
+    el.innerHTML = '<div style="text-align:center;padding:24px;color:var(--muted);font-size:13px">No deductions logged yet today</div>';
+    return;
+  }
+  // summary totals by product
+  const totals = {};
+  log.forEach(e => { totals[e.product] = (totals[e.product] || 0) + e.qty; });
+  const rows = log.map(e => `
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;gap:12px">
+      <div>
+        <span style="font-size:14px;font-weight:700;color:var(--text)">${e.product}</span>
+        <span style="font-size:12px;color:var(--muted);margin-left:8px">× ${e.qty}</span>
+      </div>
+      <div style="text-align:right;font-size:11px;color:${e.squareOk ? '#2a7d4f' : '#cc3333'}">
+        ${e.squareOk ? '✓ Square' : '⚠ Square failed'}<br>
+        <span style="color:var(--muted)">${e.time}</span>
+      </div>
+    </div>`).join('');
+  const summaryItems = Object.entries(totals).map(([p,q]) => `${p}: <strong>${q}</strong>`).join(' &nbsp;·&nbsp; ');
+  el.innerHTML = `
+    <div style="padding:10px 14px;background:rgba(42,125,79,0.08);border:1px solid rgba(42,125,79,0.2);border-radius:8px;font-size:12px;color:#2a7d4f;margin-bottom:10px">
+      Total today — ${summaryItems}
+    </div>
+    ${rows}`;
+}
+
+// ── Restock inner tab (Board only now — Par/Pull moved to Inventory Hub) ────
 
 // ── Morning Pull Sheet ────────────────────────────────────────
 const DOW_KEYS = ['sun','mon','tue','wed','thu','fri','sat'];
@@ -34927,6 +35094,7 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.42': ['Inventory Hub tab — Today\'s Board archived (removed from nav). New Inventory tab (page-invhub) replaces it with three inner tabs: Par Report, Morning Pull, and Consumption Log. Par Report and Morning Pull moved from Restock; Restock is now Board-only. Consumption Log lets staff pick a product, tap +1/+2/+3 or enter custom qty, and immediately fires squareConsumeItem (new Cloud Function) which adjusts Square inventory from IN_STOCK to WASTE. Log persisted in bk_consume_log (Firebase-synced), shows today\'s entries with running product totals. Freezer Stock nav button renamed from Inventory.'],
   '2.6.41': ['Freezer-managed items in channel grid — rows with freezerManaged:true now display displayPar values read-only (not editable inputs) with ❄ badge and "freezer pull" label. Weekly total uses displayPar sum across active days. getWeeklyProductionTotals and getProductionBaseRollup both read displayPar for freezer lines. No need to zero out channel pars — freezer items are fully independent of line.days.'],
   '2.6.40': ['Morning Pull Sheet — Restock tab gains a third inner tab "Morning Pull". Channels order line editor gets a Freezer-managed checkbox with display par by DOW (Mon–Sun) and min freezer stock. Generate Pull Sheet reads Square via squareInventorySnapshot, computes pull = displayPar(today) − onHand per freezer-managed product, renders cards with pull qty. Baker taps ✓ Pulled per card. Push to Square fires squareSetInventory (new Cloud Function using PHYSICAL_COUNT to set absolute qty). Print Sheet generates a paper-friendly pull list with checkboxes, on-hand, par, pull qty, and baker signature lines. Print CSS hides all app UI.'],
   '2.6.39': ['Shelf life field on channel order line editor — Channels tab product edit modal now has a "Shelf life (days)" field. Value saved as shelfDays on the order line. Par Report reads this value first (channel wins), falls back to hardcoded RR_PAR_PRODUCTS default. No field value = no override.'],
