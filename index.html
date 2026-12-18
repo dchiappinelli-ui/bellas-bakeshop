@@ -4487,7 +4487,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.42';
+const APP_VERSION      = '2.6.43';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -27570,6 +27570,24 @@ localStorage.setItem = function(key, value) {
   clearTimeout(window.secureSaveTimer);
   window.secureSaveTimer = setTimeout(secureFlush, 400);
 };
+// Must match mergeById in functions/merge.js
+const SECURE_LIST_KEYS = new Set(['bk_restock_requests', 'bk_consume_log']);
+function secureMergeList(base, local, remote) {
+  const index = str => new Map(JSON.parse(str || '[]').map(t => [t.id, t]));
+  const same = (a, c) => JSON.stringify(a) === JSON.stringify(c);
+  const b = index(base), l = index(local), r = index(remote), result = [];
+  for (const id of new Set([...l.keys(), ...r.keys()])) {
+    const was = b.get(id), mine = l.get(id), theirs = r.get(id);
+    let pick;
+    if (same(mine, was)) pick = theirs;
+    else if (same(theirs, was) || !theirs) pick = mine;
+    else if (!mine) pick = undefined;
+    else pick = String(mine.updatedAt || '') > String(theirs.updatedAt || '') ? mine : theirs;
+    if (pick) result.push(pick);
+  }
+  const order = t => String(t.createdAt || t.id);
+  return JSON.stringify(result.sort((x, y) => order(y).localeCompare(order(x))));
+}
 async function secureFlush() {
   if (secureBusy) {
     // Another flush is in progress; reschedule so this call's items are not silently dropped.
@@ -27584,6 +27602,10 @@ async function secureFlush() {
     for (const key of Object.keys(queue)) {
       if (queue !== secureQueue || !secureReady) break;
       const job = queue[key];
+      // Older versions could leave ticket drafts stuck as blocked; resend each once.
+      if (job.blocked && SECURE_LIST_KEYS.has(key) && !job.retried) {
+        job.retried = true; job.operationId = crypto.randomUUID(); delete job.inflight; delete job.blocked;
+      }
       if (job.blocked) continue;
       job.inflight ||= { base: job.base, value: job.value, operationId: job.operationId };
       securePersist();
@@ -27696,25 +27718,20 @@ function fbSetupListeners(db) {
     if (!secureReady) return;
     const value = snap.data()?.value ?? null;
     if (secureQueue[key]) {
-      // For restock requests: merge remote ticket changes into our pending local write
-      // rather than dropping the update — prevents missed status changes across devices
-      if (key === RR_KEY && value && value !== secureBases[key]) {
+      // Ticket lists: fold remote changes into the pending draft instead of dropping them
+      if (SECURE_LIST_KEYS.has(key) && value && value !== secureBases[key]) {
         try {
-          const remote = JSON.parse(value);
-          const pending = JSON.parse(secureQueue[key].value);
-          const remoteById = Object.fromEntries(remote.map(t => [t.id, t]));
-          const pendingById = Object.fromEntries(pending.map(t => [t.id, t]));
-          // Remote wins for unchanged tickets; local wins for tickets we just changed
-          const merged = remote.map(t => (pendingById[t.id]?.status !== t.status ? (pendingById[t.id] || t) : t));
-          // Keep local-only tickets (new submissions not yet in Firebase)
-          pending.forEach(t => { if (!remoteById[t.id]) merged.unshift(t); });
-          const mergedStr = JSON.stringify(merged);
+          const job = secureQueue[key];
+          const mergedStr = secureMergeList(job.base, job.value, value);
           secureBases[key] = value;
-          secureQueue[key].base = value;
-          secureQueue[key].value = mergedStr;
+          Object.assign(job, { base: value, value: mergedStr, operationId: crypto.randomUUID() });
+          delete job.inflight; delete job.blocked;
+          securePersist();
           _ls.set(key, mergedStr);
           secureRefresh(key);
-        } catch(e) {}
+          clearTimeout(window.secureSaveTimer);
+          window.secureSaveTimer = setTimeout(secureFlush, 400);
+        } catch(e) { console.warn('List merge deferred', e); }
       }
       return;
     }
@@ -35094,6 +35111,7 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.43': ['Fix — restock orders from a phone or tablet could get stuck on that device. The board now merges ticket by ticket (app and server), so an out-of-date device no longer has its save rejected; previously stuck drafts are resent automatically. Consumption Log added to the server\'s allowed keys so it syncs.'],
   '2.6.42': ['Inventory Hub tab — Today\'s Board archived (removed from nav). New Inventory tab (page-invhub) replaces it with three inner tabs: Par Report, Morning Pull, and Consumption Log. Par Report and Morning Pull moved from Restock; Restock is now Board-only. Consumption Log lets staff pick a product, tap +1/+2/+3 or enter custom qty, and immediately fires squareConsumeItem (new Cloud Function) which adjusts Square inventory from IN_STOCK to WASTE. Log persisted in bk_consume_log (Firebase-synced), shows today\'s entries with running product totals. Freezer Stock nav button renamed from Inventory.'],
   '2.6.41': ['Freezer-managed items in channel grid — rows with freezerManaged:true now display displayPar values read-only (not editable inputs) with ❄ badge and "freezer pull" label. Weekly total uses displayPar sum across active days. getWeeklyProductionTotals and getProductionBaseRollup both read displayPar for freezer lines. No need to zero out channel pars — freezer items are fully independent of line.days.'],
   '2.6.40': ['Morning Pull Sheet — Restock tab gains a third inner tab "Morning Pull". Channels order line editor gets a Freezer-managed checkbox with display par by DOW (Mon–Sun) and min freezer stock. Generate Pull Sheet reads Square via squareInventorySnapshot, computes pull = displayPar(today) − onHand per freezer-managed product, renders cards with pull qty. Baker taps ✓ Pulled per card. Push to Square fires squareSetInventory (new Cloud Function using PHYSICAL_COUNT to set absolute qty). Print Sheet generates a paper-friendly pull list with checkboxes, on-hand, par, pull qty, and baker signature lines. Print CSS hides all app UI.'],
