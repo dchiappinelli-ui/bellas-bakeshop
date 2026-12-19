@@ -4487,7 +4487,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.43';
+const APP_VERSION      = '2.6.44';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -16887,7 +16887,7 @@ function eodRenderLocItems() {
         <button onclick="eodAdj('eodloc-${safeId}',-1)"
           style="width:32px;height:32px;border-radius:6px;border:1px solid var(--border);background:var(--surface);
                  color:var(--text);font-size:18px;cursor:pointer;line-height:1;flex-shrink:0">−</button>
-        <input id="eodloc-${safeId}" type="number" value="${restoredVal}" min="0" oninput="eodAutoSave()"
+        <input id="eodloc-${safeId}" type="number" value="${restoredVal}" min="0" onchange="eodAutoSave()"
           style="width:54px;text-align:center;font-size:20px;font-weight:700;color:var(--accent);
                  background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:4px 0">
         <button onclick="eodAdj('eodloc-${safeId}',1)"
@@ -17719,9 +17719,14 @@ function authPinBackspace() {
   authRenderDots();
 }
 
-async function authPinConfirm() { await secureSignIn(_authPickedStaffId, _authPinEntry); }
+async function authPinConfirm() {
+  const current = authGetSession();
+  if (current && current.staffId !== _authPickedStaffId && !(await secureConfirmUnsent())) return;
+  await secureSignIn(_authPickedStaffId, _authPinEntry);
+}
 
-function authLogout() {
+async function authLogout() {
+  if (!(await secureConfirmUnsent())) return;
   authClearSession();
   localStorage.removeItem(AUTH_ACTIVITY_KEY);
   authUpdateChip();
@@ -27562,7 +27567,7 @@ localStorage.setItem = function(key, value) {
     return;
   }
   const previous = secureQueue[key];
-  if (previous) previous.value = value;
+  if (previous) { previous.value = value; delete previous.retried; }
   else secureQueue[key] = { base: secureBases[key] ?? null, value, operationId: crypto.randomUUID() };
   // Durable draft is written first. If storage is full, do not claim a successful save.
   securePersist();
@@ -27570,8 +27575,49 @@ localStorage.setItem = function(key, value) {
   clearTimeout(window.secureSaveTimer);
   window.secureSaveTimer = setTimeout(secureFlush, 400);
 };
-// Must match mergeById in functions/merge.js
-const SECURE_LIST_KEYS = new Set(['bk_restock_requests', 'bk_consume_log']);
+// Must match mergeById and mergeBoard in functions/merge.js
+const SECURE_MERGE_KEYS = new Set(['bk_restock_requests', 'bk_consume_log', 'bk_supply_board']);
+function secureMerge(key, base, local, remote) {
+  return key === 'bk_supply_board' ? secureMergeBoard(base, local, remote) : secureMergeList(base, local, remote);
+}
+function secureMergeBoard(base, local, remote) {
+  const read = str => JSON.parse(str || '{}');
+  const same = (a, c) => JSON.stringify(a) === JSON.stringify(c);
+  const b = read(base), l = read(local), r = read(remote), result = {};
+  for (const id of new Set([...Object.keys(l), ...Object.keys(r)])) {
+    const was = b[id], mine = l[id], theirs = r[id];
+    let pick;
+    if (same(mine, was)) pick = theirs;
+    else if (same(theirs, was)) pick = mine;
+    else if (!mine || !theirs) pick = mine || theirs;
+    else {
+      const newer = (theirs.updatedAt || 0) > (mine.updatedAt || 0) ? theirs : mine;
+      pick = {};
+      for (const f of new Set([...Object.keys(mine), ...Object.keys(theirs)])) {
+        const value = same(mine[f], was?.[f]) ? theirs[f] : same(theirs[f], was?.[f]) ? mine[f] : newer[f];
+        if (value !== undefined) pick[f] = value;
+      }
+    }
+    if (pick !== undefined) result[id] = pick;
+  }
+  return JSON.stringify(result);
+}
+// Fold a newer cloud copy into an unsent draft so neither side is lost.
+function secureFoldRemote(key, value) {
+  const job = secureQueue[key];
+  if (!job || !value || value === secureBases[key]) return;
+  try {
+    const merged = secureMerge(key, job.base, job.value, value);
+    secureBases[key] = value;
+    Object.assign(job, { base: value, value: merged, operationId: crypto.randomUUID() });
+    delete job.inflight; delete job.blocked;
+    securePersist();
+    _ls.set(key, merged);
+    secureRefresh(key);
+    clearTimeout(window.secureSaveTimer);
+    window.secureSaveTimer = setTimeout(secureFlush, 400);
+  } catch(e) { console.warn('Merge deferred', e); }
+}
 function secureMergeList(base, local, remote) {
   const index = str => new Map(JSON.parse(str || '[]').map(t => [t.id, t]));
   const same = (a, c) => JSON.stringify(a) === JSON.stringify(c);
@@ -27602,8 +27648,8 @@ async function secureFlush() {
     for (const key of Object.keys(queue)) {
       if (queue !== secureQueue || !secureReady) break;
       const job = queue[key];
-      // Older versions could leave ticket drafts stuck as blocked; resend each once.
-      if (job.blocked && SECURE_LIST_KEYS.has(key) && !job.retried) {
+      // Older versions could leave these drafts stuck as blocked; resend each once.
+      if (job.blocked && SECURE_MERGE_KEYS.has(key) && !job.retried) {
         job.retried = true; job.operationId = crypto.randomUUID(); delete job.inflight; delete job.blocked;
       }
       if (job.blocked) continue;
@@ -27619,6 +27665,7 @@ async function secureFlush() {
         _fbLastSync = new Date().toISOString();
       } catch(e) {
         if (queue !== secureQueue) break;
+        if (e.code === 'functions/unauthenticated') { secureSignOut(); return; } // draft stays; PIN screen opens
         if (['functions/aborted', 'functions/permission-denied', 'functions/invalid-argument', 'functions/failed-precondition'].includes(e.code)) {
           job.blocked = { message: e.message, remote: e.details?.remote, paths: e.details?.paths };
           securePersist();
@@ -27672,7 +27719,7 @@ function fbFlushNow() {
   } else {
     button('✅ Retry save', () => {
       // Use the current known cloud base so the three-way merge succeeds even for arrays.
-      job.base = secureBases[key] ?? job.base;
+      if (!SECURE_MERGE_KEYS.has(key)) job.base = secureBases[key] ?? job.base;
       job.operationId = crypto.randomUUID(); delete job.inflight; delete job.blocked;
       securePersist(); box.close(); box.remove(); secureFlush();
     }, 'background:#4caf50;color:#fff;font-weight:800;border:none;border-radius:4px;padding:5px 16px');
@@ -27701,7 +27748,7 @@ function forceSaveKeys(keys) {
       secureQueue[key] = { base: secureBases[key] ?? null, value: val, operationId: crypto.randomUUID() };
       securePersist(); acted++;
     } else if (secureQueue[key].blocked) {
-      secureQueue[key].base = secureBases[key] ?? secureQueue[key].base;
+      if (!SECURE_MERGE_KEYS.has(key)) secureQueue[key].base = secureBases[key] ?? secureQueue[key].base;
       secureQueue[key].value = val;
       secureQueue[key].operationId = crypto.randomUUID();
       delete secureQueue[key].inflight; delete secureQueue[key].blocked;
@@ -27718,21 +27765,7 @@ function fbSetupListeners(db) {
     if (!secureReady) return;
     const value = snap.data()?.value ?? null;
     if (secureQueue[key]) {
-      // Ticket lists: fold remote changes into the pending draft instead of dropping them
-      if (SECURE_LIST_KEYS.has(key) && value && value !== secureBases[key]) {
-        try {
-          const job = secureQueue[key];
-          const mergedStr = secureMergeList(job.base, job.value, value);
-          secureBases[key] = value;
-          Object.assign(job, { base: value, value: mergedStr, operationId: crypto.randomUUID() });
-          delete job.inflight; delete job.blocked;
-          securePersist();
-          _ls.set(key, mergedStr);
-          secureRefresh(key);
-          clearTimeout(window.secureSaveTimer);
-          window.secureSaveTimer = setTimeout(secureFlush, 400);
-        } catch(e) { console.warn('List merge deferred', e); }
-      }
+      if (SECURE_MERGE_KEYS.has(key)) secureFoldRemote(key, value);
       return;
     }
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) { secureHeld[key] = value; return; }
@@ -27754,6 +27787,87 @@ document.addEventListener('focusout', () => setTimeout(() => {
     if (!secureQueue[key]) secureApply(key, value);
   }
 }, 0));
+async function secureConfirmUnsent() {
+  if (!Object.keys(secureQueue).length) return true;
+  await Promise.race([secureFlush(), new Promise(r => setTimeout(r, 4000))]);
+  const n = Object.keys(secureQueue).length;
+  if (!n) return true;
+  return confirm('NOT SAVED: ' + n + ' change(s) have not reached the cloud yet.\n\nPress Cancel to stay signed in (recommended).\nPress OK to sign out anyway - they stay on this device and are only sent when ' + (authGetSession()?.name || 'you') + ' signs in here again.');
+}
+function secureKeyLabel(key) { return key.replace(/^bk_/, '').replaceAll('_', ' '); }
+const secureUnsentSince = {};
+function secureUnsentNotice() {
+  const session = authGetSession(), messages = [];
+  let action = null;
+  const now = Date.now();
+  Object.keys(secureUnsentSince).forEach(k => { if (!secureQueue[k]) delete secureUnsentSince[k]; });
+  Object.keys(localStorage).filter(k => k.startsWith('bk_outbox_')).forEach(storageKey => {
+    let jobs; try { jobs = JSON.parse(_ls.get(storageKey) || '{}'); } catch { return; }
+    const keys = Object.keys(jobs);
+    const id = storageKey.slice('bk_outbox_'.length, storageKey.lastIndexOf('_'));
+    if (!keys.length || (session && id === session.staffId)) return;
+    const name = staff.find(s => s.id === id)?.name || 'Another person';
+    messages.push('NOT SAVED: ' + name + ' has unsent changes on this device (' + keys.map(secureKeyLabel).join(', ') + '). ' + name + ' needs to sign in here to send them.');
+  });
+  if (session) {
+    const entries = Object.entries(secureQueue);
+    entries.forEach(([k]) => { secureUnsentSince[k] ||= now; });
+    const late = entries.filter(([k, j]) => j.blocked || now - secureUnsentSince[k] > 4000);
+    if (late.length) {
+      const blocked = late.some(([, j]) => j.blocked);
+      messages.unshift('NOT SAVED: ' + late.map(([k]) => secureKeyLabel(k)).join(', ') + (blocked ? ' needs your review.' : ' is still waiting to send. Keep the app open and check the connection.'));
+      action = blocked ? 'Review' : 'Save now';
+    }
+  }
+  let bar = document.getElementById('bk-unsent-bar');
+  if (!messages.length) { bar?.remove(); return; }
+  if (!bar) {
+    bar = document.createElement('div'); bar.id = 'bk-unsent-bar';
+    bar.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:999999;background:#991b1b;color:#fff;padding:12px 16px;font-size:14px;font-weight:700;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap';
+    bar.append(document.createElement('span'), document.createElement('button'));
+    bar.lastChild.style.cssText = 'padding:8px 18px;border:none;border-radius:6px;background:#fff;color:#991b1b;font-weight:800;cursor:pointer';
+    bar.lastChild.onclick = () => fbFlushNow();
+    document.body.append(bar);
+  }
+  bar.firstChild.textContent = messages.join(' ');
+  bar.lastChild.textContent = action || '';
+  bar.lastChild.style.display = action ? '' : 'none';
+}
+setInterval(secureUnsentNotice, 2000);
+
+// A tablet that slept may hold an old copy: refresh it before anyone types.
+let secureHiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    secureHiddenAt = Date.now();
+    document.activeElement?.blur?.(); // fires the pending change so a half-finished box is saved
+  } else if (secureHiddenAt && Date.now() - secureHiddenAt > 30000) secureWake();
+});
+async function secureWake() {
+  if (!authGetSession()) return;
+  if (window.secureSessionEnd <= Date.now()) { await secureSignOut(); return; }
+  idleCheck();
+  if (!authGetSession()) return;
+  const cover = document.createElement('div'); cover.id = 'bk-wake-cover';
+  cover.style.cssText = 'position:fixed;inset:0;z-index:999998;background:rgba(15,17,22,0.85);color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700';
+  cover.textContent = 'Getting the latest…';
+  document.body.append(cover);
+  try {
+    const keys = [...FB_SYNC_KEYS];
+    const snaps = await Promise.race([
+      Promise.all(keys.map(k => _fbDb.collection('bakery_data').doc(k).get({ source: 'server' }))),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 8000))
+    ]);
+    snaps.forEach((snap, i) => {
+      const key = keys[i], value = snap.data()?.value ?? null;
+      if (value === null) return;
+      if (secureQueue[key]) { if (SECURE_MERGE_KEYS.has(key)) secureFoldRemote(key, value); }
+      else if (value !== secureBases[key]) secureApply(key, value);
+    });
+    secureFlush();
+  } catch(e) { toastSaved('Could not get the latest - showing the last saved copy'); }
+  finally { cover.remove(); }
+}
 window.addEventListener('online', secureFlush);
 window.addEventListener('beforeunload', e => { if (Object.keys(secureQueue).length) { e.preventDefault(); e.returnValue = ''; } });
 setInterval(() => { if (Object.values(secureQueue).some(j => !j.blocked)) secureFlush(); }, 3000);
@@ -28776,7 +28890,7 @@ function renderDisplayStock() {
         </td>
         <td style="padding:8px 6px;text-align:center;border-bottom:1px solid var(--border)">
           <input type="number" min="0" value="${hasCnt?cnt:''}" placeholder="—"
-            oninput="dsSetCount('${item.id}',this.value)"
+            onchange="dsSetCount('${item.id}',this.value)"
             style="width:60px;text-align:center;border:1px solid var(--border);border-radius:4px;padding:4px;font-size:14px;background:var(--surface2);color:var(--text)">
         </td>
         <td style="padding:8px 6px;text-align:center;border-bottom:1px solid var(--border)">${badge}</td>
@@ -31050,7 +31164,14 @@ var _sbDragGhost = null;
 function sbLoad() {
   try { return JSON.parse(localStorage.getItem(_SB_SUPPLY_KEY) || '{}'); } catch(e) { return {}; }
 }
-function sbSave(data) { try { localStorage.setItem(_SB_SUPPLY_KEY, JSON.stringify(data)); } catch(e) {} }
+function sbSave(data) {
+  try {
+    const before = sbLoad();
+    // Stamp every changed entry so the newest edit wins across devices.
+    Object.keys(data).forEach(k => { if (JSON.stringify(data[k]) !== JSON.stringify(before[k])) data[k].updatedAt = Date.now(); });
+    localStorage.setItem(_SB_SUPPLY_KEY, JSON.stringify(data));
+  } catch(e) {}
+}
 
 function sbExpiryBadge(expiry) {
   if (!expiry) return '';
@@ -32706,7 +32827,7 @@ function rrInitSeenIds() {
   // Poll Firebase directly every 10s to catch onSnapshot updates that the secureQueue guard may have dropped
   setInterval(() => {
     if (!secureReady || !authGetSession() || secureQueue[RR_KEY]) return;
-    db.collection('bakery_data').doc(RR_KEY).get().then(snap => {
+    _fbDb.collection('bakery_data').doc(RR_KEY).get().then(snap => {
       if (!snap.exists) return;
       const remote = snap.data().value;
       if (remote && remote !== _ls.get(RR_KEY)) secureApply(RR_KEY, remote);
@@ -33239,17 +33360,17 @@ function sbRenderStockCard(item) {
     '<div style="display:flex;gap:6px;margin-top:8px;margin-left:12px" onclick="event.stopPropagation()">' +
       '<input type="number" value="' + qtyVal + '" placeholder="On hand" min="0" step="any"' +
         ' style="width:80px;padding:7px 8px;background:var(--surface2);border:1px solid var(--border);border-radius:5px;color:var(--text);font-size:13px;font-weight:700' + (hasQty ? ';border-color:#2a7d4f' : '') + '"' +
-        ' oninput="sbUpdateOrderField(' + item.id + ',\'onHandQty\',this.value);this.style.borderColor=this.value?\'#2a7d4f\':\'var(--border)\'"' +
+        ' onchange="sbUpdateOrderField(' + item.id + ',\'onHandQty\',this.value);this.style.borderColor=this.value?\'#2a7d4f\':\'var(--border)\'"' +
         ' onblur="sbQtyBlur(' + item.id + ')" touch-action="manipulation">' +
       '<input type="text" value="' + unitVal + '" placeholder="bags, lbs, doz…"' +
         ' style="flex:1;padding:7px 8px;background:var(--surface2);border:1px solid var(--border);border-radius:5px;color:var(--text);font-size:13px' + (unitVal ? ';border-color:#2a7d4f' : '') + '"' +
-        ' oninput="sbUpdateOrderField(' + item.id + ',\'onHandUnit\',this.value)" touch-action="manipulation">' +
+        ' onchange="sbUpdateOrderField(' + item.id + ',\'onHandUnit\',this.value)" touch-action="manipulation">' +
     '</div>' +
     '<div style="display:flex;gap:6px;margin-top:5px;margin-left:12px" onclick="event.stopPropagation()">' +
       '<input type="number" value="' + parVal + '" placeholder="Par" min="0" step="any"' +
         ' title="Par level — flags Order Soon when on-hand falls below this"' +
         ' style="width:80px;padding:7px 8px;background:var(--surface2);border:1px solid var(--border);border-radius:5px;color:var(--text);font-size:13px' + (parVal ? ';border-color:#5588cc' : '') + '"' +
-        ' oninput="sbParInput(this,' + item.id + ')" onblur="sbParBlur(' + item.id + ')" touch-action="manipulation">' +
+        ' onchange="sbParInput(this,' + item.id + ')" onblur="sbParBlur(' + item.id + ')" touch-action="manipulation">' +
       '<label style="display:flex;align-items:center;gap:4px;flex:1;min-width:0">' +
         '<span style="font-size:11px;color:var(--muted);white-space:nowrap">Exp:</span>' +
         '<input type="date" value="' + expiryVal + '"' +
@@ -33387,8 +33508,8 @@ function sbRenderOrderCard(item, col) {
       '</div>' +
     '</div>' +
     '<div style="display:flex;gap:6px;margin-bottom:6px">' +
-      '<input type="text" value="' + qtyVal + '" placeholder="Qty…" style="flex:1;padding:7px 8px;background:var(--surface2);border:1px solid var(--border);border-radius:5px;color:var(--text);font-size:13px;min-width:0" oninput="sbUpdateOrderField(' + item.id + ',\'qty\',this.value)" onclick="event.stopPropagation()">' +
-      '<input type="text" value="' + noteVal + '" placeholder="Note…" style="flex:2;padding:7px 8px;background:var(--surface2);border:1px solid var(--border);border-radius:5px;color:var(--text);font-size:13px;min-width:0" oninput="sbUpdateOrderField(' + item.id + ',\'note\',this.value)" onclick="event.stopPropagation()">' +
+      '<input type="text" value="' + qtyVal + '" placeholder="Qty…" style="flex:1;padding:7px 8px;background:var(--surface2);border:1px solid var(--border);border-radius:5px;color:var(--text);font-size:13px;min-width:0" onchange="sbUpdateOrderField(' + item.id + ',\'qty\',this.value)" onclick="event.stopPropagation()">' +
+      '<input type="text" value="' + noteVal + '" placeholder="Note…" style="flex:2;padding:7px 8px;background:var(--surface2);border:1px solid var(--border);border-radius:5px;color:var(--text);font-size:13px;min-width:0" onchange="sbUpdateOrderField(' + item.id + ',\'note\',this.value)" onclick="event.stopPropagation()">' +
     '</div>' +
     '<div style="display:flex;gap:4px;align-items:center" onclick="event.stopPropagation()">' +
       '<span style="font-size:11px;color:var(--muted);white-space:nowrap">Exp:</span>' +
@@ -33441,7 +33562,7 @@ function sbRenderOrderedCard(item, col) {
       '<span style="font-size:11px;color:var(--muted);white-space:nowrap">Exp. delivery:</span>' +
       '<input type="date" value="' + delivVal + '" style="flex:1;padding:6px 8px;background:var(--surface2);border:1px solid var(--border);border-radius:5px;color:var(--text);font-size:13px' + (delivVal ? ';border-color:#5588dd' : '') + '" onchange="sbUpdateOrderField(' + item.id + ',\'expectedDelivery\',this.value)">' +
     '</div>' +
-    '<input type="text" value="' + noteVal + '" placeholder="Note…" style="width:100%;box-sizing:border-box;padding:7px 8px;background:var(--surface2);border:1px solid var(--border);border-radius:5px;color:var(--text);font-size:13px" oninput="sbUpdateOrderField(' + item.id + ',\'note\',this.value)" onclick="event.stopPropagation()">' +
+    '<input type="text" value="' + noteVal + '" placeholder="Note…" style="width:100%;box-sizing:border-box;padding:7px 8px;background:var(--surface2);border:1px solid var(--border);border-radius:5px;color:var(--text);font-size:13px" onchange="sbUpdateOrderField(' + item.id + ',\'note\',this.value)" onclick="event.stopPropagation()">' +
     supplierLine +
     ordByStr +
     '</div>';
@@ -35111,6 +35232,7 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.44': ['Saving reliability — refreshing the app keeps you signed in (until the 8-hour session or idle timeout ends). Supply board merges item by item and field by field, so saves no longer get stuck. A red NOT SAVED bar shows unsent work, and signing out or switching user warns first. Waking a tablet fetches the latest data before you can type. Supply and count boxes save when you leave the box or press Enter.'],
   '2.6.43': ['Fix — restock orders from a phone or tablet could get stuck on that device. The board now merges ticket by ticket (app and server), so an out-of-date device no longer has its save rejected; previously stuck drafts are resent automatically. Consumption Log added to the server\'s allowed keys so it syncs.'],
   '2.6.42': ['Inventory Hub tab — Today\'s Board archived (removed from nav). New Inventory tab (page-invhub) replaces it with three inner tabs: Par Report, Morning Pull, and Consumption Log. Par Report and Morning Pull moved from Restock; Restock is now Board-only. Consumption Log lets staff pick a product, tap +1/+2/+3 or enter custom qty, and immediately fires squareConsumeItem (new Cloud Function) which adjusts Square inventory from IN_STOCK to WASTE. Log persisted in bk_consume_log (Firebase-synced), shows today\'s entries with running product totals. Freezer Stock nav button renamed from Inventory.'],
   '2.6.41': ['Freezer-managed items in channel grid — rows with freezerManaged:true now display displayPar values read-only (not editable inputs) with ❄ badge and "freezer pull" label. Weekly total uses displayPar sum across active days. getWeeklyProductionTotals and getProductionBaseRollup both read displayPar for freezer lines. No need to zero out channel pars — freezer items are fully independent of line.days.'],
@@ -35874,6 +35996,7 @@ function backfillOrderLineRecipeIds() {
 let secureLoginBusy = false;
 async function secureSignOut() {
   secureReady = false;
+  window.secureSessionEnd = 0;
   window.bakerySession = null;
   secureStops.splice(0).forEach(stop => stop());
   if (typeof firebase !== 'undefined' && firebase.apps.length) await firebase.auth().signOut();
@@ -35885,7 +36008,22 @@ async function secureSignIn(staffId, pin) {
   try {
     const result = await secureCall('staffSignIn', { staffId, pin });
     await firebase.auth().signInWithCustomToken(result.token);
-    window.bakerySession = result.member;
+    const claims = (await firebase.auth().currentUser?.getIdTokenResult?.())?.claims;
+    await secureStartSession(result.member, Number(claims?.sessionEnd) || Date.now() + 8 * 3600000);
+  } catch(e) {
+    secureReady = false; window.bakerySession = null;
+    const error = document.getElementById('auth-pin-error');
+    if (error) error.textContent = e.message || 'Sign-in unavailable. Please try again.';
+    _authPinEntry = ''; authRenderDots(); authUpdateChip();
+    fbSetSyncStatus('error');
+  } finally { secureLoginBusy = false; }
+}
+// Shared by PIN sign-in and by a page refresh that still has a valid session.
+async function secureStartSession(member, sessionEnd) {
+    const staffId = member.staffId;
+    secureStops.splice(0).forEach(stop => stop());
+    window.bakerySession = member;
+    window.secureSessionEnd = sessionEnd;
     secureQueueKey = 'bk_outbox_' + staffId + '_' + secureTab;
     secureQueue = JSON.parse(_ls.get(secureQueueKey) || '{}');
     // Reads use individual known documents: the denied legacy PIN document is never queried.
@@ -35920,25 +36058,34 @@ async function secureSignIn(staffId, pin) {
     backfillOrderLineRecipeIds();
     localStorage.removeItem('bk_staff_pins');
     localStorage.removeItem('bk_auth_session');
-    idleTouch(); authHideModal(); authUpdateChip(); authRedirectForRole(result.member.role);
+    idleTouch(); authHideModal(); authUpdateChip(); authRedirectForRole(member.role);
     fbSetupListeners(_fbDb);
     fbSetSyncStatus('online');
-    secureRecoverDrafts(staffId);
-    await secureFlush();
     // Session expiry is enforced by the server and the UI, regardless of client idle settings.
     clearTimeout(window.secureExpiryTimer);
-    window.secureExpiryTimer = setTimeout(secureSignOut, 8 * 3600000);
-  } catch(e) {
-    secureReady = false; window.bakerySession = null;
-    const error = document.getElementById('auth-pin-error');
-    if (error) error.textContent = e.message || 'Sign-in unavailable. Please try again.';
-    _authPinEntry = ''; authRenderDots(); authUpdateChip();
-    fbSetSyncStatus('error');
-  } finally { secureLoginBusy = false; }
+    window.secureExpiryTimer = setTimeout(secureSignOut, Math.max(0, sessionEnd - Date.now()));
+    await secureRecoverDrafts(staffId);
+    await secureFlush();
 }
-function secureRecoverDrafts(staffId) {
+// Each open tab holds a lock, so drafts left by a closed app can be told apart from a live tab's.
+navigator.locks?.request('bk_tab_' + secureTab, () => new Promise(() => {}));
+function secureAdoptDrafts(storageKey) {
+  const jobs = JSON.parse(_ls.get(storageKey) || '{}');
+  for (const [key, job] of Object.entries(jobs)) {
+    if (secureQueue[key]) continue; // Keep both drafts if this tab already edits the same record.
+    secureQueue[key] = job; securePersist(); delete jobs[key];
+    _ls.set(key, job.value); secureRefresh(key);
+  }
+  _ls.set(storageKey, JSON.stringify(jobs));
+}
+async function secureRecoverDrafts(staffId) {
   const prefix = 'bk_outbox_' + staffId + '_';
-  const others = Object.keys(localStorage).filter(k => k.startsWith(prefix) && k !== secureQueueKey && _ls.get(k) !== '{}');
+  let others = Object.keys(localStorage).filter(k => k.startsWith(prefix) && k !== secureQueueKey && _ls.get(k) !== '{}');
+  if (navigator.locks) {
+    const open = new Set((await navigator.locks.query()).held.map(l => l.name));
+    others.filter(k => !open.has('bk_tab_' + k.slice(prefix.length))).forEach(secureAdoptDrafts);
+    others = others.filter(k => open.has('bk_tab_' + k.slice(prefix.length)));
+  }
   if (!others.length) return;
   const banner = document.createElement('div');
   banner.style.cssText = 'position:fixed;bottom:0;left:0;right:0;z-index:999999;background:#fff3cd;color:#222;padding:12px';
@@ -35946,15 +36093,7 @@ function secureRecoverDrafts(staffId) {
   const b = document.createElement('button'); b.textContent = 'Recover saved drafts';
   b.onclick = () => {
     if (!confirm('Have you closed the other bakery tabs? Recover their drafts now?')) return;
-    for (const storageKey of others) {
-      const jobs = JSON.parse(_ls.get(storageKey) || '{}');
-      for (const [key, job] of Object.entries(jobs)) {
-        if (secureQueue[key]) continue; // Keep both drafts if this tab already edits the same record.
-        secureQueue[key] = job; securePersist(); delete jobs[key];
-        _ls.set(key, job.value); secureRefresh(key);
-      }
-      _ls.set(storageKey, JSON.stringify(jobs));
-    }
+    others.forEach(secureAdoptDrafts);
     banner.remove(); secureFlush();
   };
   banner.append(b); document.body.append(banner);
@@ -35985,6 +36124,25 @@ async function _loadFirebase() {
 // _authBootDone and fallback timers are registered earlier (head script + prelude top).
 // secureBootstrap below sets window._authBootDone = true when auth is resolved.
 
+async function secureResume(lastActive) {
+  try {
+    const user = await new Promise(resolve => {
+      let stop; stop = firebase.auth().onAuthStateChanged?.(u => { resolve(u); setTimeout(() => stop && stop()); });
+      if (!firebase.auth().onAuthStateChanged) resolve(null);
+      setTimeout(() => resolve(null), 4000);
+    });
+    if (!user) return;
+    const sessionEnd = Number((await user.getIdTokenResult()).claims.sessionEnd);
+    const m = staff.find(s => s.id === user.uid);
+    const idle = !lastActive || (Date.now() - lastActive) / 3600000 >= idleGetTimeoutHours();
+    if (idle || !(sessionEnd > Date.now()) || !m || m.role === 'Anyone' || !m.hasPin) { await firebase.auth().signOut(); return; }
+    await secureStartSession({ staffId: m.id, name: m.name, role: m.role }, sessionEnd);
+  } catch(e) {
+    console.warn('Could not resume sign-in:', e.code || e.message);
+    secureReady = false; window.bakerySession = null; authUpdateChip(); authShowModal();
+  }
+}
+
 (async function secureBootstrap() {
   const loading = document.getElementById('fb-loading');
   const gateStatus = document.getElementById('gate-status');
@@ -36003,12 +36161,8 @@ async function _loadFirebase() {
       firebase.auth().useEmulator('http://127.0.0.1:9099');
     }
     await Promise.race([
-      firebase.auth().setPersistence(firebase.auth.Auth.Persistence.SESSION),
+      firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL),
       new Promise((_, reject) => setTimeout(() => reject(new Error('setPersistence timed out')), 3000))
-    ]);
-    await Promise.race([
-      firebase.auth().signOut(),
-      new Promise((_, reject) => setTimeout(() => reject(new Error('signOut timed out')), 3000))
     ]);
     const directory = await Promise.race([
       secureCall('staffDirectory'),
@@ -36017,8 +36171,11 @@ async function _loadFirebase() {
     window.bakeryAccess = Object.fromEntries(directory.staff.map(s => [s.id, s.hasPin === true]));
     staff = directory.staff;
     window._authBootDone = true;
+    // Read before authBoot, whose listeners would count the refresh tap as activity.
+    const lastActive = parseInt(_ls.get(AUTH_ACTIVITY_KEY) || '0');
     try { authBoot(); } catch(e2) { showGateSignIn('Please sign in to continue'); console.warn('authBoot error:', e2); }
     fbSetSyncStatus('connecting');
+    await secureResume(lastActive);
   } catch(e) {
     window._authBootDone = true;
     try { authBoot(); } catch(e2) { showGateSignIn('Please sign in to continue'); console.warn('authBoot error:', e2); }
