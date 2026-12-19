@@ -4487,7 +4487,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.44';
+const APP_VERSION      = '2.6.48';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -13102,7 +13102,7 @@ function stockToggleSettings() {
   const el = document.getElementById('stock-settings-panel');
   if (!el) return;
   if (el.style.display !== 'none') { el.style.display = 'none'; return; }
-  if (!authCanAccess('Owner')) { alert('Owner access required to edit shelf life settings.'); return; }
+  if (!authCanAccess('Baker')) { alert('Owner access required to edit shelf life settings.'); return; }
   renderStockSettings();
   el.style.display = '';
 }
@@ -18054,7 +18054,7 @@ function freezerTableRow(freezerId, name, data, pull, nextPull, canEdit, itemLin
           background:transparent;border:none;border-bottom:2px solid ${count !== null ? 'var(--border)' : 'var(--accent)'};
           border-radius:0;outline:none;-moz-appearance:textfield;appearance:textfield"
         onfocus="this.style.borderBottomColor='var(--accent)';this.select()"
-        onblur="this.style.borderBottomColor='var(--border)';freezerSetVal('${freezerId}','${eName}',this.value);renderFreezerPage()"
+        onblur="this.style.borderBottomColor='var(--border)';if(this.value!==this.defaultValue)freezerSetVal('${freezerId}','${eName}',this.value);renderFreezerPage()"
         onkeydown="if(event.key==='Enter'){this.blur()}"
         onclick="event.stopPropagation()">`
     : count !== null
@@ -18149,7 +18149,7 @@ function freezerMobileCard(freezerId, name, data, pull, nextPull, canEdit, itemL
                border-bottom:3px solid ${borderColor};border-radius:0;outline:none;
                -moz-appearance:textfield;appearance:textfield;touch-action:manipulation"
         onfocus="this.style.borderBottomColor='var(--accent)';this.select()"
-        onblur="this.style.borderBottomColor='${borderColor}';freezerSetVal('${freezerId}','${eName}',this.value);renderFreezerPage()"
+        onblur="this.style.borderBottomColor='${borderColor}';if(this.value!==this.defaultValue)freezerSetVal('${freezerId}','${eName}',this.value);renderFreezerPage()"
         onkeydown="if(event.key==='Enter'){this.blur()}"
         onclick="event.stopPropagation()">`
     : `<span style="font-size:26px;font-weight:800;color:var(--text)">${hasCount ? count : '—'}</span>`;
@@ -22017,7 +22017,7 @@ function hubRevertStatus(chId) {
 }
 function hubSaveNotes(chId, notes) { hubGetPackEntry(chId).notes = notes; hubSavePackState(); }
 function hubSetPickupTime(chId, timeVal) {
-  if (!authCanAccess('Owner')) return;
+  if (!authCanAccess('Baker')) return;
   const ch = channels.find(c => c.id === chId);
   if (!ch) return;
   ch.pickupTime = timeVal;
@@ -22117,7 +22117,7 @@ function renderHubPage() {
   const session = authGetSession();
   const canBaker = authCanAccess('Baker');
   const canBarista = authCanAccess('Barista');
-  const canOwner = authCanAccess('Owner');
+  const canOwner = authCanAccess('Baker');
   const dow = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][new Date().getDay()];
   const todayStr = new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
 
@@ -23172,7 +23172,7 @@ function openReset() {
   renderOpeningPage();
 }
 
-function openCanManage() { return authCanAccess('Owner'); }
+function openCanManage() { return authCanAccess('Baker'); }
 
 function openAddRow() {
   if (!openCanManage()) { alert('Sign in as Head Baker or Owner to manage tasks.'); return; }
@@ -23587,7 +23587,7 @@ function ingRenderGrid(defs, status) {
   const el = document.getElementById('ing-grid');
   if (!el) return;
   const role    = authCurrentRole();
-  const isOwner = role === 'Owner' || role === 'Head Baker';
+  const isOwner = role !== 'Anyone';
 
   const cats = [], groups = {}, defMap = {};
   defs.forEach(d => {
@@ -27576,9 +27576,9 @@ localStorage.setItem = function(key, value) {
   window.secureSaveTimer = setTimeout(secureFlush, 400);
 };
 // Must match mergeById and mergeBoard in functions/merge.js
-const SECURE_MERGE_KEYS = new Set(['bk_restock_requests', 'bk_consume_log', 'bk_supply_board']);
+const SECURE_MERGE_KEYS = new Set(['bk_restock_requests', 'bk_consume_log', 'bk_supply_board', 'bk_freezer']);
 function secureMerge(key, base, local, remote) {
-  return key === 'bk_supply_board' ? secureMergeBoard(base, local, remote) : secureMergeList(base, local, remote);
+  return key === 'bk_supply_board' || key === 'bk_freezer' ? secureMergeBoard(base, local, remote) : secureMergeList(base, local, remote);
 }
 function secureMergeBoard(base, local, remote) {
   const read = str => JSON.parse(str || '{}');
@@ -27591,7 +27591,8 @@ function secureMergeBoard(base, local, remote) {
     else if (same(theirs, was)) pick = mine;
     else if (!mine || !theirs) pick = mine || theirs;
     else {
-      const newer = (theirs.updatedAt || 0) > (mine.updatedAt || 0) ? theirs : mine;
+      const when = v => typeof v === 'string' ? Date.parse(v) || 0 : v || 0;
+      const newer = when(theirs.updatedAt) > when(mine.updatedAt) ? theirs : mine;
       pick = {};
       for (const f of new Set([...Object.keys(mine), ...Object.keys(theirs)])) {
         const value = same(mine[f], was?.[f]) ? theirs[f] : same(theirs[f], was?.[f]) ? mine[f] : newer[f];
@@ -27634,6 +27635,32 @@ function secureMergeList(base, local, remote) {
   const order = t => String(t.createdAt || t.id);
   return JSON.stringify(result.sort((x, y) => order(y).localeCompare(order(x))));
 }
+// Put only the changes made on this device on top of the cloud copy.
+function secureOverlay(base, local, remote) {
+  const same = (a, c) => JSON.stringify(a) === JSON.stringify(c);
+  const object = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+  const listed = v => Array.isArray(v) && v.every(x => object(x) && x.id !== undefined);
+  if (same(local, base)) return remote;
+  if (object(local) && object(remote)) {
+    const result = {};
+    for (const k of new Set([...Object.keys(remote), ...Object.keys(local)])) {
+      const value = secureOverlay(object(base) ? base[k] : undefined, local[k], remote[k]);
+      if (value !== undefined) result[k] = value;
+    }
+    return result;
+  }
+  if (listed(local) && listed(remote)) {
+    const index = list => new Map((listed(list) ? list : []).map(x => [x.id, x]));
+    const b = index(base), l = index(local), r = index(remote);
+    return [...new Set([...r.keys(), ...l.keys()])].map(id => secureOverlay(b.get(id), l.get(id), r.get(id))).filter(x => x !== undefined);
+  }
+  return local;
+}
+function secureOverlayText(base, local, remote) {
+  const read = s => { if (s === null || s === undefined) return undefined; try { return JSON.parse(s); } catch { return s; } };
+  const merged = secureOverlay(read(base), read(local), read(remote));
+  return typeof merged === 'string' ? merged : JSON.stringify(merged);
+}
 async function secureFlush() {
   if (secureBusy) {
     // Another flush is in progress; reschedule so this call's items are not silently dropped.
@@ -27648,6 +27675,12 @@ async function secureFlush() {
     for (const key of Object.keys(queue)) {
       if (queue !== secureQueue || !secureReady) break;
       const job = queue[key];
+      // Staff records are owner-only; drop automatic startup rewrites from anyone else.
+      if (key === 'bk_staff' && authGetSession().role !== 'Owner') { delete queue[key]; securePersist(); secureReconcile(key); continue; }
+      // Drafts refused under the old owner-only rule can be sent now.
+      if (job.blocked?.message === 'Only an owner can change this setup.' && !job.retried) {
+        job.retried = true; job.operationId = crypto.randomUUID(); delete job.inflight; delete job.blocked;
+      }
       // Older versions could leave these drafts stuck as blocked; resend each once.
       if (job.blocked && SECURE_MERGE_KEYS.has(key) && !job.retried) {
         job.retried = true; job.operationId = crypto.randomUUID(); delete job.inflight; delete job.blocked;
@@ -27713,6 +27746,7 @@ function fbFlushNow() {
       delete secureQueue[key]; securePersist(); secureApply(key, job.blocked.remote); box.close(); box.remove(); secureFlush();
     });
     button('Save my reviewed draft', () => {
+      job.value = secureOverlayText(job.base, job.value, job.blocked.remote); _ls.set(key, job.value); secureRefresh(key);
       job.base = job.blocked.remote; job.operationId = crypto.randomUUID(); delete job.inflight; delete job.blocked;
       securePersist(); box.close(); box.remove(); secureFlush();
     });
@@ -27780,13 +27814,14 @@ function fbSetupListeners(db) {
     sqRefreshStatusBadge();
   }, () => {});
 }
-document.addEventListener('focusout', () => setTimeout(() => {
+// Capture-phase blur: boxes that redraw in onblur are detached before focusout can reach the document.
+document.addEventListener('blur', () => setTimeout(() => {
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) return;
   for (const [key, value] of Object.entries(secureHeld)) {
     delete secureHeld[key];
     if (!secureQueue[key]) secureApply(key, value);
   }
-}, 0));
+}, 0), true);
 async function secureConfirmUnsent() {
   if (!Object.keys(secureQueue).length) return true;
   await Promise.race([secureFlush(), new Promise(r => setTimeout(r, 4000))]);
@@ -27990,7 +28025,7 @@ function dvFmtSlot(slot) {
 function renderDayView() {
   const root = document.getElementById('dv-root');
   if (!root) return;
-  const isOwner = authCanAccess('Owner');
+  const isOwner = authCanAccess('Baker');
   const data = dvGet();
   const day  = dvGetDay(data, _dvDay);
 
@@ -29462,7 +29497,7 @@ var PL_CAT_COLORS = {
 let _plScanMatches = []; // [{receiptItem, entry, newPpg, canConvert, checked}]
 
 function plScanReceipt() {
-  if (!authCanAccess('Owner')) { alert('Owner access required to update prices.'); return; }
+  if (!authCanAccess('Baker')) { alert('Owner access required to update prices.'); return; }
   if (!_fbFunctions) { alert('Cloud sync isn\'t connected — can\'t reach the scan service.'); return; }
   document.getElementById('pl-scan-input').click();
 }
@@ -31400,7 +31435,7 @@ function ucConvert(qty, fromUnit, toUnit) {
 function ucFmt(qty, unit) {
   var q = parseFloat(qty); if (isNaN(q)) return '';
   var s = q%1===0 ? String(q) : (Math.abs(q)<10 ? q.toFixed(2) : q.toFixed(1));
-  return s.replace(/\.?0+$/,'') + (unit?' '+unit:'');
+  return (s.indexOf('.') < 0 ? s : s.replace(/\.?0+$/,'')) + (unit?' '+unit:'');
 }
 function ucToGrams(qty, unit, item) {
   var b = ucToBase(qty, unit);
@@ -31547,7 +31582,7 @@ var _sbSingular = {bags:'bag',cases:'case',boxes:'box',jugs:'jug',bottles:'bottl
 
 function sbParseQtyText(raw) {
   if (!raw) return null;
-  var t = raw.trim();
+  var t = raw.trim().replace(/(\d),(?=\d{3}(\D|$))/g,'$1').replace(/(^|\s)\.(?=\d)/g,'$10.');
   // "15 bags of 4.5 lbs" / "15 bags 4.5 lb" / "2 cases 50 kg"
   var m = t.match(/^(\d+\.?\d*)\s+(bags?|cases?|boxes?|containers?|jugs?|bottles?|cans?|tubs?|blocks?|units?|packs?|bundles?|jars?|buckets?)\s+(?:of\s+|@\s*)?(\d+\.?\d*)\s*-?\s*(lbs?|pounds?|kg|kilograms?|oz|ounces?|g|grams?)\b/i);
   if (m) {
@@ -31561,7 +31596,7 @@ function sbParseQtyText(raw) {
     return { qty: +m[1], unit: m[4].toLowerCase(), pkgLbs: pg2 / 453.592, pkgGrams: pg2 };
   }
   // "6 gallons" / "35 lbs" / "15 bags" / "3 doz"
-  m = t.match(/^(\d+\.?\d*)\s+([a-zA-Z]+\.?)/);
+  m = t.match(/^(\d+\.?\d*)\s*([a-zA-Z]+\.?)/);
   if (m) return { qty: +m[1], unit: m[2].toLowerCase().replace(/\.$/,''), pkgLbs: null, pkgGrams: null };
   // just a number
   m = t.match(/^(\d+\.?\d*)$/);
@@ -31612,7 +31647,11 @@ function sbSmartQtyInput() {
   var exEntry = _sbReceiveItemId ? (sbLoad()[_sbReceiveItemId] || {}) : {};
   var exQty = parseFloat(exEntry.onHandQty), exUnit = exEntry.onHandUnit || '';
   var hasActiveLot = exQty > 0 && exEntry.expiry;
-  if (!hasActiveLot && !isNaN(exQty) && exQty > 0 && exUnit && parsed.qty) {
+  var updating = !exEntry.status || exEntry.status === 'in_stock';
+  if (!hasActiveLot && updating && exQty > 0) {
+    preview += '  ·  replaces ' + ucFmt(exQty, exUnit) + ' on hand';
+    previewEl.style.color = '#5a9acc';
+  } else if (!hasActiveLot && !isNaN(exQty) && exQty > 0 && exUnit && parsed.qty) {
     var added = ucAdd(exQty, exUnit, parsed.qty, parsed.unit || exUnit);
     if (added) {
       preview += '  ·  ' + ucFmt(exQty, exUnit) + ' on hand + ' + ucFmt(parsed.qty, parsed.unit) + ' = ' + ucFmt(added.qty, added.unit) + ' total';
@@ -31667,13 +31706,16 @@ function sbOpenReceiveModal(itemId) {
       lastEl.style.display = 'none';
     }
   }
+  var replaceMode = isInStock && !(entry.onHandQty && parseFloat(entry.onHandQty) > 0 && entry.expiry);
+  var smartLabel = document.querySelector('label[for="sb-recv-smart"]');
+  if (smartLabel) smartLabel.textContent = replaceMode ? 'Amount on hand now' : 'Quantity received';
   var smartEl = document.getElementById('sb-recv-smart');
   if (smartEl) {
-    var sv = entry.onHandQty ? (entry.onHandQty + (entry.onHandUnit ? ' ' + entry.onHandUnit : '')) : '';
+    var sv = replaceMode && entry.onHandQty ? (entry.onHandQty + (entry.onHandUnit ? ' ' + entry.onHandUnit : '')) : '';
     smartEl.value = sv;
   }
   var qtyEl = document.getElementById('sb-recv-qty');
-  if (qtyEl) qtyEl.value = entry.onHandQty || '';
+  if (qtyEl) qtyEl.value = replaceMode ? (entry.onHandQty || '') : '';
   var unitEl = document.getElementById('sb-recv-unit');
   if (unitEl) unitEl.value = entry.onHandUnit || '';
   var priceEl = document.getElementById('sb-recv-price');
@@ -31800,6 +31842,7 @@ function sbConfirmReceive() {
   var id = _sbReceiveItemId;
   var smartRaw = ((document.getElementById('sb-recv-smart') || {}).value || '').trim();
   var parsed = sbParseQtyText(smartRaw);
+  if (smartRaw && !parsed) { alert('Could not read "' + smartRaw + '" as an amount. Try something like 8 lbs. Nothing was changed.'); return; }
   var qty  = parsed ? String(parsed.qty) : ((document.getElementById('sb-recv-qty') || {}).value || '').trim();
   var unit = parsed ? (parsed.unit || '') : ((document.getElementById('sb-recv-unit') || {}).value || '').trim();
   // pkg size from smart parse, or from the pkg field
@@ -31820,19 +31863,26 @@ function sbConfirmReceive() {
   var existing = data[key] || {};
   var hasActiveLot = existing.onHandQty && parseFloat(existing.onHandQty) > 0 && existing.expiry;
   if (hasActiveLot && qty) {
-    // Reserve lot — don't overwrite active
-    data[key] = {
-      ...existing,
-      reserveQty: qty,
-      reserveUnit: unit || existing.onHandUnit || '',
-      reserveExpiry: expiry || '',
-    };
+    // Reserve lot — don't overwrite active. A second delivery adds to the reserve.
+    var resQty = qty, resUnit = unit || existing.reserveUnit || existing.onHandUnit || '', resExpiry = expiry || '';
+    if (parseFloat(existing.reserveQty) > 0) {
+      var sum = ucAdd(parseFloat(existing.reserveQty), existing.reserveUnit || resUnit, parseFloat(qty) || 0, resUnit);
+      if (!sum) { alert('Cannot add "' + resUnit + '" to a reserve counted in "' + existing.reserveUnit + '". Nothing was changed.'); return; }
+      resQty = String(Math.round(sum.qty * 1000) / 1000); resUnit = sum.unit;
+      // Keep the earlier expiry date.
+      resExpiry = [existing.reserveExpiry, expiry].filter(Boolean).sort()[0] || '';
+    }
+    data[key] = { ...existing, reserveQty: resQty, reserveUnit: resUnit, reserveExpiry: resExpiry };
   } else {
     var newEntry = {};
+    var replacing = false;
+    // Confirming with no amount keeps what was already counted.
+    if (!qty) ['onHandQty','onHandUnit','expiry'].forEach(function(f) { if (existing[f]) newEntry[f] = existing[f]; });
     if (existing.par !== undefined && existing.par !== '') newEntry.par = existing.par;
     if (existing.reserveQty) { newEntry.reserveQty = existing.reserveQty; newEntry.reserveUnit = existing.reserveUnit; newEntry.reserveExpiry = existing.reserveExpiry; }
     if (qty) {
-      var exQty2 = parseFloat(existing.onHandQty) || 0;
+      replacing = !existing.status || existing.status === 'in_stock';
+      var exQty2 = replacing ? 0 : (parseFloat(existing.onHandQty) || 0);
       var exUnit2 = existing.onHandUnit || unit || '';
       if (exQty2 > 0 && exUnit2) {
         var addResult = ucAdd(exQty2, exUnit2, parseFloat(qty) || 0, unit || exUnit2);
@@ -31845,13 +31895,16 @@ function sbConfirmReceive() {
           return;
         }
       } else {
-        newEntry.onHandQty = qty; if (unit) newEntry.onHandUnit = unit;
+        newEntry.onHandQty = qty; if (unit || exUnit2) newEntry.onHandUnit = unit || exUnit2;
       }
     }
     if (expiry) newEntry.expiry = expiry;
     if (note)   newEntry.note  = note;
     newEntry.status = 'in_stock';
-    if (qty) {
+    if (replacing || !qty) {
+      // A correction is not a delivery: leave the delivery history alone.
+      ['lastReceivedAt','lastReceivedQty','lastReceivedUnit','lastReceivedFrom'].forEach(function(f) { if (existing[f] !== undefined) newEntry[f] = existing[f]; });
+    } else if (qty) {
       newEntry.lastReceivedAt = Date.now();
       newEntry.lastReceivedQty = qty;
       newEntry.lastReceivedUnit = unit || exUnit2 || '';
@@ -35232,6 +35285,10 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.48': ['Fix — a second reserve delivery adds to the first. Saving a reviewed draft keeps other people\'s changes. Freezer counts merge item by item, so one clash no longer blocks later counts.'],
+  '2.6.47': ['Fix — the stock pop-up no longer erases a count when you save only a price or note, or clear the box. It reads 8lbs, .5 lbs and 1,000 g, warns on text it cannot read, and previews an update as a replacement.'],
+  '2.6.46': ['Fix — a new tablet no longer pushes old startup defaults over your cloud data. Tapping into a freezer count without typing saves nothing. Supply amounts ending in zero display correctly. Receiving adds only what arrived, and Update Stock replaces the count.'],
+  '2.6.45': ['Fix — kitchen staff saves no longer get stuck on freezer lists, recipes, channels, checklists and other setup. Only staff records are owner-only now, and drafts refused under the old rule are resent automatically. Anyone who can see a screen can now use its edit buttons (the Staff tab and the Square end-of-day push stay owner-only).'],
   '2.6.44': ['Saving reliability — refreshing the app keeps you signed in (until the 8-hour session or idle timeout ends). Supply board merges item by item and field by field, so saves no longer get stuck. A red NOT SAVED bar shows unsent work, and signing out or switching user warns first. Waking a tablet fetches the latest data before you can type. Supply and count boxes save when you leave the box or press Enter.'],
   '2.6.43': ['Fix — restock orders from a phone or tablet could get stuck on that device. The board now merges ticket by ticket (app and server), so an out-of-date device no longer has its save rejected; previously stuck drafts are resent automatically. Consumption Log added to the server\'s allowed keys so it syncs.'],
   '2.6.42': ['Inventory Hub tab — Today\'s Board archived (removed from nav). New Inventory tab (page-invhub) replaces it with three inner tabs: Par Report, Morning Pull, and Consumption Log. Par Report and Morning Pull moved from Restock; Restock is now Board-only. Consumption Log lets staff pick a product, tap +1/+2/+3 or enter custom qty, and immediately fires squareConsumeItem (new Cloud Function) which adjusts Square inventory from IN_STOCK to WASTE. Log persisted in bk_consume_log (Firebase-synced), shows today\'s entries with running product totals. Freezer Stock nav button renamed from Inventory.'],
@@ -35853,126 +35910,6 @@ function versionDismiss() {
 
 // Post-signin channel migrations — runs AFTER secureReady = true so saveChannels() properly
 // queues to Firestore. This is the only reliable place to run migrations that must win over cloud.
-function applyPendingChannelMigrations() {
-  const FLAG = 'bk_migration_july_channels_v4';
-  if (localStorage.getItem(FLAG)) return;
-  function ol(product, variation, unitsEach, days) {
-    return { id: 'ol_' + Math.random().toString(36).slice(2, 10), product, variation, unitsEach, days };
-  }
-  function findCh(id, ...nameFragments) {
-    return channels.find(c => c.id === id || (c.name && nameFragments.some(f => c.name.toLowerCase().includes(f))));
-  }
-  const bellas = findCh('ch1', "bella's", 'bella', 'mount kisco');
-  if (bellas) {
-    bellas.activeDays = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
-    bellas.orderLines = [
-      ol('SOURDOUGH',                     'individual',1,{Mon:24,Tue:16,Wed:14,Thu:24,Fri:24,Sat:24,Sun:24}),
-      ol('BAGUETTE',                      'individual',1,{Wed:4,Thu:4,Fri:6,Sat:6,Sun:6}),
-      ol('SOURDOUGH BAGELS',              'individual',1,{Tue:30,Wed:30,Thu:30,Fri:30,Sat:30,Sun:30}),
-      ol('SOURDOUGH EVERYTHING BAGELS',   'individual',1,{Tue:18,Wed:18,Thu:18,Fri:18,Sat:18,Sun:18}),
-      ol('OLIVE SOURDOUGH',               'individual',1,{Mon:2,Tue:2,Wed:2,Thu:2,Fri:3,Sat:3,Sun:3}),
-      ol('CRANBERRY WALNUT SOURDOUGH',    'individual',1,{Mon:2,Tue:2,Wed:2,Thu:2,Fri:3,Sat:3,Sun:3}),
-      ol('BRIOCHE LOAF',                  'individual',1,{Thu:2,Fri:2,Sat:2,Sun:2}),
-      ol('CROISSANT',                     'individual',1,{Mon:18,Tue:18,Wed:18,Thu:18,Fri:24,Sat:42,Sun:36}),
-      ol('CHOCOLATE CROISSANT',           'individual',1,{Mon:8,Tue:6,Wed:8,Thu:10,Fri:12,Sat:16,Sun:12}),
-      ol('ALMOND CROISSANT',              'individual',1,{Mon:8,Tue:6,Wed:6,Thu:8,Fri:8,Sat:12,Sun:12}),
-      ol('CROISSANT CINNAMON BUN',        'individual',1,{Mon:4,Tue:4,Wed:4,Thu:4,Fri:6,Sat:8,Sun:9}),
-      ol('APPLE CINNAMON PULL APART',     'individual',1,{Mon:6,Tue:6,Wed:6,Thu:6,Fri:6,Sat:6,Sun:6}),
-      ol('APPLE CIDER CROISSANT',         'individual',1,{Mon:4,Tue:4,Wed:4,Thu:4,Fri:6,Sat:6,Sun:6}),
-      ol('EVERYTHING ROUND CROISSANT',    'individual',1,{Mon:4,Tue:4,Wed:4,Thu:4,Fri:6,Sat:6,Sun:4}),
-      ol('PUMPKIN MORNING BUN',           'individual',1,{Mon:4,Tue:4,Wed:4,Thu:4,Fri:6,Sat:6,Sun:6}),
-      ol('PEACH COBBLER',                 'individual',1,{Mon:4,Tue:4,Wed:4,Thu:4,Fri:4,Sat:6,Sun:6}),
-      ol('BLUEBERRY MUFFIN',              'individual',1,{Mon:4,Tue:4,Wed:4,Thu:4,Fri:4,Sat:4,Sun:4}),
-      ol('CHOCOLATE CHIP COOKIE',         'individual',1,{Mon:12,Tue:12,Wed:12,Thu:12,Fri:12,Sat:12,Sun:12}),
-      ol('OATMEAL CRANBERRY',             'individual',1,{Mon:8,Tue:8,Wed:8,Thu:8,Fri:8,Sat:12,Sun:8}),
-      ol('RASPBERRY WHITE CHOCOLATE',     'individual',1,{Mon:8,Tue:8,Wed:8,Thu:8,Fri:8,Sat:12,Sun:8}),
-      ol('CHOCOLATE CHIP WALNUT COOKIE',  'individual',1,{Mon:8,Tue:8,Wed:8,Thu:8,Fri:8,Sat:12,Sun:8}),
-      ol('FRENCH MACARON (VANILLA)',      'individual',1,{Mon:20,Tue:20,Wed:20,Thu:20,Fri:20,Sat:20,Sun:20}),
-      ol('FRENCH MACARON (DOUBLE CHOCOLATE)','individual',1,{Mon:20,Tue:20,Wed:20,Thu:20,Fri:20,Sat:20,Sun:20}),
-      ol('FUNFETTI MACARON',              'individual',1,{Mon:20,Tue:20,Wed:20,Thu:20,Fri:20,Sat:20,Sun:20}),
-      ol('SMORES MACARON',                'individual',1,{Mon:20,Tue:20,Wed:20,Thu:20,Fri:20,Sat:20,Sun:20}),
-      ol('PUMPKIN CREME PIE MACARON',     'individual',1,{Mon:20,Tue:20,Wed:20,Thu:20,Fri:20,Sat:20,Sun:20}),
-      ol('RASPBERRY MACARON',             'individual',1,{Mon:20,Tue:20,Wed:20,Thu:20,Fri:20,Sat:20,Sun:20}),
-      ol('CHOCOLATE CAKE SLICE',          'individual',1,{Mon:6,Tue:6,Wed:6,Thu:6,Fri:6,Sat:6,Sun:6}),
-      ol('LEMON CAKE SLICE',              'individual',1,{Mon:6,Tue:6,Wed:6,Thu:6,Fri:6,Sat:6,Sun:6}),
-      ol('COFFEE CAKE SLICE',             'individual',1,{Mon:6,Tue:6,Wed:6,Thu:6,Fri:6,Sat:6,Sun:6}),
-      ol('VANILLA CUPCAKE',               'individual',1,{Mon:6,Tue:6,Wed:6,Thu:6,Fri:6,Sat:6,Sun:6}),
-      ol('CHOCOLATE CUPCAKE',             'individual',1,{Mon:6,Tue:6,Wed:6,Thu:6,Fri:6,Sat:6,Sun:6}),
-      ol('CAKE POP CHOCOLATE',            'individual',1,{Mon:6,Tue:8,Wed:8,Thu:8,Fri:8,Sat:10,Sun:8}),
-      ol('CAKE POP FUNFETTI',             'individual',1,{Mon:6,Tue:8,Wed:8,Thu:8,Fri:8,Sat:10,Sun:8}),
-      ol('CAKE POP LEMON',                'individual',1,{Mon:6,Tue:8,Wed:8,Thu:8,Fri:8,Sat:10,Sun:8}),
-      ol('CAKE POP RED VELVET',           'individual',1,{Mon:6,Tue:8,Wed:8,Thu:8,Fri:8,Sat:10,Sun:8}),
-      ol('SOURDOUGH PRETZEL (FREEZER PACKS)','individual',1,{Tue:3,Wed:3,Thu:3,Fri:3,Sat:3,Sun:3}),
-      ol('ENGLISH MUFFIN (FREEZER PACKS)','individual',1,{Tue:3,Wed:3,Thu:3,Fri:3,Sat:3,Sun:3}),
-      ol('PIZZA DOUGH (FREEZER)',         'individual',1,{Tue:6,Wed:6,Thu:6,Fri:6,Sat:6,Sun:6}),
-    ];
-  }
-  const roch = findCh('ch3', 'rochambeau');
-  if (roch) {
-    roch.orderLines = [
-      ol('SOURDOUGH',                  'individual',1,{Wed:4,Sat:3}),
-      ol('BAGUETTE',                   'individual',1,{Wed:3,Sat:2}),
-      ol('CROISSANT',                  'individual',1,{Wed:6,Sat:6}),
-      ol('ALMOND CROISSANT',           'individual',1,{Wed:3,Sat:3}),
-      ol('CHOCOLATE CROISSANT',        'individual',1,{Wed:5,Sat:5}),
-      ol('OLIVE SOURDOUGH',            'individual',1,{Wed:2,Sat:2}),
-      ol('CRANBERRY WALNUT SOURDOUGH', 'individual',1,{Wed:4,Sat:3}),
-      ol('CHOCOLATE CHIP COOKIE',      '3-pack',    3,{Wed:3,Sat:3}),
-      ol('OATMEAL CRANBERRY',          '3-pack',    3,{Wed:3,Sat:3}),
-      ol('RASPBERRY WHITE CHOCOLATE',  '3-pack',    3,{Wed:3,Sat:3}),
-    ];
-  }
-  const lpc = findCh('ch4', 'lpc', 'little pink');
-  if (lpc) {
-    lpc.activeDays = ['Tue','Thu','Fri','Sat'];
-    lpc.orderLines = [
-      ol('SOURDOUGH',               'individual',1,{Tue:2,Thu:3,Sat:4}),
-      ol('CROISSANT',               'individual',1,{Tue:12,Thu:12,Sat:12}),
-      ol('CHOCOLATE CROISSANT',     'individual',1,{Tue:6,Thu:6,Fri:6,Sat:6}),
-      ol('ROUND CROISSANT',         'individual',1,{Tue:12,Thu:12,Sat:12}),
-      ol('APPLE CINNAMON PULL APART','individual',1,{Tue:6,Thu:6,Fri:6,Sat:6}),
-      ol('CIABATTA ROLLS',          'individual',1,{Tue:6,Sat:6}),
-    ];
-  }
-  const mksf = findCh('ch7', 'mksf', 'mkfm', 'seafood', 'kisco seafood');
-  if (mksf) {
-    mksf.activeDays = ['Thu','Sat'];
-    const sdLine = (mksf.orderLines || []).find(l => l.product === 'SOURDOUGH');
-    if (sdLine) { sdLine.days = {Thu:12,Sat:12}; }
-    else { if (!mksf.orderLines) mksf.orderLines = []; mksf.orderLines.push(ol('SOURDOUGH','individual',1,{Thu:12,Sat:12})); }
-  }
-  const nffc = findCh('ch8', 'nffc', 'upper west');
-  if (nffc) {
-    const sdLine = (nffc.orderLines || []).find(l => l.product === 'SOURDOUGH');
-    if (sdLine) { sdLine.days = {Wed:36}; }
-    else { if (!nffc.orderLines) nffc.orderLines = []; nffc.orderLines.push(ol('SOURDOUGH','individual',1,{Wed:36})); }
-  }
-  if (!channels.find(c => c.id === 'ch_bedford' || (c.name && c.name.toLowerCase().includes('bedford')))) {
-    channels.push({
-      id: 'ch_bedford', name: 'Bedford Farms', type: 'wholesale',
-      contact: '', notes: 'Wholesale retail — Fri/Sat/Sun deliveries; cookies in 3-packs',
-      alwaysOn: false, activeDays: ['Fri','Sat','Sun'], activeThisWeek: false,
-      orderLines: [
-        ol('CHOCOLATE CHIP COOKIE',    '3-pack',    3,{Fri:3,Sat:3,Sun:3}),
-        ol('OATMEAL CRANBERRY',        '3-pack',    3,{Fri:3,Sat:3,Sun:3}),
-        ol('RASPBERRY WHITE CHOCOLATE','3-pack',    3,{Fri:3,Sat:3,Sun:3}),
-        ol('CROISSANT',          'individual',1,{Fri:2,Sat:2,Sun:2}),
-        ol('ALMOND CROISSANT',   'individual',1,{Fri:2,Sat:2,Sun:2}),
-        ol('CHOCOLATE CROISSANT','individual',1,{Fri:2,Sat:2,Sun:2}),
-        ol('APPLE CINNAMON PULL APART','individual',1,{Fri:2,Sat:2,Sun:2}),
-        ol('CHOCOLATE CUPCAKE',  'individual',1,{Sat:3,Sun:3}),
-        ol('BREAD PUDDING',      'individual',1,{Sat:2,Sun:2}),
-        ol('COFFEE CAKE',        'individual',1,{Fri:1,Sat:1,Sun:1}),
-        ol('SOURDOUGH PRETZEL (SINGLE)','individual',1,{Fri:2,Sat:3,Sun:3}),
-      ],
-    });
-  }
-  saveChannels();
-  localStorage.setItem(FLAG, '1');
-  if (typeof renderChannelsPage === 'function' && document.getElementById('page-channels')?.classList.contains('active')) {
-    renderChannelsPage();
-  }
-}
 
 // One-time backfill: stamp recipeId on every existing order line that lacks it.
 // Runs post-signin so saveChannels() goes through the Firestore pipeline.
@@ -36031,12 +35968,15 @@ async function secureStartSession(member, sessionEnd) {
     // Merge any edits made before auth was ready into the queue so they win over cloud.
     const preAuth = window._securePreAuthDrafts || {};
     window._securePreAuthDrafts = {};
-    Object.entries(preAuth).forEach(([key, value]) => {
-      if (!secureQueue[key]) secureQueue[key] = { base: secureBases[key] ?? null, value, operationId: crypto.randomUUID() };
-    });
     snapshots.forEach((snap, i) => {
       const key = [...FB_SYNC_KEYS][i];
       const cloudVal = snap.data()?.value ?? null;
+      // Writes made before the first sign-in are startup defaults: keep them only if the cloud has nothing.
+      // Writes made after a sign-out are real edits and are always kept.
+      if (!secureQueue[key] && key in preAuth && (window.secureHadSession || cloudVal === null)) {
+        secureQueue[key] = { base: cloudVal === null ? null : (secureBases[key] ?? null), value: preAuth[key], operationId: crypto.randomUUID() };
+        securePersist();
+      }
       if (secureQueue[key]) {
         // Local has pending or pre-auth draft — keep it, update local storage.
         _ls.set(key, secureQueue[key].value); secureRefresh(key);
@@ -36054,7 +35994,7 @@ async function secureStartSession(member, sessionEnd) {
     });
     secureReady = true;
     rrInitSeenIds(); // snapshot existing tickets so stale ones don't trigger an alert on login
-    applyPendingChannelMigrations();
+    window.secureHadSession = true;
     backfillOrderLineRecipeIds();
     localStorage.removeItem('bk_staff_pins');
     localStorage.removeItem('bk_auth_session');
