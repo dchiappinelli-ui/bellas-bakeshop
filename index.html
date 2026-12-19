@@ -4487,7 +4487,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.48';
+const APP_VERSION      = '2.6.50';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -5126,7 +5126,140 @@ function renderStaffPage() {
 }
 
 function save() {
+  // Stamp who last changed each recipe.
+  try {
+    const session = secureReady && authGetSession();
+    if (session) {
+      const bare = r => JSON.stringify({ ...r, updatedAt: 0, updatedBy: 0, verifiedAt: 0, verifiedBy: 0 });
+      const before = new Map(JSON.parse(localStorage.getItem('bk_recipes') || '[]').map(r => [r.id, bare(r)]));
+      recipes.forEach(r => { if (before.get(r.id) !== bare(r)) { r.updatedAt = Date.now(); r.updatedBy = session.name; } });
+    }
+  } catch (e) { console.warn('Recipe date not stamped', e); }
   localStorage.setItem('bk_recipes', JSON.stringify(recipes));
+}
+
+function recipeDatesText(r) {
+  const day = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  const edited = r.updatedAt ? 'Edited ' + day(r.updatedAt) + (r.updatedBy ? ' by ' + r.updatedBy : '') : 'No edit recorded';
+  const checked = !r.verifiedAt ? 'never verified on a bake'
+    : 'verified ' + day(r.verifiedAt) + ' by ' + r.verifiedBy + (r.updatedAt > r.verifiedAt ? ' (edited since)' : '');
+  return edited + ' · ' + checked;
+}
+function recipeMarkVerified(id) {
+  const r = recipes.find(x => x.id === id), session = authGetSession();
+  if (!r || !session || !confirm('Mark "' + r.name + '" as checked on a real bake today? This also clears its "guess" marks.')) return;
+  (r.stages || []).forEach(s => delete s.guess);
+  save();
+  r.verifiedAt = Date.now(); r.verifiedBy = session.name;
+  save();
+  openRecipeModal(id);
+}
+
+// ── Fill the gaps: a short interview about one existing recipe ──
+let _riState = null;
+const RI_FIELDS = { name: 'Name', day: 'Day', activeMins: 'Hands-on min', waitMins: 'Wait min', fixedTiming: "Can't slip", equipment: 'Equipment', temp: 'Temperature', doneWhen: 'Done when', notes: 'Notes' };
+function riOpen(id) {
+  const r = recipes.find(x => x.id === id);
+  if (!r) return;
+  const box = document.createElement('dialog');
+  box.id = 'ri-box';
+  box.style.cssText = 'margin:auto;width:min(760px,94vw);max-height:90vh;overflow:auto;padding:20px;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:12px';
+  box.innerHTML = '<div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:10px"><strong id="ri-title"></strong><button class="btn btn-ghost btn-sm" id="ri-close">Close</button></div>'
+    + '<div id="ri-chat" style="display:flex;flex-direction:column;gap:8px;max-height:34vh;overflow:auto"></div>'
+    + '<textarea id="ri-input" rows="2" placeholder="Answer here. Not sure is fine." style="width:100%;margin-top:8px;box-sizing:border-box"></textarea>'
+    + '<div style="display:flex;gap:8px;margin-top:6px;align-items:center"><button class="btn btn-primary btn-sm" id="ri-send">Send</button><span id="ri-status" style="font-size:12px;color:var(--muted)"></span></div>'
+    + '<div style="margin-top:14px;font-weight:700;font-size:13px">Proposed changes</div><ul id="ri-changes" style="font-size:12px;margin:6px 0;padding-left:18px"></ul>'
+    + '<button class="btn btn-success" id="ri-apply">Apply changes to recipe</button>';
+  document.body.append(box);
+  _riState = { id, messages: [], proposal: null, busy: false };
+  box.querySelector('#ri-title').textContent = 'Fill the gaps: ' + r.name;
+  box.querySelector('#ri-close').onclick = () => { if (!riChanges().length || confirm('Close without applying the proposed changes?')) { box.close(); box.remove(); } };
+  box.addEventListener('cancel', e => { e.preventDefault(); box.querySelector('#ri-close').click(); });
+  box.querySelector('#ri-send').onclick = () => riSend(box.querySelector('#ri-input').value);
+  box.querySelector('#ri-apply').onclick = riApply;
+  box.showModal();
+  riSend('Please look over this recipe and ask me about the most important gap.', true);
+}
+// What would change: only real differences, and never an existing ingredient amount.
+function riChanges() {
+  const st = _riState, r = st && recipes.find(x => x.id === st.id), out = [];
+  if (!r || !st.proposal) return out;
+  const empty = v => v === undefined || v === null || v === '' || v === false;
+  st.proposal.stages.forEach(p => {
+    const old = (r.stages || []).find(s => s.id === p.id);
+    if (!old) { out.push({ text: 'New step: ' + p.name + ' (' + (p.activeMins || 0) + ' min hands-on, ' + (p.waitMins || 0) + ' waiting)' + (p.guess ? ' — guess' : '') }); return; }
+    const diffs = Object.keys(RI_FIELDS).filter(f => p[f] !== undefined && !(empty(p[f]) && empty(old[f])) && !(empty(p[f]) && typeof p[f] !== 'boolean') && String(p[f]) !== String(old[f] ?? (f === 'day' ? 1 : f === 'fixedTiming' ? false : '')));
+    if (diffs.length) out.push({ text: old.name + ': ' + diffs.map(f => RI_FIELDS[f] + ' ' + (empty(old[f]) ? '' : old[f] + ' → ') + (p[f] === true ? 'yes' : p[f] === false ? 'no' : p[f])).join(', ') + (p.guess ? ' — guess' : '') });
+  });
+  (st.proposal.ingredients || []).forEach(i => {
+    const old = (r.ingredients || []).find(x => x.name.toLowerCase() === String(i.name).toLowerCase());
+    if (i.quantity > 0 && !(old && Number(old.quantity) > 0)) out.push({ text: 'Ingredient: ' + i.quantity + ' ' + (i.unit || '') + ' ' + i.name });
+  });
+  return out;
+}
+function riRender() {
+  const box = document.getElementById('ri-box'), st = _riState;
+  if (!box) return;
+  const chat = box.querySelector('#ri-chat');
+  chat.replaceChildren(...st.messages.filter(m => !m.hidden).map(m => { const d = document.createElement('div'); d.textContent = m.content; d.style.cssText = 'padding:8px 12px;border-radius:10px;max-width:88%;white-space:pre-wrap;background:var(--surface' + (m.role === 'user' ? '2' : '') + ');align-self:' + (m.role === 'user' ? 'flex-end' : 'flex-start'); return d; }));
+  chat.scrollTop = chat.scrollHeight;
+  const changes = riChanges();
+  box.querySelector('#ri-changes').replaceChildren(...(changes.length ? changes : [{ text: 'Nothing yet.' }]).map(c => { const li = document.createElement('li'); li.textContent = c.text; return li; }));
+  box.querySelector('#ri-send').disabled = st.busy;
+  box.querySelector('#ri-apply').disabled = st.busy || !changes.length;
+}
+async function riSend(text, hidden) {
+  const st = _riState, box = document.getElementById('ri-box'), r = st && recipes.find(x => x.id === st.id);
+  text = String(text || '').trim();
+  if (!r || !box || st.busy || !text) return;
+  st.busy = true;
+  st.messages.push({ role: 'user', content: text, hidden: !!hidden });
+  box.querySelector('#ri-input').value = '';
+  box.querySelector('#ri-status').textContent = 'Thinking…';
+  riRender();
+  try {
+    const stages = st.proposal ? st.proposal.stages : (r.stages || []).map(s => ({ id: s.id, name: s.name, day: s.day || 1, activeMins: s.activeMins || 0, waitMins: s.waitMins || 0, fixedTiming: !!s.fixedTiming, equipment: s.equipment || '', temp: s.temp || '', doneWhen: s.doneWhen || '', notes: s.notes || '' }));
+    const out = await secureCall('recipeInterview', {
+      recipe: { name: r.name, category: r.category, yield: r.yield, notes: r.notes, ingredients: (r.ingredients || []).map(i => ({ name: i.name, quantity: i.quantity, unit: i.unit })), stages, ingredientsGivenSoFar: st.proposal?.ingredients || [] },
+      equipment: TL_EQUIPMENT.map(e => ({ id: e.id, label: e.label })),
+      messages: st.messages.map(m => ({ role: m.role, content: m.content })),
+    });
+    st.proposal = out;
+    st.messages.push({ role: 'assistant', content: out.reply });
+    box.querySelector('#ri-status').textContent = '';
+  } catch (e) {
+    st.messages.pop();
+    if (!hidden) box.querySelector('#ri-input').value = text;
+    box.querySelector('#ri-status').textContent = 'That did not go through: ' + e.message + ' Press Send to try again.';
+    if (hidden) box.querySelector('#ri-input').value = text;
+  }
+  st.busy = false;
+  riRender();
+}
+function riApply() {
+  const st = _riState, r = st && recipes.find(x => x.id === st.id);
+  if (!r || !st.proposal) return;
+  const old = new Map((r.stages || []).map(s => [s.id, s]));
+  const next = st.proposal.stages.map((p, i) => {
+    const s = old.get(p.id) || { id: Date.now() + i, skill: 'Baker' };
+    old.delete(p.id);
+    Object.keys(RI_FIELDS).forEach(f => { if (p[f] !== undefined && (p[f] !== '' || !s[f])) s[f] = p[f]; });
+    if (p.guess) s.guess = true; else delete s.guess;
+    return s;
+  });
+  r.stages = [...next, ...old.values()];
+  r.ingredients = r.ingredients || [];
+  (st.proposal.ingredients || []).forEach((i, n) => {
+    if (!(i.quantity > 0)) return;
+    const have = r.ingredients.find(x => x.name.toLowerCase() === String(i.name).toLowerCase());
+    if (!have) r.ingredients.push({ id: Date.now() + n + 0.5, name: i.name, quantity: i.quantity, unit: i.unit || '', costPerUnit: 0 });
+    else if (!(Number(have.quantity) > 0)) { have.quantity = i.quantity; have.unit = i.unit || have.unit; }
+  });
+  save();
+  const box = document.getElementById('ri-box');
+  box.close(); box.remove();
+  openRecipeModal(st.id);
+  toastSaved('Recipe updated');
 }
 
 // ============ FULL BACKUP / RESTORE ============
@@ -6248,6 +6381,7 @@ function _buildRecipeModalHtml(r, tab) {
         <span id="recipe-saved-${r.id}" style="display:none;font-size:11px;font-weight:600;color:#4a9c6e;background:#1e3a2f;border-radius:3px;padding:1px 8px;white-space:nowrap">✓ saved</span>
         <!-- Action buttons in header -->
         <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+          <button onclick="riOpen(${r.id})" style="background:var(--accent);color:#fff;border:none;border-radius:6px;padding:7px 12px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap">💬 Fill the gaps</button>
           <button onclick="sendRecipeToDoughTimer(${r.id})"
             style="background:#1a3a8a;color:#fff;border:none;border-radius:6px;padding:7px 12px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap">
             ⏱ Timer</button>
@@ -6272,6 +6406,7 @@ function _buildRecipeModalHtml(r, tab) {
       <div style="font-size:12px;color:var(--muted);padding-left:32px;margin-top:3px">
         ${r.yield ? r.yield + ' · ' : ''}${r.stages.length} stage${r.stages.length!==1?'s':''} · <span style="color:${catM.color}">${catM.name}</span>
       </div>
+      <div style="font-size:11px;color:var(--muted);padding-left:32px;margin-top:3px">${recipeDatesText(r)} <button class="btn btn-ghost btn-sm" onclick="recipeMarkVerified(${r.id})">✓ I checked this on a bake</button></div>
     </div>
 
     <div id="recipe-modal-tabs" style="display:flex;padding:0 20px;border-bottom:1px solid var(--border);margin-top:14px;flex-shrink:0">
@@ -6711,6 +6846,7 @@ function recipeStagesHtml(r, SKILLS) {
       ${dayKeys.map(dayNum => `
         <div style="margin:14px 0 8px;display:flex;align-items:center;gap:8px">
           <div style="font-weight:700;font-size:12px;color:var(--accent);text-transform:uppercase;letter-spacing:0.6px">Day ${dayNum}</div>
+          <div style="font-size:11px;color:var(--muted)">${recipeTimeText(byDay[dayNum])}</div>
           <div style="flex:1;height:1px;background:var(--border)"></div>
         </div>
         ${byDay[dayNum].map(s => `
@@ -6750,6 +6886,7 @@ function recipeStagesHtml(r, SKILLS) {
                 </select></div>
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:12px;margin:4px 0 6px">
+              ${(s.waitMins||0) > 0 ? `<label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:11px;color:var(--muted)"><input type="checkbox" ${s.fixedTiming?'checked':''} style="cursor:pointer;accent-color:#c62828" onchange="updateStage(${r.id},${s.id},'fixedTiming',this.checked)"><span>⏱ Next step can't slip</span></label>` : ''}
               ${(s.waitMins||0) > 0 ? `<label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:11px;color:var(--muted)">
                 <input type="checkbox" ${s.handsFree!==false?'checked':''} style="cursor:pointer;accent-color:var(--accent)"
                   onchange="updateStage(${r.id},${s.id},'handsFree',this.checked)">
@@ -6772,6 +6909,11 @@ function recipeStagesHtml(r, SKILLS) {
               <div class="form-group" style="margin:0"><label>Stage Notes</label>
                 <input type="text" value="${(s.notes||'').replace(/"/g,'&quot;')}" placeholder="Notes..."
                   onchange="updateStage(${r.id},${s.id},'notes',this.value)"></div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 2fr auto;gap:8px;align-items:end;margin-top:6px">
+              <div class="form-group" style="margin:0"><label>Temperature</label><input type="text" value="${String(s.temp||'').replace(/"/g,'&quot;')}" onchange="updateStage(${r.id},${s.id},'temp',this.value)"></div>
+              <div class="form-group" style="margin:0"><label>Done when</label><input type="text" value="${String(s.doneWhen||'').replace(/"/g,'&quot;')}" onchange="updateStage(${r.id},${s.id},'doneWhen',this.value)"></div>
+              <span style="font-size:11px;color:#cc6600;font-weight:700">${s.guess?'guess, check it':''}</span>
             </div>
             ${(()=>{ const pctSum=r.stages.reduce((s,x)=>s+(x.valuePct||0),0); return pctSum>0&&pctSum!==100?`<div style="margin-top:5px;font-size:11px;color:#cc6600;font-weight:700">⚠ Value % sum = ${pctSum}% (should be 100%)</div>`:''; })()}
           </div>
@@ -15193,6 +15335,40 @@ function tlResetLaneHeight(rowId) {
 }
 
 // Returns progressively darker shades of the same category color (idx 0 = original, 1 = 87%, 2 = 74%...)
+// Darker = hands-on, lighter = waiting, red line = the next step cannot slip. Drawn to scale from a block's steps.
+function tlShade(b, px) {
+  const steps = (b.subSteps || []).filter(s => s.offset !== undefined && s.activeMins !== undefined);
+  if (!steps.length) return '';
+  const stops = [];
+  const add = (color, from, to) => { if (to > from) stops.push(color + ' ' + (from * px) + 'px ' + (to * px) + 'px'); };
+  let end = 0;
+  steps.forEach(s => {
+    const mid = s.offset + s.activeMins, stop = mid + s.waitMins, mark = s.fixedTiming ? 3 / px : 0;
+    add('transparent', end, s.offset);
+    add('rgba(0,0,0,0.28)', s.offset, mid);
+    add('rgba(255,255,255,0.42)', mid, stop - mark);
+    if (mark) add('#c62828', Math.max(mid, stop - mark), stop);
+    end = stop;
+  });
+  return 'linear-gradient(90deg,' + stops.join(',') + ',transparent ' + (end * px) + 'px)';
+}
+function recipeTimeText(stages) {
+  const active = stages.reduce((n, s) => n + (s.activeMins || 0), 0), total = active + stages.reduce((n, s) => n + (s.waitMins || 0), 0);
+  const fixed = stages.filter(s => s.fixedTiming).length;
+  return active + 'm hands-on · ' + wpFmtMins(total) + ' start to finish' + (fixed ? ' · ⏱ ' + fixed + ' step' + (fixed > 1 ? 's' : '') + " can't slip" : '');
+}
+// One schedule block for a recipe day, with exact step times.
+function tlRecipeSteps(stages) {
+  let offset = 0;
+  const subSteps = stages.map(s => {
+    const step = { id: 'ss_' + Date.now() + '_' + Math.random().toString(36).slice(2,7), label: s.name + (s.fixedTiming ? ' ⏱' : ''), done: false, offset,
+      activeMins: s.activeMins || 0, waitMins: s.waitMins || 0, fixedTiming: !!s.fixedTiming, equipment: s.equipment || null,
+      handsFree: s.handsFree !== false, criticalMoment: s.criticalMoment || false };
+    offset += step.activeMins + step.waitMins;
+    return step;
+  });
+  return { subSteps, totalMins: Math.ceil(offset / 5) * 5 };
+}
 function tlCatShade(hex, idx) {
   if (!hex || hex[0] !== '#' || idx === 0) return hex;
   const factor = Math.max(0.6, 1 - idx * 0.13);
@@ -15325,7 +15501,7 @@ function renderTimeline() {
           onclick="event.stopPropagation();tlOpenEdit('${isMirror&&srcBlock?srcBlock.id:b.id}')"
           title="${b.label}${b.notes?' · '+b.notes:''}"
           style="position:absolute;left:${bx}px;top:${by}px;width:${bw}px;height:${bh}px;
-                 background:${blockDone?cat.bg:isMirror?'transparent':blockColor};
+                 background:${blockDone?cat.bg:isMirror?'transparent':(tlShade(b, TL_PX_PER_MIN) ? tlShade(b, TL_PX_PER_MIN) + ',' : '') + blockColor};
                  ${isMirror?`border:2px dashed ${blockColor};`:''}
                  border-radius:5px;padding:5px 7px;cursor:pointer;overflow:hidden;
                  box-sizing:border-box;
@@ -16208,25 +16384,12 @@ function tlInsertRecipe() {
 
   if (stages.length === 0) { alert(`No stages found for Day ${planDay} of ${r.name}. Check the recipe definition.`); return; }
 
-  stages.forEach(stage => {
-    const activeDur = Math.max(15, Math.ceil((stage.activeMins || 15) / 15) * 15);
-    const waitDur   = stage.waitMins ? Math.ceil(stage.waitMins / 15) * 15 : 0;
-    const totalDur  = activeDur + waitDur;
-    const noteParts = [];
-    if (stage.notes) noteParts.push(stage.notes);
-    if (waitDur > 0)  noteParts.push(`${stage.activeMins}m active + ${stage.waitMins}m wait`);
-    visBlocks.push({
-      id:           'vb' + Date.now() + '_' + Math.random().toString(36).slice(2,5),
-      rowId,
-      startMins:    cursor,
-      durationMins: totalDur,
-      label:        stage.name,
-      notes:        noteParts.join(' · '),
-      cat:          tlStageToCat(stage),
-    });
-    cursor += totalDur;
+  const run = tlRecipeSteps(stages);
+  visBlocks.push({
+    id: 'vb' + Date.now() + '_' + Math.random().toString(36).slice(2,5),
+    rowId, startMins: cursor, durationMins: run.totalMins,
+    label: r.name, notes: recipeTimeText(stages), cat: tlStageToCat(stages[0]), subSteps: run.subSteps,
   });
-
   saveVisBlocks();
   tlCloseRecipeModal();
   renderTimeline();
@@ -16299,8 +16462,8 @@ function tlGenerateFromBoard() {
       const bakeDay = allDays[allDays.length - 1] || 1;
       stages = (rec.stages || []).filter(s => (s.day || 1) === bakeDay);
       stages.forEach(stage => {
-        const activeDur = Math.max(15, Math.ceil((stage.activeMins || 15) / 15) * 15);
-        const waitDur   = stage.waitMins ? Math.ceil(stage.waitMins / 15) * 15 : 0;
+        const activeDur = stage.activeMins || 0;
+        const waitDur   = stage.waitMins || 0;
         const dur       = activeDur + waitDur;
         const stageOffset = totalDur;
         stageTimings.push({ stage, offset: stageOffset, dur });
@@ -16314,9 +16477,11 @@ function tlGenerateFromBoard() {
           equipment: stage.equipment || null,
           handsFree: stage.handsFree !== false,
           criticalMoment: stage.criticalMoment || false,
+          fixedTiming: !!stage.fixedTiming,
         });
         totalDur += dur;
       });
+      totalDur = Math.ceil(totalDur / 5) * 5;
     }
     if (totalDur === 0) totalDur = Math.max(15, Math.ceil((item.estMins || 60) / 15) * 15);
     const domCat = stages.length > 0 ? tlStageToCat(stages[0]) : 'other';
@@ -16356,8 +16521,8 @@ function tlGenerateFromBoard() {
           // and is not immediately followed by a critical active stage
           for (let si = 0; si < prev.stageTimings.length; si++) {
             const { stage, offset } = prev.stageTimings[si];
-            const activeDur = Math.max(15, Math.ceil((stage.activeMins || 15) / 15) * 15);
-            const waitDur   = stage.waitMins ? Math.ceil(stage.waitMins / 15) * 15 : 0;
+            const activeDur = stage.activeMins || 0;
+            const waitDur   = stage.waitMins || 0;
             if (stage.handsFree !== false && waitDur >= 15) {
               const candidate = prev.itemStart + offset + activeDur;
               // Skip this window if the stage immediately following is critical —
@@ -16555,7 +16720,7 @@ function tlBuildSheetHtml(rows, dateStr, startMins, endMins, title, subtitle) {
       const by  = ti * TRACK_H + 5;
       const bh  = TRACK_H - 10;
       gantt += `<div style="position:absolute;left:${bx}px;top:${by}px;width:${bw}px;height:${bh}px;
-                  background:${cat.color};border-radius:4px;display:flex;align-items:center;
+                  background:${tlShade(b, PX) ? tlShade(b, PX) + ',' : ''}${cat.color};print-color-adjust:exact;-webkit-print-color-adjust:exact;border-radius:4px;display:flex;align-items:center;
                   padding:0 7px;overflow:hidden;box-sizing:border-box">
         <span style="font-size:11px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;
                      text-overflow:ellipsis;text-shadow:0 1px 2px rgba(0,0,0,0.35)">${bw>40?b.label:''}</span>
@@ -24621,7 +24786,7 @@ function wpPlanStageDays(recipe, bakeDayKey, bakeMondayStr) {
     const label = stages.map(s => s.name || ('Stage ' + dayNum)).join(' + ');
     const totalMins = stages.reduce((sum, s) => sum + (s.activeMins || 0), 0);
     const skill = (stages.find(s => s.skill) || {}).skill || '';
-    return { label, dayKey: stageDayKey, mondayStr: wpMondayStr(stageMon), dayName: WP_DAY_NAMES[stageDayKey] || stageDayKey, dayNum: parseInt(dayNum), totalMins, skill };
+    return { label, timeText: recipeTimeText(stages), dayKey: stageDayKey, mondayStr: wpMondayStr(stageMon), dayName: WP_DAY_NAMES[stageDayKey] || stageDayKey, dayNum: parseInt(dayNum), totalMins, skill };
   });
 }
 
@@ -24678,7 +24843,7 @@ function _wpOpenBatchPlanModal(item) {
         background:${bg};border-radius:6px;margin-bottom:6px">
         <div style="flex:1">
           <div style="font-size:13px;font-weight:800;color:${tc}">${stage.label}</div>
-          ${stage.totalMins ? `<div style="font-size:11px;color:${sub};margin-top:1px">${stage.totalMins} min${stage.skill ? ' · ' + stage.skill : ''}</div>` : ''}
+          <div style="font-size:11px;color:${sub};margin-top:1px">${stage.timeText}${stage.skill ? ' · ' + stage.skill : ''}</div>
         </div>
         <div style="font-size:12px;font-weight:800;color:${tc};white-space:nowrap">${dateLabel}</div>
       </div>`;
@@ -35285,6 +35450,8 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.50': ['New — Fill the gaps: open a recipe and answer a few questions to complete its timing and details. Nothing changes until you press Apply. Recipes now show when they were last edited and verified, and stages have Temperature and Done when.'],
+  '2.6.49': ['New — Schedule tab recipe blocks are drawn to scale: darker is hands-on, lighter is waiting. Tick "Next step can\'t slip" on a recipe stage to mark it in red. Recipes and batch plans show hands-on and start-to-finish time.'],
   '2.6.48': ['Fix — a second reserve delivery adds to the first. Saving a reviewed draft keeps other people\'s changes. Freezer counts merge item by item, so one clash no longer blocks later counts.'],
   '2.6.47': ['Fix — the stock pop-up no longer erases a count when you save only a price or note, or clear the box. It reads 8lbs, .5 lbs and 1,000 g, warns on text it cannot read, and previews an update as a replacement.'],
   '2.6.46': ['Fix — a new tablet no longer pushes old startup defaults over your cloud data. Tapping into a freezer count without typing saves nothing. Supply amounts ending in zero display correctly. Receiving adds only what arrived, and Update Stock replaces the count.'],
