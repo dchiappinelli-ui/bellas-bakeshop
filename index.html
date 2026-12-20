@@ -1251,6 +1251,7 @@ document.addEventListener('DOMContentLoaded', function() {
       <button onclick="printRecipeBook()"
         style="background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:9px 14px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap"
         title="Print all recipes, or just the current category filter">🖨 Print Book</button>
+      <button class="btn btn-ghost btn-sm" onclick="riImportOpen()" style="color:var(--accent);border-color:var(--accent)">💬 Paste from interview</button>
       <button class="btn btn-ghost btn-sm" onclick="openBulkImportModal()" style="color:var(--muted);border-color:var(--border)">📋 Bulk Import</button>
       <button class="btn btn-ghost btn-sm" onclick="resetRecipesToDefaults()" style="color:var(--danger);border-color:var(--danger);font-size:11px" title="Reset All Recipes to Defaults">↺ Reset</button>
       <button onclick="openNewRecipeModal()"
@@ -4487,7 +4488,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.50';
+const APP_VERSION      = '2.6.51';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -5153,6 +5154,61 @@ function recipeMarkVerified(id) {
   r.verifiedAt = Date.now(); r.verifiedBy = session.name;
   save();
   openRecipeModal(id);
+}
+
+// ── Bring in a recipe from the Recipe Interview page ──
+function riReadExport(text) {
+  const start = text.indexOf('{'), end = text.lastIndexOf('}');
+  const data = JSON.parse(text.slice(start, end + 1));
+  const src = data && data.format === 'recipe-interview' && data.recipe;
+  if (!src || !String(src.name || '').trim()) throw new Error('no recipe');
+  const list = v => Array.isArray(v) ? v : [], n = v => Math.max(0, Math.round(Number(v) || 0)), id = Date.now();
+  const stages = list(src.steps).map((s, i) => {
+    const eq = TL_EQUIPMENT.find(e => String(s.equipment || '').toLowerCase().includes(e.label.toLowerCase()) || String(s.equipment || '').toLowerCase() === e.id);
+    const slip = s.maxSlipMins === undefined || s.maxSlipMins === '' ? -1 : Number(s.maxSlipMins);
+    const notes = [!eq && s.equipment, slip >= 0 && 'Can slip ' + slip + ' min at most', s.who].filter(Boolean).join(' · ');
+    const stage = { id: id + 1 + i, name: String(s.name || 'Step ' + (i + 1)), day: n(s.day) || 1, activeMins: n(s.handsOnMins), waitMins: n(s.waitMins), skill: 'Baker', equipment: eq ? eq.id : '', temp: String(s.temp || ''), doneWhen: String(s.doneWhen || ''), notes };
+    if (slip >= 0 && slip <= 10 && stage.waitMins > 0) stage.fixedTiming = true;
+    if (s.guess) stage.guess = true;
+    return stage;
+  });
+  const wanted = String(src.category || '').toLowerCase();
+  const cat = recipeCategories.find(c => wanted && (c.name.toLowerCase() === wanted || wanted.includes(c.name.toLowerCase())));
+  return {
+    id, name: String(src.name).trim(), category: cat ? cat.name : 'Other', yield: String(src.yield || ''), batchCapacity: 0,
+    notes: [src.batchLimit && 'Batch limit: ' + src.batchLimit, ...list(src.notes)].filter(Boolean).join('\n'),
+    stages,
+    ingredients: list(src.ingredients).map((g, i) => ({ id: id + 500 + i, name: String(g.name || ''), quantity: parseFloat(String(g.amount || '').replace(/,/g, '')) || 0, unit: String(g.unit || ''), costPerUnit: 0 })),
+  };
+}
+function riImportOpen() {
+  const box = document.createElement('dialog');
+  box.id = 'ri-import';
+  box.style.cssText = 'margin:auto;width:min(640px,94vw);max-height:90vh;overflow:auto;padding:20px;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:12px';
+  box.innerHTML = '<strong>Paste from interview</strong><p style="font-size:12px;color:var(--muted)">On the Recipe Interview page press "Copy for app", then paste here.</p>'
+    + '<textarea id="ri-paste" rows="6" style="width:100%;box-sizing:border-box"></textarea><div id="ri-preview" style="font-size:13px;margin:10px 0;white-space:pre-wrap"></div>'
+    + '<button class="btn btn-primary" id="ri-add" disabled>Add recipe</button> <button class="btn btn-ghost" id="ri-cancel">Cancel</button>';
+  document.body.append(box);
+  const add = box.querySelector('#ri-add'), preview = box.querySelector('#ri-preview');
+  let recipe = null;
+  box.querySelector('#ri-paste').oninput = e => {
+    recipe = null;
+    try {
+      recipe = riReadExport(e.target.value);
+      const twin = recipes.some(r => r.name.trim().toLowerCase() === recipe.name.toLowerCase());
+      if (twin) recipe.name += ' (from interview)';
+      preview.textContent = recipe.name + '\n' + recipe.ingredients.length + ' ingredients · ' + recipe.stages.length + ' steps · ' + recipeTimeText(recipe.stages)
+        + (twin ? '\nYou already have a recipe with this name. It will be left as it is and this one added beside it.' : '');
+    } catch (err) { preview.textContent = e.target.value.trim() ? 'That is not an interview export. Use the "Copy for app" button.' : ''; }
+    add.disabled = !recipe;
+  };
+  const close = () => { box.close(); box.remove(); };
+  box.querySelector('#ri-cancel').onclick = close;
+  add.onclick = () => {
+    if (!recipe) return;
+    recipes.push(recipe); save(); close(); renderRecipes(); openRecipeModal(recipe.id);
+  };
+  box.showModal();
 }
 
 // ── Fill the gaps: a short interview about one existing recipe ──
@@ -35450,6 +35506,7 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.51': ['New — Recipes tab: Paste from interview turns a Recipe Interview into a new recipe. It never overwrites an existing one.'],
   '2.6.50': ['New — Fill the gaps: open a recipe and answer a few questions to complete its timing and details. Nothing changes until you press Apply. Recipes now show when they were last edited and verified, and stages have Temperature and Done when.'],
   '2.6.49': ['New — Schedule tab recipe blocks are drawn to scale: darker is hands-on, lighter is waiting. Tick "Next step can\'t slip" on a recipe stage to mark it in red. Recipes and batch plans show hands-on and start-to-finish time.'],
   '2.6.48': ['Fix — a second reserve delivery adds to the first. Saving a reviewed draft keeps other people\'s changes. Freezer counts merge item by item, so one clash no longer blocks later counts.'],
