@@ -1959,8 +1959,8 @@ document.addEventListener('DOMContentLoaded', function() {
     <div class="form-group" style="margin-bottom:12px">
       <label>Always Active? <span style="color:var(--muted);font-weight:400">(uncheck for event/market — activate per week)</span></label>
       <div style="margin-top:6px">
-        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px">
-          <input type="checkbox" id="ch-always-on" checked> Standing order — runs every week
+        <label style="display:flex;align-items:center;justify-content:flex-start;gap:8px;cursor:pointer;font-size:13px;color:var(--text);text-transform:none;letter-spacing:0">
+          <input type="checkbox" id="ch-always-on" checked style="width:auto;flex:none;margin:0"> Standing order — runs every week
         </label>
       </div>
     </div>
@@ -1998,30 +1998,31 @@ document.addEventListener('DOMContentLoaded', function() {
 
   <!-- Dough panel -->
   <div id="dt-panel-dough">
-    <p class="subtitle" style="margin-top:-16px;margin-bottom:20px">Track concurrent dough batches — tap Done at each step</p>
-    <!-- Controls: recipe selector + start buttons -->
-    <div style="display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:16px">
-      <div id="dt-recipe-selector" style="display:flex;gap:8px;flex-wrap:wrap;flex:1"></div>
+    <p class="subtitle" style="margin-top:0;margin-bottom:18px">Track concurrent dough batches — tap Done at each step</p>
+    <!-- Recipe favorites: round tiles, tap to pick, pencil to edit -->
+    <div id="dt-recipe-selector" style="display:flex;gap:6px 8px;flex-wrap:wrap;align-items:flex-start;padding:16px 14px 10px;background:var(--surface);border:1px solid var(--border);border-radius:18px;box-shadow:var(--shadow-sm);margin-bottom:14px"></div>
+    <!-- Actions: one clear primary, colour-coded secondaries, Clear All set apart -->
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:18px">
       <button onclick="dtStartBatch()"
-        style="padding:18px 32px;background:#111;color:#fff;border:none;border-radius:4px;
-               font-size:19px;font-weight:800;cursor:pointer;touch-action:manipulation;
-               min-height:64px;white-space:nowrap;flex-shrink:0">▶ Start Now</button>
+        style="padding:0 34px;background:linear-gradient(180deg,#27ae60,#1e8f4e);color:#fff;border:none;border-radius:16px;
+               font-size:19px;font-weight:800;cursor:pointer;touch-action:manipulation;box-shadow:0 4px 12px rgba(30,143,78,.35);
+               min-height:60px;white-space:nowrap;flex-shrink:0">▶ Start Now</button>
       <button onclick="dtSchedule()"
-        style="padding:18px 26px;background:#fff;color:#111;border:3px solid #111;border-radius:4px;
-               font-size:19px;font-weight:800;cursor:pointer;touch-action:manipulation;
-               min-height:64px;white-space:nowrap;flex-shrink:0">⏰ Schedule</button>
-      <button onclick="dtClearAll()"
-        style="padding:18px 20px;background:#fff;color:#c0392b;border:3px solid #c0392b;border-radius:4px;
-               font-size:15px;font-weight:800;cursor:pointer;touch-action:manipulation;
-               min-height:64px;white-space:nowrap;flex-shrink:0">🗑 Clear All</button>
+        style="padding:0 26px;background:#e8f0fe;color:#1a4fb8;border:2px solid #b9cdf7;border-radius:16px;
+               font-size:17px;font-weight:800;cursor:pointer;touch-action:manipulation;
+               min-height:60px;white-space:nowrap;flex-shrink:0">⏰ Schedule</button>
       <button onclick="forceSaveKeys(['bk_dough_batches','bk_dough_recipes'])"
-        style="padding:18px 20px;background:#2a7d4f;color:#fff;border:none;border-radius:4px;
-               font-size:15px;font-weight:800;cursor:pointer;touch-action:manipulation;
-               min-height:64px;white-space:nowrap;flex-shrink:0" title="Save to cloud now">☁ Save</button>
+        style="padding:0 22px;background:#f1f3f5;color:#374151;border:2px solid #d5d9df;border-radius:16px;
+               font-size:16px;font-weight:700;cursor:pointer;touch-action:manipulation;
+               min-height:60px;white-space:nowrap;flex-shrink:0" title="Save to cloud now">☁ Save</button>
       <button id="dt-suggest-toggle" onclick="dtSetSuggestions(!dtSuggestionsEnabled())"
-        style="padding:18px 16px;background:#fff;border:3px solid #bbb;border-radius:4px;
-               font-size:13px;font-weight:800;cursor:pointer;touch-action:manipulation;
-               min-height:64px;white-space:nowrap;flex-shrink:0;color:#888" title="Toggle wait-window suggestions">💡 Suggestions</button>
+        style="padding:0 20px;background:#fff7e0;border:2px solid #f0b429;border-radius:30px;
+               font-size:15px;font-weight:700;cursor:pointer;touch-action:manipulation;
+               min-height:60px;white-space:nowrap;flex-shrink:0;color:#8a5a00" title="Toggle wait-window suggestions">💡 Suggestions</button>
+      <button onclick="dtClearAll()"
+        style="margin-left:auto;padding:0 18px;background:transparent;color:#c0392b;border:2px solid #f0c4be;border-radius:16px;
+               font-size:14px;font-weight:700;cursor:pointer;touch-action:manipulation;
+               min-height:60px;white-space:nowrap;flex-shrink:0">🗑 Clear All</button>
     </div>
     <!-- Alerts: full-width, shown only when baker action needed -->
     <div id="dt-alerts" style="margin-bottom:12px"></div>
@@ -4488,7 +4489,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.51';
+const APP_VERSION      = '2.6.57';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -5163,14 +5164,24 @@ function riReadExport(text) {
   const src = data && data.format === 'recipe-interview' && data.recipe;
   if (!src || !String(src.name || '').trim()) throw new Error('no recipe');
   const list = v => Array.isArray(v) ? v : [], n = v => Math.max(0, Math.round(Number(v) || 0)), id = Date.now();
-  const stages = list(src.steps).map((s, i) => {
+  // Waiting is its own step: a step that has both hands-on and waiting minutes becomes "X" (hands-on) then "X – rest" (waiting).
+  const stages = [];
+  list(src.steps).forEach((s, i) => {
     const eq = TL_EQUIPMENT.find(e => String(s.equipment || '').toLowerCase().includes(e.label.toLowerCase()) || String(s.equipment || '').toLowerCase() === e.id);
     const slip = s.maxSlipMins === undefined || s.maxSlipMins === '' ? -1 : Number(s.maxSlipMins);
     const notes = [!eq && s.equipment, slip >= 0 && 'Can slip ' + slip + ' min at most', s.who].filter(Boolean).join(' · ');
-    const stage = { id: id + 1 + i, name: String(s.name || 'Step ' + (i + 1)), day: n(s.day) || 1, activeMins: n(s.handsOnMins), waitMins: n(s.waitMins), skill: 'Baker', equipment: eq ? eq.id : '', temp: String(s.temp || ''), doneWhen: String(s.doneWhen || ''), notes };
-    if (slip >= 0 && slip <= 10 && stage.waitMins > 0) stage.fixedTiming = true;
-    if (s.guess) stage.guess = true;
-    return stage;
+    const name = String(s.name || 'Step ' + (i + 1)), hands = n(s.handsOnMins), wait = n(s.waitMins), day = n(s.day) || 1;
+    const base = { day, skill: 'Baker', equipment: eq ? eq.id : '', temp: String(s.temp || ''), doneWhen: String(s.doneWhen || '') };
+    const split = hands > 0 && wait > 0;
+    const work = { ...base, id: id + 1 + stages.length, name, activeMins: hands, waitMins: split ? 0 : wait, notes: split ? [!eq && s.equipment, s.who].filter(Boolean).join(' · ') : notes };
+    stages.push(work);
+    let last = work;
+    if (split) {
+      last = { id: id + 1 + stages.length, name: name + ' – rest', day, skill: 'Baker', equipment: '', temp: '', doneWhen: '', activeMins: 0, waitMins: wait, notes: slip >= 0 ? 'Can slip ' + slip + ' min at most' : '' };
+      stages.push(last);
+    }
+    if (slip >= 0 && slip <= 10 && last.waitMins > 0) last.fixedTiming = true;
+    if (s.guess) { work.guess = true; if (split) last.guess = true; }
   });
   const wanted = String(src.category || '').toLowerCase();
   const cat = recipeCategories.find(c => wanted && (c.name.toLowerCase() === wanted || wanted.includes(c.name.toLowerCase())));
@@ -5197,7 +5208,8 @@ function riImportOpen() {
       recipe = riReadExport(e.target.value);
       const twin = recipes.some(r => r.name.trim().toLowerCase() === recipe.name.toLowerCase());
       if (twin) recipe.name += ' (from interview)';
-      preview.textContent = recipe.name + '\n' + recipe.ingredients.length + ' ingredients · ' + recipe.stages.length + ' steps · ' + recipeTimeText(recipe.stages)
+      preview.textContent = recipe.name + '\n' + recipe.ingredients.length + ' ingredients · ' + recipe.stages.length + ' steps · ' + recipeTimeText(recipe.stages) + '\n'
+        + recipe.stages.map((s, i) => (i + 1) + '. ' + s.name + ': ' + (s.activeMins ? s.activeMins + ' min hands-on' : '') + (s.activeMins && s.waitMins ? ', ' : '') + (s.waitMins ? s.waitMins + ' min waiting' : '')).join('\n')
         + (twin ? '\nYou already have a recipe with this name. It will be left as it is and this one added beside it.' : '');
     } catch (err) { preview.textContent = e.target.value.trim() ? 'That is not an interview export. Use the "Copy for app" button.' : ''; }
     add.disabled = !recipe;
@@ -5750,7 +5762,7 @@ function sendRecipeToDoughTimer(id) {
       type: 'active',
       criticalMoment: s.criticalMoment || false,
       notes: s.notes || '',
-      manualStart: false
+      manualStart: true
     });
     if (wait > 0) steps.push({
       id: 'rs_' + s.id + '_w',
@@ -5760,7 +5772,7 @@ function sendRecipeToDoughTimer(id) {
       handsFree: s.handsFree !== false,
       staggerSuggest: wait >= 30,
       notes: s.notes || '',
-      manualStart: false
+      manualStart: true
     });
   });
   if (!steps.length) { toastSaved('Stages have no active or wait minutes — add timing first.'); return; }
@@ -11810,9 +11822,11 @@ function updateChannel() {
   ch.type    = document.getElementById('ch-type').value;
   ch.contact = document.getElementById('ch-contact').value;
   ch.notes   = document.getElementById('ch-notes').value;
+  const wasAlwaysOn = !!ch.alwaysOn;
   ch.alwaysOn   = document.getElementById('ch-always-on').checked;
   ch.activeDays = [...document.querySelectorAll('.ch-day:checked')].map(cb => cb.value);
-  if (ch.alwaysOn) ch.activeThisWeek = true;
+  // Only switch it on when it has just become a standing order; editing must not undo a pause.
+  if (ch.alwaysOn && !wasAlwaysOn) ch.activeThisWeek = true;
   saveChannels();
   closeAddChannel();
   renderChannelsPage();
@@ -11977,6 +11991,12 @@ function confirmAddOrderLine(chId, unitsEach, variation) {
   const ch = channels.find(c => c.id === chId);
   if (!ch) return;
   if (!ch.orderLines) ch.orderLines = [];
+  // Never add a second line for the same product and pack size: demand would count it twice.
+  const dupLine = ch.orderLines.find(l => String(l.product || '').toUpperCase() === String(product).toUpperCase() && (l.unitsEach || 1) === (parseInt(unitsEach) || 1));
+  if (dupLine) {
+    alert(ch.name + ' already has a line for ' + product + '. Edit the numbers on that line instead of adding another.');
+    return;
+  }
   ch.orderLines.push({
     id: 'ol_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
     product,
@@ -12776,10 +12796,61 @@ function chBuildJumpStrip() {
   });
 }
 
+// Duplicate order lines (same product and pack size in one channel) double-count demand.
+function chDupGroups() {
+  const out = [];
+  (channels || []).forEach(ch => {
+    const m = {};
+    (ch.orderLines || []).forEach(l => {
+      const k = String(l.product || '').toUpperCase() + '|' + (l.unitsEach || 1);
+      (m[k] = m[k] || []).push(l);
+    });
+    Object.values(m).forEach(g => { if (g.length > 1) out.push({ ch, lines: g }); });
+  });
+  return out;
+}
+function chLineWeekUnits(ch, l) {
+  return DAYS_SHORT.reduce((s, d) => s + ((ch.activeDays || []).includes(d) ? ((l.days && l.days[d]) || 0) * (l.unitsEach || 1) : 0), 0);
+}
+function chKeepLine(chId, lineId) {
+  const ch = channels.find(c => c.id === chId);
+  if (!ch) return;
+  const keep = (ch.orderLines || []).find(l => String(l.id) === String(lineId));
+  if (!keep) return;
+  const key = String(keep.product || '').toUpperCase() + '|' + (keep.unitsEach || 1);
+  ch.orderLines = ch.orderLines.filter(l => l === keep || (String(l.product || '').toUpperCase() + '|' + (l.unitsEach || 1)) !== key);
+  saveChannels();
+  renderChannelsPage();
+}
+function chRenderDupBanner() {
+  const el = document.getElementById('ch-list');
+  if (!el) return;
+  const old = document.getElementById('ch-dup-banner');
+  if (old) old.remove();
+  const groups = chDupGroups();
+  if (!groups.length) return;
+  const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  const html = groups.map(({ ch, lines }) => `
+    <div style="margin-top:10px">
+      <div style="font-weight:700;font-size:13px">${ch.name}: ${lines[0].product} is listed ${lines.length} times</div>
+      ${lines.map(l => `<div style="display:flex;align-items:center;gap:10px;margin-top:4px;font-size:12px">
+        <span style="flex:1;color:var(--muted)">${days.filter(d => l.days && l.days[d]).map(d => d + ' ' + l.days[d]).join(', ') || 'no quantities'} &middot; ${chLineWeekUnits(ch, l)}/week</span>
+        <button onclick="chKeepLine('${ch.id}','${l.id}')" style="padding:4px 10px;border:1px solid var(--accent);background:none;color:var(--accent);border-radius:4px;font-size:12px;cursor:pointer">Keep this one</button>
+      </div>`).join('')}
+    </div>`).join('');
+  const box = document.createElement('div');
+  box.id = 'ch-dup-banner';
+  box.style.cssText = 'border:1px solid #c06040;background:rgba(192,96,64,0.10);border-radius:8px;padding:12px 14px;margin-bottom:14px';
+  box.innerHTML = `<div style="font-weight:800;font-size:14px;color:#c06040">Duplicate order lines: demand is being counted twice</div>
+    <div style="font-size:12px;color:var(--muted);margin-top:2px">Pick the line with the right numbers; the other copy is removed.</div>${html}`;
+  el.parentNode.insertBefore(box, el);
+}
+
 function renderChannelsPage() {
   renderWeeklySummary();
   const el = document.getElementById('ch-list');
   if (!el) return;
+  chRenderDupBanner();
 
   // Build product list from PACK_DEFAULTS + recipe names so it stays current automatically
   const PRODUCT_LIST = [...new Set([
@@ -12919,11 +12990,11 @@ function renderChannelsPage() {
           <div style="font-size:11px;color:var(--muted);margin-top:2px">Ships/delivers: ${ch.activeDays.join(', ')||'No days set'}</div>
         </div>
         <div style="display:flex;align-items:center;gap:10px;flex-shrink:0">
-          ${!ch.alwaysOn ? `
-            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;color:${isActive?'var(--success)':'var(--muted)'}">
-              <input type="checkbox" ${isActive?'checked':''} data-ch="${ch.id}" class="week-toggle"
-                style="accent-color:var(--success);width:16px;height:16px"> Active this week
-            </label>` : `<span style="font-size:11px;color:var(--success)">✓ Standing order</span>`}
+          ${ch.alwaysOn ? `<span style="font-size:11px;color:var(--success)">Standing order</span>` : ''}
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;color:${isActive?'var(--success)':'var(--muted)'}" title="${ch.alwaysOn ? 'Untick to leave this standing order out of demand until you tick it again' : ''}">
+            <input type="checkbox" ${isActive?'checked':''} data-ch="${ch.id}" class="week-toggle"
+              style="accent-color:var(--success);width:16px;height:16px"> ${ch.alwaysOn ? 'Active' : 'Active this week'}
+          </label>
           ${ch.id === 'ch1' ? `<button onclick="chLoadSquareActuals(this)"
             style="background:none;border:1px solid var(--border);color:var(--muted);cursor:pointer;font-size:12px;padding:3px 8px;border-radius:4px" title="Load 14-day avg daily sales from Square">📊 ${_sqActuals ? 'Refresh Actuals' : 'Load Actuals'}</button>` : ''}
           <button onclick="chImportOpen('${ch.id}')"
@@ -20617,32 +20688,32 @@ function renderDoughTimer() {
 
   // — Recipe selector —
   const selEl = document.getElementById('dt-recipe-selector');
+  // Round "favorites" tiles: a colour per recipe (stable from its name), initials inside, name underneath.
+  const DT_TILE_COLORS = [['#ff9a5a','#f2624a'],['#5ab0ff','#3a6fe0'],['#6dd39a','#2da566'],['#c58cff','#8a52e0'],['#ffcb57','#f09a1a'],['#ff7fa8','#e0447a'],['#5fd6d0','#2a9fa0'],['#a3b3c8','#6c7f99']];
+  const dtTileLabel = n => { const w = String(n).replace(/[^A-Za-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean); return ((w[0] || '?')[0] + (w.length > 1 ? w[1][0] : '')).toUpperCase(); };
+  const dtTileColor = n => { let h = 0; for (const c of String(n)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return DT_TILE_COLORS[h % DT_TILE_COLORS.length]; };
+  const dtDashed = (onclick, icon, label, color) => `<div style="display:flex;flex-direction:column;align-items:center;gap:6px;width:96px;padding:4px 0">
+      <button onclick="${onclick}" title="${label}" style="width:72px;height:72px;min-height:72px;border-radius:50%;border:2.5px dashed ${color};background:transparent;color:${color};font-size:28px;cursor:pointer;touch-action:manipulation;padding:0">${icon}</button>
+      <div style="font-size:13px;font-weight:600;color:${color};text-align:center">${label}</div></div>`;
   if (selEl) selEl.innerHTML = recipes.map(r => {
-    const sel = _dtSelectedRecipeId === r.id;
-    return `<div style="display:flex;gap:0">
-      <button onclick="dtSelectRecipe('${r.id}')"
-        style="padding:18px 26px;border:3px solid ${sel?'#111':'#ccc'};border-right:none;border-radius:4px 0 0 4px;
-               background:${sel?'#111':'#fff'};color:${sel?'#fff':'#555'};font-size:18px;font-weight:${sel?'800':'600'};
-               cursor:pointer;touch-action:manipulation;min-height:64px;white-space:nowrap">${r.name}</button>
-      <button onclick="dtEditRecipe('${r.id}')" title="Edit recipe"
-        style="padding:18px 14px;border:3px solid ${sel?'#111':'#ccc'};border-radius:0 4px 4px 0;
-               background:${sel?'#333':'#f5f5f5'};color:${sel?'#fff':'#888'};font-size:17px;
-               cursor:pointer;min-height:64px">✏️</button>
+    const sel = _dtSelectedRecipeId === r.id, [c1, c2] = dtTileColor(r.name);
+    return `<div style="position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;width:96px;padding:4px 0">
+      <button onclick="dtSelectRecipe('${r.id}')" title="${r.name}"
+        style="width:72px;height:72px;min-height:72px;border-radius:50%;border:none;padding:0;background:linear-gradient(145deg,${c1},${c2});color:#fff;font-size:25px;font-weight:700;letter-spacing:.5px;
+               cursor:pointer;touch-action:manipulation;box-shadow:${sel?'0 0 0 3px var(--surface),0 0 0 6px #111,0 6px 14px rgba(0,0,0,.25)':'0 3px 8px rgba(0,0,0,.18)'};transform:${sel?'scale(1.05)':'none'};transition:transform .12s,box-shadow .12s">${dtTileLabel(r.name)}</button>
+      <div onclick="dtEditRecipe('${r.id}')" title="Edit recipe" role="button"
+        style="position:absolute;top:0;right:8px;width:28px;height:28px;border-radius:50%;background:var(--surface);border:1px solid var(--border2);box-shadow:0 1px 4px rgba(0,0,0,.2);display:flex;align-items:center;justify-content:center;font-size:13px;cursor:pointer">✏️</div>
+      <div style="font-size:13px;line-height:1.2;text-align:center;max-width:92px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;color:${sel?'#fff':'var(--text)'};font-weight:${sel?'700':'500'};${sel?'background:#111;border-radius:10px;padding:2px 8px':'padding:2px 0'}">${r.name}</div>
     </div>`;
-  }).join('') +
-  `<button onclick="dtNewRecipe()"
-     style="padding:18px 22px;border:3px dashed #ccc;border-radius:4px;background:#fff;
-            color:#888;font-size:17px;font-weight:600;cursor:pointer;min-height:64px">+ New</button>
-   <button onclick="dtOpenLibraryPicker()"
-     style="padding:18px 22px;border:3px dashed var(--accent);border-radius:4px;background:#fff;
-            color:var(--accent);font-size:15px;font-weight:600;cursor:pointer;min-height:64px;white-space:nowrap">📖 From Library</button>`;
+  }).join('') + dtDashed('dtNewRecipe()', '+', 'New', '#9aa1ac') + dtDashed('dtOpenLibraryPicker()', '📖', 'From Library', 'var(--accent)');
 
   // — Suggestions toggle visual state —
   const toggleBtn = document.getElementById('dt-suggest-toggle');
   if (toggleBtn) {
     const on = dtSuggestionsEnabled();
-    toggleBtn.style.borderColor = on ? '#4a9c6e' : '#bbb';
-    toggleBtn.style.color       = on ? '#2a7a48' : '#aaa';
+    toggleBtn.style.background  = on ? '#fff7e0' : '#f1f3f5';
+    toggleBtn.style.borderColor = on ? '#f0b429' : '#d5d9df';
+    toggleBtn.style.color       = on ? '#8a5a00' : '#8a919c';
     toggleBtn.textContent       = on ? '💡 Suggestions: ON' : '💡 Suggestions: OFF';
   }
 
@@ -21028,7 +21099,7 @@ function renderDoughBatchDetail() {
 // — Recipe Editor —
 function dtNewRecipe() {
   _dtEditingRecipe = { id:'dr_'+Date.now(), name:'New Recipe', steps:[
-    { id:'step_'+Date.now(), name:'Step 1', duration:5, type:'active' }
+    { id:'step_'+Date.now(), name:'Step 1', duration:5, type:'active', manualStart:true }
   ]};
   dtShowEditor();
 }
@@ -21099,7 +21170,7 @@ function dtRenderEditor() {
 }
 function dtEditorAdd() {
   if (!_dtEditingRecipe) return;
-  _dtEditingRecipe.steps.push({id:'step_'+Date.now(),name:'New Step',duration:5,type:'active',manualStart:false});
+  _dtEditingRecipe.steps.push({id:'step_'+Date.now(),name:'New Step',duration:5,type:'active',manualStart:true});
   dtRenderEditor();
 }
 function dtEditorDel(idx) {
@@ -21198,12 +21269,12 @@ function dtImportFromLibrary(recipeId) {
     stages.forEach((s, i) => {
       const active = s.activeMins || 0;
       const wait   = s.waitMins   || 0;
-      if (active > 0) steps.push({ id: 'step_' + Date.now() + '_' + i + 'a', name: s.name, duration: active, type: 'active', notes: s.notes || '', manualStart: false });
-      if (wait   > 0) steps.push({ id: 'step_' + Date.now() + '_' + i + 'w', name: active > 0 ? s.name + ' – rest' : s.name, duration: wait, type: 'wait', staggerSuggest: wait >= 30, notes: s.notes || '', manualStart: false });
+      if (active > 0) steps.push({ id: 'step_' + Date.now() + '_' + i + 'a', name: s.name, duration: active, type: 'active', notes: s.notes || '', manualStart: true });
+      if (wait   > 0) steps.push({ id: 'step_' + Date.now() + '_' + i + 'w', name: active > 0 ? s.name + ' – rest' : s.name, duration: wait, type: 'wait', staggerSuggest: wait >= 30, notes: s.notes || '', manualStart: true });
     });
-    if (!steps.length) steps = [{ id: 'step_' + Date.now(), name: r.name + ' — Step 1', duration: 30, type: 'active', manualStart: false }];
+    if (!steps.length) steps = [{ id: 'step_' + Date.now(), name: r.name + ' — Step 1', duration: 30, type: 'active', manualStart: true }];
   } else {
-    steps = [{ id: 'step_' + Date.now(), name: r.name + ' — Step 1', duration: 30, type: 'active', manualStart: false }];
+    steps = [{ id: 'step_' + Date.now(), name: r.name + ' — Step 1', duration: 30, type: 'active', manualStart: true }];
   }
 
   _dtEditingRecipe = {
@@ -35506,6 +35577,12 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.57': ['Design — Production Timer: recipes are now round "favorites" tiles with a colour and initials (tap to pick, pencil to edit). Start Now is green, Schedule blue, Save grey, Suggestions a toggle, and Clear All sits apart on the right. Nothing about how the timer works changed.'],
+  '2.6.56': ['Change — Production Timer: every step in a new timer now defaults to "manual start", so nothing begins until a baker taps it (applies to timers made from a recipe, from the Recipe Library, and to steps you add). Existing timers are not changed. Fill the gaps now keeps waiting time in its own step, the same way as the interview (needs the recipeInterview function deployed).'],
+  '2.6.55': ['Fix — Paste from interview: waiting time is now its own step (for example "Mix" then "Mix – rest"), so a wait is never shown on the step that comes after it. The paste preview lists every step with its hands-on and waiting minutes so you can check before adding.'],
+  '2.6.54': ['Fix — Channels: in Edit Channel, the "Standing order" checkbox now sits next to its label instead of floating in the middle of the form.'],
+  '2.6.53': ['Fix — Channels: the "Active" checkbox is back on every channel, including standing orders, so you can leave a channel out of demand for a week. Editing a channel no longer switches a paused standing order back on.'],
+  '2.6.52': ['Fix — Channels: a channel could end up with the same product listed twice, which counted its demand double. Adding a product that is already on the channel is now blocked, and a banner on the Channels tab shows any existing duplicates so you can keep the right one.'],
   '2.6.51': ['New — Recipes tab: Paste from interview turns a Recipe Interview into a new recipe. It never overwrites an existing one.'],
   '2.6.50': ['New — Fill the gaps: open a recipe and answer a few questions to complete its timing and details. Nothing changes until you press Apply. Recipes now show when they were last edited and verified, and stages have Temperature and Done when.'],
   '2.6.49': ['New — Schedule tab recipe blocks are drawn to scale: darker is hands-on, lighter is waiting. Tick "Next step can\'t slip" on a recipe stage to mark it in red. Recipes and batch plans show hands-on and start-to-finish time.'],
