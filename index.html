@@ -4489,7 +4489,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.57';
+const APP_VERSION      = '2.6.58';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -20703,6 +20703,7 @@ function renderDoughTimer() {
                cursor:pointer;touch-action:manipulation;box-shadow:${sel?'0 0 0 3px var(--surface),0 0 0 6px #111,0 6px 14px rgba(0,0,0,.25)':'0 3px 8px rgba(0,0,0,.18)'};transform:${sel?'scale(1.05)':'none'};transition:transform .12s,box-shadow .12s">${dtTileLabel(r.name)}</button>
       <div onclick="dtEditRecipe('${r.id}')" title="Edit recipe" role="button"
         style="position:absolute;top:0;right:8px;width:28px;height:28px;border-radius:50%;background:var(--surface);border:1px solid var(--border2);box-shadow:0 1px 4px rgba(0,0,0,.2);display:flex;align-items:center;justify-content:center;font-size:13px;cursor:pointer">✏️</div>
+      ${r._sourceRecipeId ? `<div title="Steps come from the recipe in the Recipes tab" style="position:absolute;top:65px;left:50%;transform:translateX(-50%);background:#e8f0fe;color:#1a4fb8;border:1px solid #b9cdf7;border-radius:9px;padding:1px 7px;font-size:9.5px;font-weight:700;letter-spacing:.2px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.15);pointer-events:none">📖 from recipe</div>` : ''}
       <div style="font-size:13px;line-height:1.2;text-align:center;max-width:92px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;color:${sel?'#fff':'var(--text)'};font-weight:${sel?'700':'500'};${sel?'background:#111;border-radius:10px;padding:2px 8px':'padding:2px 0'}">${r.name}</div>
     </div>`;
   }).join('') + dtDashed('dtNewRecipe()', '+', 'New', '#9aa1ac') + dtDashed('dtOpenLibraryPicker()', '📖', 'From Library', 'var(--accent)');
@@ -35577,6 +35578,7 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.58': ['Design — Production Timer: timers that were made from a recipe now carry a small "from recipe" tag on their tile. Timers you built by hand have no tag.'],
   '2.6.57': ['Design — Production Timer: recipes are now round "favorites" tiles with a colour and initials (tap to pick, pencil to edit). Start Now is green, Schedule blue, Save grey, Suggestions a toggle, and Clear All sits apart on the right. Nothing about how the timer works changed.'],
   '2.6.56': ['Change — Production Timer: every step in a new timer now defaults to "manual start", so nothing begins until a baker taps it (applies to timers made from a recipe, from the Recipe Library, and to steps you add). Existing timers are not changed. Fill the gaps now keeps waiting time in its own step, the same way as the interview (needs the recipeInterview function deployed).'],
   '2.6.55': ['Fix — Paste from interview: waiting time is now its own step (for example "Mix" then "Mix – rest"), so a wait is never shown on the step that comes after it. The paste preview lists every step with its hands-on and waiting minutes so you can check before adding.'],
