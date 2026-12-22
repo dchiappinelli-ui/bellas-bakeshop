@@ -3869,7 +3869,11 @@ document.addEventListener('DOMContentLoaded', function() {
     <div style="padding:16px 20px 8px">
       <div style="font-size:12px;color:var(--muted);margin-bottom:6px">App product name</div>
       <div id="sq-map-product-name" style="font-size:17px;font-weight:800;color:var(--text);margin-bottom:14px"></div>
-      <input id="sq-map-search" type="text" class="form-input" placeholder="Search Square items…" oninput="sqMapFilter()" style="margin-bottom:10px">
+      <input id="sq-map-search" type="text" class="form-input" placeholder="Search Square items…" oninput="sqMapFilter()" style="margin-bottom:8px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">
+        <div id="sq-map-status" style="font-size:11px;color:var(--muted)"></div>
+        <button id="sq-map-refresh" onclick="sqMapRefresh()" style="padding:4px 10px;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:6px;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap">↻ Refresh from Square</button>
+      </div>
     </div>
     <div id="sq-map-list" style="flex:1;overflow-y:auto;padding:0 20px 8px;display:flex;flex-direction:column;gap:6px"></div>
     <div style="padding:12px 20px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end">
@@ -4489,7 +4493,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.58';
+const APP_VERSION      = '2.6.61';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -5017,7 +5021,7 @@ function renderStaffPage() {
         html += `<tr style="border-bottom:1px solid ${task.key.includes(':') ? 'var(--border)' : 'transparent'}">
           <td style="padding:7px 10px">
             <span style="color:var(--text)">${task.stageName}</span>
-            <span style="color:var(--muted);font-size:10px;font-family:'DM Mono',monospace;margin-left:6px">${task.activeMins}m</span>
+            <span style="color:var(--muted);font-size:10px;font-family:'DM Mono',monospace;margin-left:6px">${durFmt(task.activeMins)}</span>
           </td>
           <td style="text-align:center;padding:7px 6px">
             <span style="font-size:10px;padding:2px 7px;border-radius:4px;background:rgba(255,255,255,0.06);color:var(--muted)">${task.skill}</span>
@@ -5163,14 +5167,14 @@ function riReadExport(text) {
   const data = JSON.parse(text.slice(start, end + 1));
   const src = data && data.format === 'recipe-interview' && data.recipe;
   if (!src || !String(src.name || '').trim()) throw new Error('no recipe');
-  const list = v => Array.isArray(v) ? v : [], n = v => Math.max(0, Math.round(Number(v) || 0)), id = Date.now();
+  const list = v => Array.isArray(v) ? v : [], n = v => Math.max(0, Math.round(Number(v) || 0)), nm = v => Math.max(0, Math.round((Number(v) || 0) * 60) / 60), id = Date.now();
   // Waiting is its own step: a step that has both hands-on and waiting minutes becomes "X" (hands-on) then "X – rest" (waiting).
   const stages = [];
   list(src.steps).forEach((s, i) => {
     const eq = TL_EQUIPMENT.find(e => String(s.equipment || '').toLowerCase().includes(e.label.toLowerCase()) || String(s.equipment || '').toLowerCase() === e.id);
     const slip = s.maxSlipMins === undefined || s.maxSlipMins === '' ? -1 : Number(s.maxSlipMins);
     const notes = [!eq && s.equipment, slip >= 0 && 'Can slip ' + slip + ' min at most', s.who].filter(Boolean).join(' · ');
-    const name = String(s.name || 'Step ' + (i + 1)), hands = n(s.handsOnMins), wait = n(s.waitMins), day = n(s.day) || 1;
+    const name = String(s.name || 'Step ' + (i + 1)), hands = nm(s.handsOnMins), wait = nm(s.waitMins), day = n(s.day) || 1;
     const base = { day, skill: 'Baker', equipment: eq ? eq.id : '', temp: String(s.temp || ''), doneWhen: String(s.doneWhen || '') };
     const split = hands > 0 && wait > 0;
     const work = { ...base, id: id + 1 + stages.length, name, activeMins: hands, waitMins: split ? 0 : wait, notes: split ? [!eq && s.equipment, s.who].filter(Boolean).join(' · ') : notes };
@@ -5209,7 +5213,7 @@ function riImportOpen() {
       const twin = recipes.some(r => r.name.trim().toLowerCase() === recipe.name.toLowerCase());
       if (twin) recipe.name += ' (from interview)';
       preview.textContent = recipe.name + '\n' + recipe.ingredients.length + ' ingredients · ' + recipe.stages.length + ' steps · ' + recipeTimeText(recipe.stages) + '\n'
-        + recipe.stages.map((s, i) => (i + 1) + '. ' + s.name + ': ' + (s.activeMins ? s.activeMins + ' min hands-on' : '') + (s.activeMins && s.waitMins ? ', ' : '') + (s.waitMins ? s.waitMins + ' min waiting' : '')).join('\n')
+        + recipe.stages.map((s, i) => (i + 1) + '. ' + s.name + ': ' + (s.activeMins ? durLong(s.activeMins) + ' hands-on' : '') + (s.activeMins && s.waitMins ? ', ' : '') + (s.waitMins ? durLong(s.waitMins) + ' waiting' : '')).join('\n')
         + (twin ? '\nYou already have a recipe with this name. It will be left as it is and this one added beside it.' : '');
     } catch (err) { preview.textContent = e.target.value.trim() ? 'That is not an interview export. Use the "Copy for app" button.' : ''; }
     add.disabled = !recipe;
@@ -5253,11 +5257,12 @@ function riChanges() {
   const st = _riState, r = st && recipes.find(x => x.id === st.id), out = [];
   if (!r || !st.proposal) return out;
   const empty = v => v === undefined || v === null || v === '' || v === false;
+  const tf = (f, v) => (f === 'activeMins' || f === 'waitMins') && typeof v === 'number' ? durFmt(v) : v;
   st.proposal.stages.forEach(p => {
     const old = (r.stages || []).find(s => s.id === p.id);
     if (!old) { out.push({ text: 'New step: ' + p.name + ' (' + (p.activeMins || 0) + ' min hands-on, ' + (p.waitMins || 0) + ' waiting)' + (p.guess ? ' — guess' : '') }); return; }
     const diffs = Object.keys(RI_FIELDS).filter(f => p[f] !== undefined && !(empty(p[f]) && empty(old[f])) && !(empty(p[f]) && typeof p[f] !== 'boolean') && String(p[f]) !== String(old[f] ?? (f === 'day' ? 1 : f === 'fixedTiming' ? false : '')));
-    if (diffs.length) out.push({ text: old.name + ': ' + diffs.map(f => RI_FIELDS[f] + ' ' + (empty(old[f]) ? '' : old[f] + ' → ') + (p[f] === true ? 'yes' : p[f] === false ? 'no' : p[f])).join(', ') + (p.guess ? ' — guess' : '') });
+    if (diffs.length) out.push({ text: old.name + ': ' + diffs.map(f => RI_FIELDS[f] + ' ' + (empty(old[f]) ? '' : tf(f, old[f]) + ' → ') + (p[f] === true ? 'yes' : p[f] === false ? 'no' : tf(f, p[f]))).join(', ') + (p.guess ? ' — guess' : '') });
   });
   (st.proposal.ingredients || []).forEach(i => {
     const old = (r.ingredients || []).find(x => x.name.toLowerCase() === String(i.name).toLowerCase());
@@ -5802,8 +5807,8 @@ function addStage(recipeId) {
     id: Date.now(),
     name,
     day: parseInt(document.getElementById(`stage-day-${recipeId}`).value) || 1,
-    activeMins: parseInt(document.getElementById(`stage-active-${recipeId}`).value) || 0,
-    waitMins: parseInt(document.getElementById(`stage-wait-${recipeId}`).value) || 0,
+    activeMins: durPairValue(`stage-active-${recipeId}`),
+    waitMins: durPairValue(`stage-wait-${recipeId}`),
     equipment: document.getElementById(`stage-equip-${recipeId}`)?.value || '',
     skill: document.getElementById(`stage-skill-${recipeId}`).value,
     notes: document.getElementById(`stage-notes-${recipeId}`).value,
@@ -5905,7 +5910,9 @@ function updateStage(recipeId, stageId, field, val) {
   if (!r) return;
   const s = r.stages.find(s => s.id === stageId);
   if (!s) return;
-  if (field === 'activeMins' || field === 'waitMins' || field === 'day' || field === 'valuePct') {
+  if (field === 'activeMins' || field === 'waitMins') {
+    s[field] = durParse(val);
+  } else if (field === 'day' || field === 'valuePct') {
     s[field] = parseInt(val) || (field === 'day' ? 1 : 0);
   } else {
     s[field] = val;
@@ -5918,10 +5925,10 @@ function updateStage(recipeId, stageId, field, val) {
   // Refresh just the timing pills without full re-render
   const totalActive = r.stages.reduce((sum, x) => sum + x.activeMins, 0);
   const totalWait   = r.stages.reduce((sum, x) => sum + x.waitMins, 0);
-  const pill = document.getElementById(`r-active-${id}`);
-  const wpill = document.getElementById(`r-wait-${id}`);
-  if (pill)  pill.textContent  = `${totalActive}m active`;
-  if (wpill) wpill.textContent = `${totalWait}m wait`;
+  const pill = document.getElementById(`r-active-${recipeId}`);
+  const wpill = document.getElementById(`r-wait-${recipeId}`);
+  if (pill)  pill.textContent  = `${durFmt(totalActive)} active`;
+  if (wpill) wpill.textContent = `${durFmt(totalWait)} wait`;
 }
 
 // ============ INGREDIENT CRUD ============
@@ -6926,17 +6933,15 @@ function recipeStagesHtml(r, SKILLS) {
                 style="flex:1;font-weight:600;font-size:13px">
               <button class="btn btn-danger btn-sm" onclick="deleteStage(${r.id},${s.id})">✕</button>
             </div>
-            <div style="display:grid;grid-template-columns:70px 90px 90px 1fr 1fr;gap:8px;align-items:end;margin-bottom:6px">
-              <div class="form-group" style="margin:0"><label>Day</label>
+            <div style="display:grid;grid-template-columns:70px 146px 146px 1fr 1fr;gap:8px;align-items:end;margin-bottom:6px">
+              <div class="form-group" style="margin:0;min-width:0"><label>Day</label>
                 <select onchange="updateStage(${r.id},${s.id},'day',parseInt(this.value))" style="text-align:center">
                   ${[1,2,3,4].map(d=>`<option value="${d}" ${(s.day||1)===d?'selected':''}>${d}</option>`).join('')}
                 </select></div>
-              <div class="form-group" style="margin:0"><label>Active (min)</label>
-                <input type="number" min="0" value="${s.activeMins}"
-                  onchange="updateStage(${r.id},${s.id},'activeMins',this.value)" style="text-align:center"></div>
-              <div class="form-group" style="margin:0"><label>Wait (min)</label>
-                <input type="number" min="0" value="${s.waitMins}"
-                  onchange="updateStage(${r.id},${s.id},'waitMins',this.value)" style="text-align:center"></div>
+              <div class="form-group" style="margin:0;min-width:0"><label>Active</label>
+                ${durPair(s.activeMins, `updateStage(${r.id},${s.id},'activeMins',v)`)}</div>
+              <div class="form-group" style="margin:0;min-width:0"><label>Wait</label>
+                ${durPair(s.waitMins, `updateStage(${r.id},${s.id},'waitMins',v)`)}</div>
               <div class="form-group" style="margin:0"><label>Equipment</label>
                 <select onchange="updateStage(${r.id},${s.id},'equipment',this.value)">
                   <option value="">— None —</option>
@@ -6997,10 +7002,10 @@ function recipeStagesHtml(r, SKILLS) {
           <select id="stage-day-${r.id}" style="width:60px">
             ${[1,2,3,4].map(d=>`<option value="${d}">${d}</option>`).join('')}
           </select></div>
-        <div class="form-group"><label>Active (mins)</label>
-          <input type="number" id="stage-active-${r.id}" placeholder="30" min="0"></div>
-        <div class="form-group"><label>Wait / Rest (mins)</label>
-          <input type="number" id="stage-wait-${r.id}" placeholder="0" min="0"></div>
+        <div class="form-group"><label>Active</label>
+          ${durPair(0, '', `stage-active-${r.id}`)}</div>
+        <div class="form-group"><label>Wait / Rest</label>
+          ${durPair(0, '', `stage-wait-${r.id}`)}</div>
         <div class="form-group"><label>Equipment</label>
           <select id="stage-equip-${r.id}">
             <option value="">— None —</option>
@@ -9244,7 +9249,7 @@ function generateSchedule() {
       blocks.push({
         time: end, endTime: end + task.waitMins,
         personId: null, label: `⏳ ${task.recipeName} resting/proofing/baking`,
-        notes: `${task.waitMins} min passive`, type: 'wait', color: 'var(--muted)'
+        notes: `${durLong(task.waitMins)} passive`, type: 'wait', color: 'var(--muted)'
       });
     }
 
@@ -15479,10 +15484,51 @@ function tlShade(b, px) {
   });
   return 'linear-gradient(90deg,' + stops.join(',') + ',transparent ' + (end * px) + 'px)';
 }
+// Times are stored as minutes and may be fractions: 0.75 = 45 seconds.
+function durParse(v) {
+  const t = String(v == null ? '' : v).trim().toLowerCase().replace(/,/g, '');
+  if (!t) return 0;
+  let m;
+  if ((m = t.match(/^(\d+(?:\.\d+)?)\s*(?:s|sec|secs|seconds?)$/))) return Math.round(parseFloat(m[1])) / 60;
+  if ((m = t.match(/^(\d+):(\d{1,2})$/))) return (parseInt(m[1], 10) * 60 + Math.min(59, parseInt(m[2], 10))) / 60;
+  if ((m = t.match(/^(\d+(?:\.\d+)?)\s*(?:m|min|mins|minutes?)?\s*(?:(\d+)\s*(?:s|sec|secs|seconds?)?)?$/))) return (Math.round(parseFloat(m[1]) * 60) + (m[2] ? parseInt(m[2], 10) : 0)) / 60;
+  return 0;
+}
+function durInput(mins) {            // what goes in a text box: 5, 45s, 1m 30s
+  const secs = Math.round((Number(mins) || 0) * 60);
+  if (secs % 60 === 0) return String(secs / 60);
+  return secs < 60 ? secs + 's' : Math.floor(secs / 60) + 'm ' + (secs % 60) + 's';
+}
+function durFmt(mins) {              // compact: 5m, 45s, 1m 30s
+  const secs = Math.round((Number(mins) || 0) * 60);
+  if (secs % 60 === 0) return (secs / 60) + 'm';
+  return secs < 60 ? secs + 's' : Math.floor(secs / 60) + 'm ' + (secs % 60) + 's';
+}
+function durLong(mins) {             // spoken: 5 min, 45 sec, 1 min 30 sec
+  const secs = Math.round((Number(mins) || 0) * 60), mm = Math.floor(secs / 60), ss = secs % 60;
+  return [mm && mm + ' min', ss && ss + ' sec'].filter(Boolean).join(' ') || '0 min';
+}
+// Minutes + seconds boxes. Stored as minutes (fractions allowed); handler is JS that receives the new total as v.
+function durPair(mins, handler, id, floorMins) {
+  const secs = Math.round((Number(mins) || 0) * 60), m = Math.floor(secs / 60), sc = secs % 60, on = secs > 0;
+  const box = 'width:48px;min-width:0;padding:9px 2px;font-size:16px;text-align:center;border:1px solid var(--border);border-radius:6px', unit = 'font-size:12px;color:var(--muted)';
+  const ch = 'onchange="durPairChange(this,function(v){' + (handler || '') + '},' + (floorMins || 0) + ')"';
+  return '<span class="dur-pair" ' + (id ? 'id="' + id + '" ' : '') + 'data-mins="' + (secs / 60) + '" style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap">'
+    + '<input type="number" inputmode="numeric" min="0" max="999" value="' + (on ? m : '') + '" placeholder="0" aria-label="minutes" ' + ch + ' style="' + box + '"><span style="' + unit + '">m</span>'
+    + '<input type="number" inputmode="numeric" min="0" max="59" value="' + (on ? sc : '') + '" placeholder="0" aria-label="seconds" ' + ch + ' style="' + box + '"><span style="' + unit + '">s</span></span>';
+}
+function durPairChange(el, fn, floorMins) {
+  const box = el.closest('.dur-pair'), [mi, se] = box.querySelectorAll('input');
+  let total = Math.max(Math.round((floorMins || 0) * 60), (parseInt(mi.value, 10) || 0) * 60 + (parseInt(se.value, 10) || 0));
+  mi.value = total ? Math.floor(total / 60) : ''; se.value = total ? total % 60 : '';
+  box.dataset.mins = total / 60;
+  if (fn) fn(total / 60);
+}
+function durPairValue(id) { const el = document.getElementById(id); return el ? (parseFloat(el.dataset.mins) || 0) : 0; }
 function recipeTimeText(stages) {
   const active = stages.reduce((n, s) => n + (s.activeMins || 0), 0), total = active + stages.reduce((n, s) => n + (s.waitMins || 0), 0);
   const fixed = stages.filter(s => s.fixedTiming).length;
-  return active + 'm hands-on · ' + wpFmtMins(total) + ' start to finish' + (fixed ? ' · ⏱ ' + fixed + ' step' + (fixed > 1 ? 's' : '') + " can't slip" : '');
+  return durFmt(active) + ' hands-on · ' + wpFmtMins(total) + ' start to finish' + (fixed ? ' · ⏱ ' + fixed + ' step' + (fixed > 1 ? 's' : '') + " can't slip" : '');
 }
 // One schedule block for a recipe day, with exact step times.
 function tlRecipeSteps(stages) {
@@ -15815,7 +15861,7 @@ function renderTimelineChecklist() {
 
       const timeLbl = tlTimeLbl(entry.absTime);
       const durLbl  = isStage
-        ? (step.waitMins > 0 ? `${step.activeMins}m<span style="color:#bbb">+${step.waitMins}m</span>` : `${step.activeMins}m`)
+        ? (step.waitMins > 0 ? `${durFmt(step.activeMins)}<span style="color:#bbb">+${durFmt(step.waitMins)}</span>` : `${durFmt(step.activeMins)}`)
         : `${b.durationMins}m`;
       const nameHtml = isStage
         ? `<span style="font-size:10px;color:#9aa0b0;margin-right:3px">${row.label.split(' ')[0].toUpperCase()}:</span><span style="font-weight:600;color:#1e2230">${step.label}</span>${eqBadge(step.equipment)}${hfBadge(step)}`
@@ -15877,7 +15923,7 @@ function renderTimelineChecklist() {
             const isLast  = si === b.subSteps.length - 1;
             const sDone   = !!step.done;
             const absTime = b.startMins + step.offset;
-            const durTxt  = step.waitMins > 0 ? `${step.activeMins}m<span style="color:#bbb">+${step.waitMins}m</span>` : `${step.activeMins}m`;
+            const durTxt  = step.waitMins > 0 ? `${durFmt(step.activeMins)}<span style="color:#bbb">+${durFmt(step.waitMins)}</span>` : `${durFmt(step.activeMins)}`;
 
             html += `<tr style="border-bottom:${isLast?'1px solid #eef0f4':'1px solid #f4f5f8'};background:${sDone?'#f7fff9':'#fafbfd'};opacity:${sDone?0.6:1}"
               onmouseenter="this.style.background='#eef3ff'" onmouseleave="this.style.background='${sDone?'#f7fff9':'#fafbfd'}'">
@@ -16482,7 +16528,7 @@ function tlUpdateRecipePreview() {
       <div style="width:6px;height:6px;border-radius:50%;background:${catObj.color};flex-shrink:0"></div>
       <span style="font-family:'DM Mono',monospace;font-size:10px;color:#888;min-width:90px;flex-shrink:0">${fmtTime(cursor)} → ${fmtTime(cursor+totalDur)}</span>
       <span style="font-size:12px;flex:1;font-weight:500">${stage.name}</span>
-      <span style="font-size:10px;color:#bbb;white-space:nowrap">${stage.activeMins}m${stage.waitMins ? ' + '+stage.waitMins+'m wait' : ''}</span>
+      <span style="font-size:10px;color:#bbb;white-space:nowrap">${durFmt(stage.activeMins)}${stage.waitMins ? ' + '+durFmt(stage.waitMins)+' wait' : ''}</span>
     </div>`;
     cursor += totalDur;
   });
@@ -20783,12 +20829,12 @@ function renderDoughTimer() {
                 color:${scheme.done};margin-bottom:5px">${b.label}</div>
               <div style="font-size:28px;font-weight:900;line-height:1.1;color:#111">${step.name}</div>
               <div style="font-size:14px;color:#888;margin-top:6px">
-                Step ${b.currentStepIdx+1} of ${recipe.steps.length} &nbsp;·&nbsp; target ${step.duration} min &nbsp;·&nbsp; started ${dtFmtTime(log?.startedAt)}</div>
+                Step ${b.currentStepIdx+1} of ${recipe.steps.length} &nbsp;·&nbsp; target ${durLong(step.duration)} &nbsp;·&nbsp; started ${dtFmtTime(log?.startedAt)}</div>
             </div>
             <div style="text-align:center;flex-shrink:0;min-width:90px">
               <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:1px;color:#999;margin-bottom:4px">${overTime ? '⚠ OVERDUE' : 'Remaining'}</div>
               <div id="dt-action-clock-${b.id}" style="font-size:40px;font-weight:900;font-variant-numeric:tabular-nums;line-height:1;color:${initColor}">${overTime ? '+'+dtFmtMMSS(initSecs - step.duration*60) : dtFmtMMSS(Math.max(0,initLeft))}</div>
-              <div style="font-size:11px;color:#bbb;margin-top:3px">${step.duration} min target</div>
+              <div style="font-size:11px;color:#bbb;margin-top:3px">${durLong(step.duration)} target</div>
             </div>
             <button onclick="dtCompleteStep('${b.id}')"
               style="padding:20px 40px;background:#111;color:#fff;border:none;border-radius:4px;
@@ -20937,7 +20983,7 @@ function renderDoughBatchDetail() {
       timeStr = (!notStarted && log?.startedAt) ? `Started ${dtFmtTime(log.startedAt)}` : notStarted ? 'Tap ▶ to begin' : '';
     } else {
       iconBg='#f0f0f0'; iconClr='#bbb'; icon=String(idx+1); nameClr='#aaa';
-      timeStr = batch.stepTimes?.[idx] ? `~${dtFmtTime(batch.stepTimes[idx])}` : `${step.duration}m`;
+      timeStr = batch.stepTimes?.[idx] ? `~${dtFmtTime(batch.stepTimes[idx])}` : `${durFmt(step.duration)}`;
     }
     const isCritical = step.criticalMoment && step.type === 'active';
     const rowBg = isCur ? (notStarted ? 'rgba(0,0,0,0.02)' : isCritical ? 'rgba(204,51,0,0.07)' : step.type==='active' ? 'rgba(204,51,0,0.05)' : 'rgba(26,74,138,0.05)') : 'transparent';
@@ -20949,7 +20995,7 @@ function renderDoughBatchDetail() {
         display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:900;flex-shrink:0">${icon}</div>
       <div style="flex:1;min-width:0">
         <div style="font-size:15px;font-weight:${isCur?'900':'600'};color:${nameClr}">${step.name}${criticalTag}${freeTag}</div>
-        <div style="font-size:11px;color:#bbb;margin-top:1px">${step.type} · ${step.duration} min</div>
+        <div style="font-size:11px;color:#bbb;margin-top:1px">${step.type} · ${durLong(step.duration)}</div>
       </div>
       <div style="font-size:12px;color:#aaa;text-align:right;flex-shrink:0;min-width:80px">${timeStr}</div>
       ${notStarted ? `<button onclick="dtStartStepTimer('${batch.id}')"
@@ -21124,7 +21170,7 @@ function dtRenderEditor() {
   const el = document.getElementById('dt-editor-body');
   if (!el) return;
   const totalMins = r.steps.reduce((s,st) => s+st.duration, 0);
-  const h = Math.floor(totalMins/60), m = totalMins%60;
+  const h = Math.floor(totalMins/60), m = totalMins - h*60;
   el.innerHTML = `
     <div style="margin-bottom:20px">
       <label style="display:block;font-size:12px;font-weight:800;text-transform:uppercase;
@@ -21133,7 +21179,7 @@ function dtRenderEditor() {
         style="width:100%;font-size:22px;font-weight:700;padding:14px;border:2px solid #ccc;border-radius:4px">
     </div>
     <div style="font-size:12px;color:#999;margin-bottom:16px">
-      ${r.steps.length} steps &nbsp;·&nbsp; Total time: ${h?h+'h ':''} ${m}m
+      ${r.steps.length} steps &nbsp;·&nbsp; Total time: ${h?h+'h ':''} ${durFmt(m)}
     </div>
     <div style="font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:1px;
       color:#777;margin-bottom:12px">Steps</div>
@@ -21145,10 +21191,7 @@ function dtRenderEditor() {
         <input type="text" value="${step.name}" oninput="_dtEditingRecipe.steps[${idx}].name=this.value"
           style="flex:2;min-width:130px;font-size:16px;padding:10px 12px;border:1px solid #ddd;border-radius:4px">
         <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
-          <input type="number" value="${step.duration}" min="1" max="720"
-            oninput="_dtEditingRecipe.steps[${idx}].duration=Math.max(1,parseInt(this.value)||1)"
-            style="width:68px;font-size:16px;padding:10px;border:1px solid #ddd;border-radius:4px;text-align:center">
-          <span style="font-size:13px;color:#999;white-space:nowrap">min</span>
+          ${durPair(step.duration, `_dtEditingRecipe.steps[${idx}].duration=Math.min(720,v)`, '', 5/60)}
         </div>
         <select onchange="_dtEditingRecipe.steps[${idx}].type=this.value"
           style="font-size:15px;padding:10px 12px;border:1px solid #ddd;border-radius:4px;flex-shrink:0">
@@ -21396,7 +21439,7 @@ function dtUpdateSchedulePreview() {
       <div style="width:68px;font-size:14px;font-weight:800;color:#111;flex-shrink:0">${dtFmtTime(stepTime.toISOString())}</div>
       <div style="width:20px;text-align:center;flex-shrink:0">${isActive ? '⚡' : '⏱'}</div>
       <div style="flex:1;font-size:14px;font-weight:${isActive?'700':'400'};color:${isActive?'#111':'#888'}">${step.name}</div>
-      <div style="font-size:12px;color:#bbb;flex-shrink:0">${step.duration}m</div>
+      <div style="font-size:12px;color:#bbb;flex-shrink:0">${durFmt(step.duration)}</div>
     </div>`;
   }).join('');
   const finishTime = new Date(t);
@@ -26781,9 +26824,9 @@ function wpRenderRecipeSelected(r) {
 }
 function wpFmtMins(totalMins) {
   if (!totalMins) return '';
-  if (totalMins < 60) return totalMins + ' min';
-  const h = Math.floor(totalMins / 60), m = totalMins % 60;
-  return h + ' hr' + (m ? ' ' + m + ' min' : '');
+  if (totalMins < 60) return durLong(totalMins);
+  const h = Math.floor(totalMins / 60), m = totalMins - h * 60;
+  return h + ' hr' + (Math.round(m * 60) ? ' ' + durLong(m) : '');
 }
 function wpSaveItem() {
   const name = (document.getElementById('wp-item-name').value || '').trim();
@@ -32561,26 +32604,27 @@ async function rrFulfill(id) {
   renderRestockPage();
   // Push to Square — check saved product mapping first, prompt if unknown
   if (_fbFunctions) {
-    let productName = t.product;
-    // If a saved mapping exists, send the resolved Square name so the server can match it directly
-    const savedMapping = sqMapResolve(productName);
-    if (savedMapping) productName = savedMapping;
-    const doSquarePush = async (nameToSend) => {
+    // A saved mapping is sent as Square's item id; an older one is a Square item name.
+    const mapPayload = (m) => (m && typeof m === 'object' && m.id)
+      ? { productName: t.product, variationId: m.id }
+      : { productName: (typeof m === 'string' && m) ? m : t.product };
+    const savedMapping = sqMapResolve(t.product);
+    const doSquarePush = async (mapping) => {
       const fn = _fbFunctions.httpsCallable('squareRestockDelivered');
-      await fn({ productName: nameToSend, qty: deliveredQty });
+      await fn({ ...mapPayload(mapping), qty: deliveredQty });
       const list2 = rrLoad();
       const t2 = list2.find(r => r.id === id);
       if (t2) { t2.squarePushed = true; t2.squareError = null; rrSave(list2); }
       renderRestockPage();
     };
     try {
-      await doSquarePush(productName);
+      await doSquarePush(savedMapping);
     } catch(e) {
       // If not found, open mapping modal so user can pick the right Square item once
       if (e.code === 'not-found' || (e.message || '').includes('No Square catalog mapping')) {
         try {
-          const squareName = await sqMapOpen(t.product);
-          await doSquarePush(squareName);
+          const picked = await sqMapOpen(t.product);
+          await doSquarePush(picked);
         } catch(e2) {
           if (e2.message !== 'cancelled') {
             const list2 = rrLoad(); const t2 = list2.find(r => r.id === id);
@@ -33288,12 +33332,51 @@ function sqMapLoad() {
 }
 function sqMapSave(map) { localStorage.setItem('bk_square_product_map', JSON.stringify(map)); }
 
-// Resolve app product name → Square map key, checking saved mappings first
+// Resolve app product name → saved mapping, or null.
+// A saved mapping is { id, name } (Square variation id from the live catalog) or, for older
+// mappings, a plain Square item name from the built-in list.
 function sqMapResolve(productName) {
   const up = (productName || '').toUpperCase().trim();
   const saved = sqMapLoad();
   return saved[up] || null; // null = not saved yet, let server try static map
 }
+
+// Live Square catalog (one row per variation), loaded from the squareCatalogList function
+let _sqCatalog = null;          // [{id,itemId,itemName,variationName,name,price}]
+let _sqCatalogAt = null;
+let _sqCatalogLoading = false;
+let _sqCatalogError = '';
+async function sqCatalogLoad(force) {
+  if (_sqCatalogLoading) return;
+  if (_sqCatalog && !force) return;
+  _sqCatalogLoading = true; _sqCatalogError = '';
+  sqMapRenderStatus();
+  try {
+    const r = await secureCall('squareCatalogList', {});
+    _sqCatalog = Array.isArray(r.items) ? r.items : [];
+    _sqCatalogAt = r.fetchedAt || new Date().toISOString();
+  } catch (e) {
+    _sqCatalogError = (e && e.message) || 'Could not reach Square';
+  } finally {
+    _sqCatalogLoading = false;
+    sqMapRenderStatus();
+    sqMapFilter();
+  }
+}
+function sqMapRefresh() { sqCatalogLoad(true); }
+function sqMapRenderStatus() {
+  const el = document.getElementById('sq-map-status');
+  const btn = document.getElementById('sq-map-refresh');
+  if (btn) { btn.disabled = _sqCatalogLoading; btn.style.opacity = _sqCatalogLoading ? '0.5' : '1'; }
+  if (!el) return;
+  if (_sqCatalogLoading) { el.textContent = 'Loading items from Square…'; return; }
+  if (_sqCatalogError) { el.innerHTML = '<span style="color:#b45309">Could not reach Square (' + sqEsc(_sqCatalogError) + '). Showing the built-in list.</span>'; return; }
+  if (_sqCatalog) {
+    const t = new Date(_sqCatalogAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+    el.textContent = _sqCatalog.length + ' items live from Square · checked ' + t;
+  }
+}
+function sqEsc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
 let _sqMapPendingResolve = null; // { productName, resolve, reject }
 
@@ -33309,8 +33392,11 @@ function sqMapOpen(productName) {
     if (sub) sub.textContent = 'Pick the Square item that matches — this mapping is saved permanently';
     if (search) search.value = '';
     sqMapFilter();
+    sqMapRenderStatus();
     modal.style.display = 'flex';
     if (search) setTimeout(() => search.focus(), 100);
+    // Always check Square when the picker opens, so a brand-new item shows up
+    sqCatalogLoad(true);
   });
 }
 
@@ -33318,33 +33404,57 @@ function sqMapFilter() {
   const q = (document.getElementById('sq-map-search')?.value || '').toUpperCase().trim();
   const list = document.getElementById('sq-map-list');
   if (!list) return;
-  // Score: items containing query first, then alphabetical
-  const scored = SQ_KNOWN_ITEMS.map(name => {
-    if (!q) return { name, score: 0 };
-    if (name === q) return { name, score: 3 };
-    if (name.startsWith(q)) return { name, score: 2 };
-    if (name.includes(q)) return { name, score: 1 };
-    return { name, score: -1 };
-  }).filter(x => !q || x.score >= 0).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
-  list.innerHTML = scored.map(x => `
-    <button onclick="sqMapSelect(${JSON.stringify(x.name)})"
-      style="text-align:left;padding:11px 14px;background:var(--surface);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;font-weight:600;cursor:pointer;width:100%"
-      onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background='var(--surface)'">
-      ${x.name}
+  const btnStyle = 'text-align:left;padding:11px 14px;background:var(--surface);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;font-weight:600;cursor:pointer;width:100%;display:flex;justify-content:space-between;gap:10px';
+  const hover = 'onmouseover="this.style.background=\'var(--surface2)\'" onmouseout="this.style.background=\'var(--surface)\'"';
+  const score = name => {
+    const n = name.toUpperCase();
+    if (!q) return 0;
+    if (n === q) return 3;
+    if (n.startsWith(q)) return 2;
+    if (n.includes(q)) return 1;
+    return -1;
+  };
+  if (_sqCatalog && !_sqCatalogError) {
+    const rows = _sqCatalog.map(it => ({ it, sc: score(it.name) }))
+      .filter(x => !q || x.sc >= 0)
+      .sort((a, b) => b.sc - a.sc || a.it.name.localeCompare(b.it.name));
+    if (!rows.length) { list.innerHTML = '<div style="padding:14px;color:var(--muted);font-size:13px">No Square item matches “' + sqEsc(q) + '”. Try ↻ Refresh from Square.</div>'; return; }
+    list.innerHTML = rows.map(({ it }) => `
+      <button onclick="sqMapSelectId(${sqEsc(JSON.stringify(it.id))})" style="${btnStyle}" ${hover}>
+        <span>${sqEsc(it.name)}</span>
+        <span style="color:var(--muted);font-weight:500;font-size:12px;white-space:nowrap">${it.price == null ? '' : '$' + it.price.toFixed(2)}</span>
+      </button>`).join('');
+    return;
+  }
+  if (_sqCatalogLoading && !_sqCatalog) { list.innerHTML = '<div style="padding:14px;color:var(--muted);font-size:13px">Loading items from Square…</div>'; return; }
+  // Fallback: built-in list (older behaviour) when Square can't be reached
+  const rows = SQ_KNOWN_ITEMS.map(name => ({ name, sc: score(name) })).filter(x => !q || x.sc >= 0)
+    .sort((a, b) => b.sc - a.sc || a.name.localeCompare(b.name));
+  list.innerHTML = rows.map(x => `
+    <button onclick="sqMapSelectName(${sqEsc(JSON.stringify(x.name))})" style="${btnStyle}" ${hover}>
+      <span>${sqEsc(x.name)}</span>
     </button>`).join('');
 }
 
-function sqMapSelect(squareName) {
+function sqMapFinish(value) {
   if (!_sqMapPendingResolve) return;
   const { productName, resolve } = _sqMapPendingResolve;
   _sqMapPendingResolve = null;
-  // Save mapping permanently
+  // Save mapping permanently (synced to every device)
   const map = sqMapLoad();
-  map[(productName || '').toUpperCase().trim()] = squareName;
+  map[(productName || '').toUpperCase().trim()] = value;
   sqMapSave(map);
   document.getElementById('sq-map-modal').style.display = 'none';
-  resolve(squareName);
+  resolve(value);
 }
+// Live catalog pick: saved by Square's item id, so renames and duplicate names can't cause mix-ups
+function sqMapSelectId(id) {
+  const it = (_sqCatalog || []).find(x => x.id === id);
+  if (!it) return;
+  sqMapFinish({ id: it.id, name: it.name });
+}
+// Built-in list pick (only used when Square can't be reached)
+function sqMapSelectName(squareName) { sqMapFinish(squareName); }
 
 function sqMapCancel() {
   if (_sqMapPendingResolve) { _sqMapPendingResolve.reject(new Error('cancelled')); _sqMapPendingResolve = null; }
@@ -34497,7 +34607,7 @@ function _buildRecipePrintHtml(list, isBook) {
       const hdr = maxDay > 1 ? `<tr><td colspan="4" style="padding:5px 10px;background:#f3f0eb;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;color:#666">Day ${day}</td></tr>` : '';
       return hdr + dStages.map(s => `<tr>
         <td style="padding:6px 10px;border-bottom:1px solid #e5e7eb;font-size:13px;font-weight:600">${s.name||''}</td>
-        <td style="padding:6px 10px;border-bottom:1px solid #e5e7eb;font-size:12px;text-align:center;white-space:nowrap">${s.activeMins||0}m</td>
+        <td style="padding:6px 10px;border-bottom:1px solid #e5e7eb;font-size:12px;text-align:center;white-space:nowrap">${durFmt(s.activeMins||0)}</td>
         <td style="padding:6px 10px;border-bottom:1px solid #e5e7eb;font-size:12px;text-align:center;white-space:nowrap">${(s.waitMins||0)>0?s.waitMins+'m':'—'}</td>
         <td style="padding:6px 10px;border-bottom:1px solid #e5e7eb;font-size:12px;color:#555;line-height:1.4">${s.notes||''}</td>
       </tr>`).join('');
@@ -35578,6 +35688,9 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.61': ['Change — Map to Square Item now shows your live Square catalog (name and price), checked every time the picker opens, with a Refresh button, so new items like Brownie appear right away. Mappings are saved by Square item id (not name) and sync to every device; the server uses the saved id for restock, inventory counts, consumption, the nightly push, the par snapshot and sales history. Older name-based mappings keep working. If Square cannot be reached the old built-in list is shown. Needs the squareCatalogList + updated Square functions deployed.'],
+  '2.6.60': ['Change — Seconds: recipe steps and Production Timer steps now use two boxes, minutes and seconds, instead of typing 45s. Set 0 min and 45 sec for a 45 second step.'],
+  '2.6.59': ['New — Seconds: recipe steps and Production Timer steps can now be shorter than a minute or in odd amounts. Type 45s, 1m 30s, 1:30 or just minutes like 5. Times show as 45s or 1m 30s. Existing recipes and timers are unchanged.'],
   '2.6.58': ['Design — Production Timer: timers that were made from a recipe now carry a small "from recipe" tag on their tile. Timers you built by hand have no tag.'],
   '2.6.57': ['Design — Production Timer: recipes are now round "favorites" tiles with a colour and initials (tap to pick, pencil to edit). Start Now is green, Schedule blue, Save grey, Suggestions a toggle, and Clear All sits apart on the right. Nothing about how the timer works changed.'],
   '2.6.56': ['Change — Production Timer: every step in a new timer now defaults to "manual start", so nothing begins until a baker taps it (applies to timers made from a recipe, from the Recipe Library, and to steps you add). Existing timers are not changed. Fill the gaps now keeps waiting time in its own step, the same way as the interview (needs the recipeInterview function deployed).'],
