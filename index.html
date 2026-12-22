@@ -4493,7 +4493,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.61';
+const APP_VERSION      = '2.6.62';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -32519,9 +32519,10 @@ function rrShowRequestModal() {
   if (!_fbFunctions) { alert('Cloud sync isn\'t connected — restock requests need an active session.'); return; }
   const sel = document.getElementById('rr-product-sel');
   if (sel) {
-    const prods = rrGetBellasProducts();
-    sel.innerHTML = '<option value="">— select a product —</option>' +
-      prods.map(p => `<option value="${p.product.replace(/"/g,'&quot;')}" data-par="${p.par}">${p.product} (par: ${p.par})</option>`).join('');
+    sel.value = '';
+    rrFillProductOptions();
+    // Add everything else from the live Square catalog once it arrives (something sold out may have no par today)
+    sqCatalogLoad(true).then(rrFillProductOptions);
   }
   document.getElementById('rr-qty').value = '';
   document.getElementById('rr-par-hint').textContent = '';
@@ -32529,12 +32530,43 @@ function rrShowRequestModal() {
   setTimeout(() => sel && sel.focus(), 50);
 }
 
+// Product choices: today's par items first, then the rest of Bella's lines, then anything else in Square.
+function rrFillProductOptions() {
+  const sel = document.getElementById('rr-product-sel');
+  if (!sel) return;
+  const keep = sel.value;
+  const today = rrGetBellasProducts();
+  const used = new Set(today.map(p => p.product.toUpperCase().trim()));
+  const ch = (channels || []).find(c => c.name && c.name.toLowerCase().includes('bella'));
+  const others = [];
+  ((ch && ch.orderLines) || []).forEach(l => {
+    const key = (l.product || '').toUpperCase().trim();
+    if (key && !used.has(key)) { used.add(key); others.push(l.product); }
+  });
+  others.sort((a, b) => a.localeCompare(b));
+  // Skip Square items already listed, by name or by a saved mapping
+  const usedIds = new Set();
+  Object.entries(sqMapLoad()).forEach(([name, m]) => { if (used.has(name) && m && m.id) usedIds.add(m.id); });
+  const square = (_sqCatalog || []).filter(it => !used.has(it.name.toUpperCase().trim()) && !usedIds.has(it.id));
+
+  let html = '<option value="">— select a product —</option>';
+  if (today.length) html += '<optgroup label="Today\'s par">' + today.map(p =>
+    `<option value="${sqEsc(p.product)}" data-par="${p.par}">${sqEsc(p.product)} (par: ${p.par})</option>`).join('') + '</optgroup>';
+  if (others.length) html += '<optgroup label="Other Bella\'s products (no par today)">' + others.map(n =>
+    `<option value="${sqEsc(n)}" data-par="0">${sqEsc(n)}</option>`).join('') + '</optgroup>';
+  if (square.length) html += '<optgroup label="Everything else in Square">' + square.map(it =>
+    `<option value="${sqEsc(it.name)}" data-par="0" data-vid="${sqEsc(it.id)}">${sqEsc(it.name)}</option>`).join('') + '</optgroup>';
+  sel.innerHTML = html;
+  sel.value = keep;
+  if (sel.selectedIndex < 0) sel.value = '';
+}
+
 function rrModalProductChange() {
   const sel = document.getElementById('rr-product-sel');
   const opt = sel.options[sel.selectedIndex];
   const par = opt ? parseInt(opt.dataset.par || '0', 10) : 0;
   document.getElementById('rr-qty').value = par > 0 ? par : '';
-  document.getElementById('rr-par-hint').textContent = par > 0 ? `Today's par: ${par}` : '';
+  document.getElementById('rr-par-hint').textContent = par > 0 ? `Today's par: ${par}` : (sel.value ? 'No par today — enter the quantity you need' : '');
 }
 
 function rrCloseModal() {
@@ -32553,6 +32585,7 @@ function rrSubmitRequest() {
   const ticket = {
     id: 'rr-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
     product, par, qty,
+    ...(opt && opt.dataset.vid ? { variationId: opt.dataset.vid } : {}),
     requestedBy: me.name || 'Staff',
     status: 'pending',
     squarePushed: false,
@@ -32608,7 +32641,8 @@ async function rrFulfill(id) {
     const mapPayload = (m) => (m && typeof m === 'object' && m.id)
       ? { productName: t.product, variationId: m.id }
       : { productName: (typeof m === 'string' && m) ? m : t.product };
-    const savedMapping = sqMapResolve(t.product);
+    // Tickets picked straight from the Square list already carry the item id
+    const savedMapping = t.variationId ? { id: t.variationId } : sqMapResolve(t.product);
     const doSquarePush = async (mapping) => {
       const fn = _fbFunctions.httpsCallable('squareRestockDelivered');
       await fn({ ...mapPayload(mapping), qty: deliveredQty });
@@ -35688,6 +35722,7 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.62': ['Change — New Restock Request: the product list now has three groups: today\'s par items, other Bella\'s products with no par today, and everything else in the live Square catalog, so a sold-out item like Brownie can always be requested. Items picked from the Square group carry the Square item id, so no mapping step is needed on delivery.'],
   '2.6.61': ['Change — Map to Square Item now shows your live Square catalog (name and price), checked every time the picker opens, with a Refresh button, so new items like Brownie appear right away. Mappings are saved by Square item id (not name) and sync to every device; the server uses the saved id for restock, inventory counts, consumption, the nightly push, the par snapshot and sales history. Older name-based mappings keep working. If Square cannot be reached the old built-in list is shown. Needs the squareCatalogList + updated Square functions deployed.'],
   '2.6.60': ['Change — Seconds: recipe steps and Production Timer steps now use two boxes, minutes and seconds, instead of typing 45s. Set 0 min and 45 sec for a 45 second step.'],
   '2.6.59': ['New — Seconds: recipe steps and Production Timer steps can now be shorter than a minute or in odd amounts. Type 45s, 1m 30s, 1:30 or just minutes like 5. Times show as 45s or 1m 30s. Existing recipes and timers are unchanged.'],
