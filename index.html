@@ -1136,7 +1136,7 @@ document.addEventListener('DOMContentLoaded', function() {
   <!-- Owner only -->
   <button class="nav-btn active" data-min-role="Owner" onclick="showPage('staff')">Staff</button>
   <button class="nav-btn" data-min-role="Owner" onclick="showPage('channels')">Channels</button>
-  <button class="nav-btn" data-min-role="Owner" onclick="showPage('recipes')">Recipes</button>
+  <button class="nav-btn" data-min-role="Owner" onclick="showPage('recipes')">Recipes &amp; Prep</button>
   <button class="nav-btn" data-min-role="Owner" onclick="showPage('pricelib')">Supply<span id="sb-nav-badge" style="display:none;margin-left:5px;background:#991b1b;color:#fff;border-radius:10px;padding:1px 6px;font-size:10px;font-weight:700;vertical-align:middle"></span></button>
   <button class="nav-btn" data-min-role="Owner" onclick="showPage('leadership')">Standards</button>
   <button class="nav-btn" onclick="showPage('restock')">Restock<span id="rr-nav-badge" style="display:none;margin-left:5px;background:#cc4444;color:#fff;border-radius:10px;padding:1px 6px;font-size:10px;font-weight:700;vertical-align:middle"></span></button>
@@ -1242,7 +1242,7 @@ document.addEventListener('DOMContentLoaded', function() {
   <!-- Page header -->
   <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px">
     <div>
-      <h2 style="margin:0;font-family:'Playfair Display',serif;font-size:22px">📋 Recipe Library</h2>
+      <h2 style="margin:0;font-family:'Playfair Display',serif;font-size:22px">📋 Recipes &amp; Prep</h2>
       <div style="font-size:12px;color:var(--muted);margin-top:3px">Define recipes with stages, timings, and skill requirements — powers the scheduler</div>
     </div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
@@ -1351,6 +1351,14 @@ document.addEventListener('DOMContentLoaded', function() {
         <input id="new-recipe-modal-name" type="text" placeholder="e.g. Classic Croissant"
           onkeydown="if(event.key==='Enter')addRecipe()"
           style="width:100%;box-sizing:border-box;padding:11px 14px;font-size:16px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text)">
+      </div>
+      <div style="margin-bottom:16px">
+        <label style="display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:6px">Type</label>
+        <select id="new-recipe-modal-type"
+          style="width:100%;padding:11px 14px;font-size:14px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text)">
+          <option value="product">Product (you sell it)</option>
+          <option value="prep">Prep (goes into something else)</option>
+        </select>
       </div>
       <div style="margin-bottom:24px">
         <label style="display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:6px">Category</label>
@@ -4493,7 +4501,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.62';
+const APP_VERSION      = '2.6.64';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -4654,6 +4662,8 @@ function getCatMeta(name) {
 }
 let recipeFilterCat = 'All';
 let recipeStatusTab = 'active';
+let recipeFilterType = 'All'; // All | Product | Prep (Prep = recipe.isPrepItem)
+function recipeTypeMatch(r) { return recipeFilterType === 'All' || !!r.isPrepItem === (recipeFilterType === 'Prep'); }
 let demandFilterCat = 'All';
 let _wsDemandOrder = JSON.parse(localStorage.getItem('bk_ws_demand_order') || '{}');
 function saveWsDemandOrder() { localStorage.setItem('bk_ws_demand_order', JSON.stringify(_wsDemandOrder)); }
@@ -5685,6 +5695,8 @@ function openNewRecipeModal() {
   if (!modal) return;
   const catEl = document.getElementById('new-recipe-modal-cat');
   if (catEl) catEl.innerHTML = recipeCategories.map(c => `<option value="${c.name}">${c.name}</option>`).join('');
+  const typeEl = document.getElementById('new-recipe-modal-type');
+  if (typeEl) typeEl.value = recipeFilterType === 'Prep' ? 'prep' : 'product';
   modal.style.display = 'flex';
   setTimeout(() => { const inp = document.getElementById('new-recipe-modal-name'); if (inp) { inp.value = ''; inp.focus(); } }, 60);
 }
@@ -5703,6 +5715,7 @@ function addRecipe() {
     id: Date.now(),
     name,
     category: catEl ? catEl.value : 'Other',
+    ...((document.getElementById('new-recipe-modal-type') || {}).value === 'prep' ? { isPrepItem: true, prepShelfDays: 7 } : {}),
     yield: '',
     notes: '',
     batchCapacity: 0,
@@ -6510,6 +6523,32 @@ function _rmDetailsTab(r) {
   return `<div style="display:flex;flex-direction:column;gap:22px">
 
     <div>
+      <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin-bottom:8px">Type</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        ${[[false,'Product','you sell it'],[true,'🫙 Prep','goes into something else']].map(([prep,label,hint]) => {
+          const on = !!r.isPrepItem === prep;
+          return `<button onclick="updateRecipe(${r.id},'isPrepItem',${prep});recipeMarkSaved(${r.id});setRecipeModalTab('details')"
+            style="padding:7px 16px;border-radius:20px;border:2px solid ${on?'var(--accent)':'var(--border)'};background:transparent;
+              color:${on?'var(--accent)':'var(--muted)'};cursor:pointer;font-size:12px;font-weight:${on?'700':'500'}">${label} <span style="font-weight:400;font-size:11px">— ${hint}</span></button>`;
+        }).join('')}
+      </div>
+      ${r.isPrepItem?`<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid var(--border)">
+        <div>
+          <div style="font-size:11px;color:var(--muted);margin-bottom:4px">Shelf life (days)</div>
+          <input type="number" min="1" step="1" value="${r.prepShelfDays||7}"
+            onchange="updateRecipe(${r.id},'prepShelfDays',parseInt(this.value)||7);recipeMarkSaved(${r.id})"
+            style="width:70px;padding:8px;border-radius:6px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:13px;text-align:center">
+        </div>
+        <div>
+          <div style="font-size:11px;color:var(--muted);margin-bottom:4px">Yield amount</div>
+          <input type="text" value="${(r.prepYieldUnit||'').replace(/"/g,'&quot;')}" placeholder="e.g. 500g, 2 jars"
+            onchange="updateRecipe(${r.id},'prepYieldUnit',this.value);recipeMarkSaved(${r.id})"
+            style="width:150px;padding:8px;border-radius:6px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:13px">
+        </div>
+      </div>`:''}
+    </div>
+
+    <div>
       <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin-bottom:8px">Category</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
         ${recipeCategories.map(cat => {
@@ -6548,32 +6587,6 @@ function _rmDetailsTab(r) {
         style="width:100%;padding:10px 14px;border-radius:8px;border:1px solid var(--border);
           background:var(--surface);color:var(--text);font-size:13px;resize:vertical;box-sizing:border-box;line-height:1.5"
         >${(r.notes||'').replace(/<\/textarea>/g,'')}</textarea>
-    </div>
-
-    <div style="border:1px solid var(--border);border-radius:10px;padding:14px 16px">
-      <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer">
-        <input type="checkbox" ${r.isPrepItem?'checked':''}
-          onchange="updateRecipe(${r.id},'isPrepItem',this.checked);recipeMarkSaved(${r.id});setRecipeModalTab('details')"
-          style="width:16px;height:16px;cursor:pointer;accent-color:var(--accent);margin-top:2px;flex-shrink:0">
-        <div>
-          <div style="font-weight:700;font-size:13px;color:var(--text)">🫙 Track as prep item</div>
-          <div style="font-size:11px;color:var(--muted);margin-top:2px;line-height:1.4">Appears in Prep Items tracker; can be used as an ingredient in other recipes</div>
-        </div>
-      </label>
-      ${r.isPrepItem?`<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid var(--border)">
-        <div>
-          <div style="font-size:11px;color:var(--muted);margin-bottom:4px">Shelf life (days)</div>
-          <input type="number" min="1" step="1" value="${r.prepShelfDays||7}"
-            onchange="updateRecipe(${r.id},'prepShelfDays',parseInt(this.value)||7);recipeMarkSaved(${r.id})"
-            style="width:70px;padding:8px;border-radius:6px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:13px;text-align:center">
-        </div>
-        <div>
-          <div style="font-size:11px;color:var(--muted);margin-bottom:4px">Yield amount</div>
-          <input type="text" value="${(r.prepYieldUnit||'').replace(/"/g,'&quot;')}" placeholder="e.g. 500g, 2 jars"
-            onchange="updateRecipe(${r.id},'prepYieldUnit',this.value);recipeMarkSaved(${r.id})"
-            style="width:150px;padding:8px;border-radius:6px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:13px">
-        </div>
-      </div>`:''}
     </div>
 
   </div>`;
@@ -7060,7 +7073,7 @@ function renderRecipes() {
   const CAT_ORDER = recipeCategories.map(c => c.name);
 
   const _recipeSearch = ((document.getElementById('recipe-search')||{}).value||'').toLowerCase().trim();
-  const allActive  = recipes.filter(r => r.active !== false &&
+  const allActive  = recipes.filter(r => r.active !== false && recipeTypeMatch(r) &&
     (!_recipeSearch || r.name.toLowerCase().includes(_recipeSearch) || (r.notes||'').toLowerCase().includes(_recipeSearch)));
   const active     = recipeFilterCat === 'All' ? allActive : allActive.filter(r => (r.category || 'Other') === recipeFilterCat);
   const archived   = recipes.filter(r => r.active === false);
@@ -7098,7 +7111,15 @@ function renderRecipes() {
     byCategory[cat].push(r);
   });
 
-  let html = statusTabs + filterTabs;
+  const typeTabs = recipeStatusTab === 'active' ? `<div style="display:flex;gap:6px;margin-bottom:10px">
+    ${[['All','All'],['Product','Products'],['Prep','🫙 Prep']].map(([v,label]) => {
+      const on = recipeFilterType === v;
+      const n = recipes.filter(r => r.active !== false && (v === 'All' || !!r.isPrepItem === (v === 'Prep'))).length;
+      return `<button onclick="recipeFilterType='${v}';renderRecipes()" style="padding:6px 16px;border-radius:8px;border:1px solid ${on?'var(--accent)':'var(--border)'};background:${on?'var(--accent)':'transparent'};color:${on?'#1a1209':'var(--muted)'};cursor:pointer;font-size:13px;font-weight:700">${label} (${n})</button>`;
+    }).join('')}
+  </div>` : '';
+
+  let html = statusTabs + typeTabs + filterTabs;
 
   function recipeCard(r) {
     const ings        = r.ingredients || [];
@@ -11684,7 +11705,7 @@ function getTomorrowPackDemand(productName, day) {
     if (!ch.activeThisWeek) return;
     if (!ch.activeDays.includes(tomorrowDay)) return;
     (ch.orderLines || []).filter(l => l.product === productName).forEach(l => {
-      total += (l.days[tomorrowDay] || 0) * l.unitsEach;
+      total += chDayQty(ch, l, tomorrowDay, chDateKey(new Date(Date.now() + 86400000))) * l.unitsEach;
     });
   });
   return total;
@@ -11702,7 +11723,7 @@ function getWeeklyDemand() {
         const dp = line.displayPar || {};
         (ch.activeDays || []).forEach(d => { totals[line.product] += (dp[d.toLowerCase()] || 0); });
       } else {
-        Object.values(line.days).forEach(qty => { totals[line.product] += (qty || 0) * line.unitsEach; });
+        Object.keys(line.days).forEach(d => { totals[line.product] += chDayQty(ch, line, d) * line.unitsEach; });
       }
     });
   });
@@ -11854,6 +11875,16 @@ function chIsSuspendedOn(ch, dateStr) {
   return Array.isArray(ch.suspendedDates) && ch.suspendedDates.includes(dateStr);
 }
 
+// The one rule for "how many does this line need on this day":
+// nothing on a day the channel doesn't ship, and nothing on a skipped date.
+// Quantities left on other days stay saved but do not count anywhere.
+function chDayQty(ch, line, dayAbbr, dateStr) {
+  if (Array.isArray(ch.activeDays) && !ch.activeDays.includes(dayAbbr)) return 0;
+  if (dateStr && chIsSuspendedOn(ch, dateStr)) return 0;
+  return (line.days && line.days[dayAbbr]) || 0;
+}
+function chDateKey(d) { return d.toLocaleDateString('en-CA'); } // local YYYY-MM-DD
+
 function chGetSuspensionsToday() {
   const today = new Date(); today.setHours(0,0,0,0);
   const dateStr = today.toISOString().slice(0,10);
@@ -11956,7 +11987,7 @@ function updateOrderQty(chId, lineId, day, val) {
   const safeLineId = String(lineId).replace(/[^a-z0-9]/gi,'_');
   const tdEl = document.getElementById('wku-' + safeChId + '-' + safeLineId);
   if (tdEl) {
-    const wkOrdered = Object.values(line.days).reduce((s,q) => s+q, 0);
+    const wkOrdered = Object.keys(line.days).reduce((s,d) => s + chDayQty(ch, line, d), 0);
     const wkUnits   = wkOrdered * line.unitsEach;
     tdEl.innerHTML = `<div style="font-family:'DM Mono',monospace;font-size:12px;font-weight:700;color:var(--success);transition:color 0.6s">${wkUnits}</div>${line.unitsEach>1?`<div style="font-size:10px;color:var(--muted)">${wkOrdered} ordered</div>`:''}`;
     setTimeout(() => { const d = tdEl.querySelector('div'); if (d) d.style.color = 'var(--accent)'; }, 700);
@@ -12905,7 +12936,7 @@ function renderChannelsPage() {
               let lastCat = null;
               return sorted.map(line => {
                 const meta = getPackMeta(line.product);
-                const wkOrdered = ALL_DAYS.reduce((s,d) => s+(line.days[d]||0), 0);
+                const wkOrdered = ALL_DAYS.reduce((s,d) => s + chDayQty(ch, line, d), 0);
                 const wkUnits   = wkOrdered * line.unitsEach;
                 const lineCat   = getProductCategory(line.product);
                 const catMeta   = getCatMeta(lineCat);
@@ -16971,9 +17002,9 @@ function tlBuildSheetHtml(rows, dateStr, startMins, endMins, title, subtitle) {
   const nextDayLabel = nextDate.toLocaleDateString('en-US', { weekday:'long', month:'short', day:'numeric' });
   const breadTotals = {}, pastryTotals = {};
   (channels || []).forEach(ch => {
-    if (ch.active === false) return;
+    if (ch.active === false || ch.activeThisWeek === false) return;
     (ch.orderLines || []).forEach(l => {
-      const qty = (l.days && l.days[nextDayAbbr]) || 0;
+      const qty = chDayQty(ch, l, nextDayAbbr, chDateKey(nextDate));
       if (!qty) return;
       const total   = qty * (l.unitsEach || 1);
       const pUpper  = (l.product || '').toUpperCase();
@@ -18601,7 +18632,7 @@ function freezerGetTodayPull(itemName) {
       if (!line.product) return;
       if (names.has(line.product.toLowerCase().trim()) ||
           (linkedRecipeId && resolveLineRecipeId(line) === linkedRecipeId)) {
-        const qty = (line.days && line.days[todayKey]) || 0;
+        const qty = chDayQty(ch, line, todayKey, chDateKey(new Date()));
         const unitsEach = (typeof line.unitsEach === 'number' && line.unitsEach > 0) ? line.unitsEach : 1;
         total += qty * unitsEach;
       }
@@ -18623,7 +18654,7 @@ function freezerGetNextDayPull(itemName) {
       if (!line.product) return;
       if (names.has(line.product.toLowerCase().trim()) ||
           (linkedRecipeId && resolveLineRecipeId(line) === linkedRecipeId)) {
-        const qty = (line.days && line.days[tomorrowKey]) || 0;
+        const qty = chDayQty(ch, line, tomorrowKey, chDateKey(new Date(Date.now() + 86400000)));
         const unitsEach = (typeof line.unitsEach === 'number' && line.unitsEach > 0) ? line.unitsEach : 1;
         total += qty * unitsEach;
       }
@@ -24718,7 +24749,7 @@ function bbSuggestWeekDemand(itemName, daysAhead) {
         if (!line.product) return;
         if (names.has(line.product.toLowerCase().trim()) ||
             (linkedRecipeId && resolveLineRecipeId(line) === linkedRecipeId)) {
-          const qty = (line.days && line.days[dk]) || 0;
+          const qty = chDayQty(ch, line, dk, dateStr);
           const ue  = (typeof line.unitsEach === 'number' && line.unitsEach > 0) ? line.unitsEach : 1;
           total += qty * ue;
         }
@@ -24752,7 +24783,7 @@ function bbDemandByDayRow(itemNames, daysAhead) {
           if (!line.product) return;
           if (matchNames.has(line.product.toLowerCase().trim()) ||
               (linkedRecipeId && resolveLineRecipeId(line) === linkedRecipeId)) {
-            const q2 = (line.days && line.days[dk]) || 0;
+            const q2 = chDayQty(ch, line, dk, dateStr);
             const ue = (typeof line.unitsEach === 'number' && line.unitsEach > 0) ? line.unitsEach : 1;
             qty += q2 * ue;
           }
@@ -25925,11 +25956,11 @@ function renderWeekPlan() {
     });
 
     // Channel order cards — auto-populated from channels data for this day
-    const _chOrders = wpGetChannelOrdersForDay(day);
+    const _chOrders = wpGetChannelOrdersForDay(day, chDateKey(date));
     const chOrdersHtml = _chOrders.length ? `<div style="margin-bottom:8px">
       <div style="font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:1.5px;color:#7a4fb5;margin-bottom:5px">📦 Channel Orders</div>
       ${_chOrders.map(o => `<div
-           ondblclick="event.stopPropagation();wpShowChannelOrderModal('${o.ch.id}','${o.dayAbbr}')"
+           ondblclick="event.stopPropagation();wpShowChannelOrderModal('${o.ch.id}','${o.dayAbbr}','${o.dateStr}')"
            title="${o.ch.name} — ${o.lines.length} item${o.lines.length!==1?'s':''} · ${o.totalUnits} units · Double-click to view"
            style="display:flex;align-items:center;gap:7px;padding:7px 9px;margin-bottom:4px;
                   background:#f3eeff;border:1.5px solid #c4a7f0;border-left:3px solid #7a4fb5;
@@ -26228,25 +26259,25 @@ function wpResolveBaker(bakerVal, item, dayBakerNames) {
 // ── Channel order cards (auto-populated from channels data) ──────────────────
 
 // Returns all channels that have orders on the given dayKey ('mon','tue',…)
-function wpGetChannelOrdersForDay(dayKey) {
+function wpGetChannelOrdersForDay(dayKey, dateStr) {
   const dayAbbr = dayKey.charAt(0).toUpperCase() + dayKey.slice(1); // 'mon' → 'Mon'
   return channels
     .filter(ch => ch.active !== false && ch.activeThisWeek !== false)
     .map(ch => {
-      const lines = (ch.orderLines || []).filter(l => l.days && (l.days[dayAbbr] || 0) > 0);
+      const lines = (ch.orderLines || []).filter(l => chDayQty(ch, l, dayAbbr, dateStr) > 0);
       if (!lines.length) return null;
-      const totalUnits = lines.reduce((s, l) => s + (l.days[dayAbbr] || 0) * (l.unitsEach || 1), 0);
-      return { ch, lines, dayAbbr, totalUnits };
+      const totalUnits = lines.reduce((s, l) => s + chDayQty(ch, l, dayAbbr, dateStr) * (l.unitsEach || 1), 0);
+      return { ch, lines, dayAbbr, totalUnits, dateStr };
     })
     .filter(Boolean);
 }
 
 // Double-click a channel order card → shows full order detail overlay
-function wpShowChannelOrderModal(chId, dayAbbr) {
+function wpShowChannelOrderModal(chId, dayAbbr, dateStr) {
   const ch = channels.find(c => c.id === chId);
   if (!ch) return;
-  const lines = (ch.orderLines || []).filter(l => l.days && (l.days[dayAbbr] || 0) > 0);
-  const totalUnits = lines.reduce((s, l) => s + (l.days[dayAbbr] || 0) * (l.unitsEach || 1), 0);
+  const lines = (ch.orderLines || []).filter(l => chDayQty(ch, l, dayAbbr, dateStr) > 0);
+  const totalUnits = lines.reduce((s, l) => s + chDayQty(ch, l, dayAbbr, dateStr) * (l.unitsEach || 1), 0);
   const rows = lines.map(l => {
     const qty   = l.days[dayAbbr];
     const each  = l.unitsEach || 1;
@@ -27785,7 +27816,7 @@ function wpPrintBakerChecklists(dayData, dateStr) {
 }
 
 // SOURCE: sync.js
-const FB_SYNC_KEYS = new Set(["bk_staff","bk_recipes","bk_standing_tasks","bk_role_slots","bk_freezer_defs","bk_freezer_links","bk_freezer_cats","bk_ing_defs","bk_cl_defs_opening","bk_cl_defs_closing","bk_cl_defs_baker","bk_side_tasks","bk_dough_recipes","bk_sandwich_recipes","bk_sg_recipes","bk_shift_templates","bk_display_defs","bk_channels","bk_ing_lib","bk_price_lib","bk_freezer","bk_freezer_pars","bk_freezer_last_submit","bk_freezer_last_scan","bk_ingredients","bk_ing_last_submit","bk_cl_state_opening","bk_cl_state_closing","bk_cl_state_baker","bk_cl_log_opening","bk_cl_log_closing","bk_cl_log_baker","bk_eod_log","bk_eod_locations","bk_side_task_log","bk_staff_board","bk_alert","bk_dough_batches","bk_week_plan","bk_display_log","bk_inv_state","bk_orders_state","bk_order_batches","bk_ingredient_status","bk_custom_ingredients","bk_hidden_ingredients","bk_prep_status","bk_custom_prep_items","bk_hidden_prep_items","bk_daily_sel","bk_weekly_buffers","bk_weekly_confirmed","bk_levain_pool","bk_closed_days","bk_dough_pool","bk_today_tasks","bk_crew_shifts","bk_vis_blocks","bk_vis_checks","bk_tl_templates","bk_supply_board","bk_restock_requests","bk_hub_state","bk_standards","bk_observations","bk_dev_topics","bk_wastage_log","bk_square_product_map"]);
+const FB_SYNC_KEYS = new Set(["bk_staff","bk_recipes","bk_recipe_categories","bk_standing_tasks","bk_role_slots","bk_freezer_defs","bk_freezer_links","bk_freezer_cats","bk_ing_defs","bk_cl_defs_opening","bk_cl_defs_closing","bk_cl_defs_baker","bk_side_tasks","bk_dough_recipes","bk_sandwich_recipes","bk_sg_recipes","bk_shift_templates","bk_display_defs","bk_channels","bk_ing_lib","bk_price_lib","bk_freezer","bk_freezer_pars","bk_freezer_last_submit","bk_freezer_last_scan","bk_ingredients","bk_ing_last_submit","bk_cl_state_opening","bk_cl_state_closing","bk_cl_state_baker","bk_cl_log_opening","bk_cl_log_closing","bk_cl_log_baker","bk_eod_log","bk_eod_locations","bk_side_task_log","bk_staff_board","bk_alert","bk_dough_batches","bk_week_plan","bk_display_log","bk_inv_state","bk_orders_state","bk_order_batches","bk_ingredient_status","bk_custom_ingredients","bk_hidden_ingredients","bk_prep_status","bk_custom_prep_items","bk_hidden_prep_items","bk_daily_sel","bk_weekly_buffers","bk_weekly_confirmed","bk_levain_pool","bk_closed_days","bk_dough_pool","bk_today_tasks","bk_crew_shifts","bk_vis_blocks","bk_vis_checks","bk_tl_templates","bk_supply_board","bk_restock_requests","bk_hub_state","bk_standards","bk_observations","bk_dev_topics","bk_wastage_log","bk_square_product_map"]);
 const _ls = { set: localStorage.setItem.bind(localStorage), get: localStorage.getItem.bind(localStorage) };
 let _fbDb = null, _fbFunctions = null, _fbLastSync = null;
 let _squareSyncLog = null; // last Square push result loaded from Firestore
@@ -27864,6 +27895,7 @@ function secureRefresh(key) {
     case 'bk_dough_pool': doughPool = parsed || []; break;
     case 'bk_standing_tasks': standingTasks = parsed || []; break;
     case 'bk_today_tasks': todayCustomTasks = parsed || []; break;
+    case 'bk_recipe_categories': recipeCategories = parsed || DEFAULT_RECIPE_CATS; break;
     case 'bk_crew_shifts': crewShifts = parsed || {}; break;
     case 'bk_vis_blocks': visBlocks = parsed || []; break;
     case 'bk_vis_checks': tlChecked = new Set(parsed || []); break;
@@ -34607,7 +34639,7 @@ function printRecipe(id) {
 
 function printRecipeBook() {
   const cat = (recipeFilterCat === 'All') ? null : recipeFilterCat;
-  let list = recipes.filter(r => r.active !== false);
+  let list = recipes.filter(r => r.active !== false && recipeTypeMatch(r));
   if (cat) list = list.filter(r => (r.category||'Other') === cat);
   if (!list.length) { alert('No recipes to print.'); return; }
   const CAT_ORDER = recipeCategories.map(c => c.name);
@@ -35722,6 +35754,8 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.64': ['Change — Recipes tab renamed Recipes & Prep. Every recipe is a Product or Prep (the old Track as prep item setting), chosen when creating it or on the Details tab, with All / Products / Prep buttons above the categories. Recipe categories now sync to every device (needs commitBakeryChange deployed first).'],
+  '2.6.63': ['Fix — Production Board (and pull/demand lists) now respect Skip a date and each channel\'s ship days. Quantities left on a day the channel no longer ships are not counted anywhere, including the Wk total on the Channels tab.'],
   '2.6.62': ['Change — New Restock Request: the product list now has three groups: today\'s par items, other Bella\'s products with no par today, and everything else in the live Square catalog, so a sold-out item like Brownie can always be requested. Items picked from the Square group carry the Square item id, so no mapping step is needed on delivery.'],
   '2.6.61': ['Change — Map to Square Item now shows your live Square catalog (name and price), checked every time the picker opens, with a Refresh button, so new items like Brownie appear right away. Mappings are saved by Square item id (not name) and sync to every device; the server uses the saved id for restock, inventory counts, consumption, the nightly push, the par snapshot and sales history. Older name-based mappings keep working. If Square cannot be reached the old built-in list is shown. Needs the squareCatalogList + updated Square functions deployed.'],
   '2.6.60': ['Change — Seconds: recipe steps and Production Timer steps now use two boxes, minutes and seconds, instead of typing 45s. Set 0 min and 45 sec for a 45 second step.'],
