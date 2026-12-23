@@ -1389,7 +1389,7 @@ document.addEventListener('DOMContentLoaded', function() {
       <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-start">
         <div style="display:flex;gap:6px;align-items:center">
           <button id="sq-eod-btn" onclick="sqEODPush()" style="background:#3a1f72;color:#fff;border:none;border-radius:4px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer" title="Manually push tomorrow's channel quantities to Square inventory">📤 Push to Square</button>
-          <span style="font-size:10px;color:var(--muted);font-weight:500;white-space:nowrap">· Auto 9 PM ET</span>
+          <span style="font-size:10px;color:var(--muted);font-weight:500;white-space:nowrap">· Auto 6 PM ET</span>
         </div>
         <div id="sq-status-badge"></div>
       </div>
@@ -4503,7 +4503,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.65';
+const APP_VERSION      = '2.6.69';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -12031,11 +12031,19 @@ function confirmAddOrderLine(chId, unitsEach, variation) {
   if (!ch.orderLines) ch.orderLines = [];
   // Never add a second line for the same product and pack size: demand would count it twice.
   const dupLine = ch.orderLines.find(l => String(l.product || '').toUpperCase() === String(product).toUpperCase() && (l.unitsEach || 1) === (parseInt(unitsEach) || 1));
+  let addSliced = false;
   if (dupLine) {
-    alert(ch.name + ' already has a line for ' + product + '. Edit the numbers on that line instead of adding another.');
-    return;
+    const sameAs = ch.orderLines.filter(l => String(l.product || '').toUpperCase() === String(product).toUpperCase() && (l.unitsEach || 1) === (parseInt(unitsEach) || 1));
+    if (sameAs.length > 1 || dupLine.sliced
+        || !confirm(ch.name + ' already has a line for ' + product + '.\n\nAdd a second line for the SLICED ones? (To change the numbers instead, press Cancel and edit the existing line.)')) {
+      if (sameAs.length > 1 || dupLine.sliced) alert(ch.name + ' already has a line for ' + product + '. Edit the numbers on that line instead of adding another.');
+      return;
+    }
+    addSliced = true;
   }
   ch.orderLines.push({
+    squarePush: false,
+    ...(addSliced ? { sliced: true } : {}),
     id: 'ol_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
     product,
     variation: variation || 'individual',
@@ -12198,6 +12206,7 @@ function openEditLineModal(chId, lineId) {
   document.getElementById('el-units').value = line.unitsEach;
   document.getElementById('el-shelf-days').value = line.shelfDays || '';
   document.getElementById('el-notes').value = line.notes || '';
+  document.getElementById('el-sliced').checked = !!line.sliced;
   // Freezer-managed fields
   const fm = !!line.freezerManaged;
   document.getElementById('el-freezer-managed').checked = fm;
@@ -12262,6 +12271,7 @@ function saveEditLine() {
   }
   const notes = document.getElementById('el-notes').value.trim();
   if (notes) line.notes = notes; else delete line.notes;
+  if (document.getElementById('el-sliced').checked) line.sliced = true; else delete line.sliced;
   // Save recipe link: store on the line directly AND in the runtime map for backwards compat
   const chosenRecipeId = document.getElementById('el-recipe-link').value;
   if (chosenRecipeId) {
@@ -12278,24 +12288,35 @@ function saveEditLine() {
   } catch(e) { alert('Save error: ' + e.message); console.error('saveEditLine error', e); }
 }
 
+// Click a number in the product pop-up to change it. Saves any box already open first.
+function wsDemandStart(cell) {
+  const key = cell.dataset.cell;
+  document.querySelector('#demand-breakdown-modal td input')?.blur();
+  const fresh = document.querySelector('#demand-breakdown-modal td[data-cell="' + CSS.escape(key) + '"]');
+  if (fresh) wsDemandEditCell(fresh, ...key.split('|'));
+}
 function wsDemandEditCell(cellEl, chId, lineId, day) {
-  const ch = (channels || []).find(c => c.id === chId);
+  const ch = (channels || []).find(c => String(c.id) === String(chId));
   if (!ch) return;
-  const line = (ch.orderLines || []).find(l => l.id === lineId);
+  const line = (ch.orderLines || []).find(l => String(l.id) === String(lineId));
   if (!line) return;
   const unitsEach = line.unitsEach || 1;
   const currentRaw = line.days[day] || 0;
 
   let committed = false;
-  const commit = () => {
+  const commit = e => {
     if (committed) return;
     committed = true;
     const newRaw = Math.max(0, parseInt(input.value) || 0);
+    // A sync may have replaced the channel data while the box was open: save into the current copy.
+    const line = (channels || []).find(c => String(c.id) === String(chId))?.orderLines?.find(l => String(l.id) === String(lineId));
+    if (!line) return;
     line.days[day] = newRaw || undefined;
     if (!newRaw) delete line.days[day];
     saveChannels();
     renderWeeklySummary();
-    showDemandBreakdown(line.product);
+    if (e?.relatedTarget?.classList?.contains('wsd-close')) document.getElementById('demand-breakdown-modal')?.remove();
+    else showDemandBreakdown(line.product);
   };
 
   const input = document.createElement('input');
@@ -12360,7 +12381,7 @@ function showDemandBreakdown(product) {
       const units = qty * (line.unitsEach || 1);
       const bg = i%2===1 ? 'background:rgba(128,128,128,0.06);' : '';
       if (!active) return `<td style="padding:7px 6px;text-align:center;${bg}"><span style="color:var(--border);font-size:12px">—</span></td>`;
-      return `<td style="padding:7px 6px;text-align:center;cursor:pointer;${bg}" title="Double-click to edit" ondblclick="wsDemandEditCell(this,${ch.id},'${line.id}','${d}')">
+      return `<td style="padding:7px 6px;text-align:center;cursor:pointer;${bg}" title="Click to change" data-cell="${ch.id}|${line.id}|${d}" onmousedown="if(!this.querySelector('input')){event.preventDefault();wsDemandStart(this)}">
         ${units > 0 ? `<span style="font-family:'DM Mono',monospace;font-weight:700;font-size:14px;color:var(--text)">${units}</span>${line.unitsEach>1?`<div style="font-size:9px;color:var(--muted)">${qty}×${line.unitsEach}</div>`:''}` : `<span style="color:var(--border)">—</span>`}
       </td>`;
     }).join('');
@@ -12398,8 +12419,8 @@ function showDemandBreakdown(product) {
           <div style="font-weight:800;font-size:17px;color:var(--text)">${product}</div>
           ${meta.unitsPerPack>1?`<div style="font-size:11px;color:var(--muted);margin-top:2px">${meta.packLabel} · ×${meta.unitsPerPack}</div>`:''}
         </div>
-        <div style="font-size:11px;color:var(--muted)">${rows.length} channel${rows.length!==1?'s':''} · ${weekTotal} units/week</div>
-        <button onclick="document.getElementById('demand-breakdown-modal').remove()" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:22px;line-height:1;padding:0 2px">✕</button>
+        <div style="font-size:11px;color:var(--muted)">${rows.length} channel${rows.length!==1?'s':''} · ${weekTotal} units/week · click a number to change it</div>
+        <button class="wsd-close" onclick="document.getElementById('demand-breakdown-modal').remove()" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:22px;line-height:1;padding:0 2px">✕</button>
       </div>
       <div style="overflow:auto;flex:1">
         <table style="width:100%;border-collapse:collapse;font-size:13px;min-width:560px">
@@ -12745,16 +12766,18 @@ function chImportApply() {
   if (mode === 'replace') {
     ch.orderLines = _chImportParsed.map(row => ({
       id: Date.now() + Math.random(),
-      product: row.product, variation: '', unitsEach: 1, days: row.days, notes: ''
+      product: row.product, variation: '', unitsEach: 1, days: row.days, notes: '',
+      // keep the Square tick of a line being replaced; a new product starts unticked
+      squarePush: (old => old ? chSquareOn(old) : false)((ch.orderLines || []).find(l => String(l.product).toUpperCase() === row.product))
     }));
   } else {
     // Merge: update existing lines by name, add new ones
     _chImportParsed.forEach(row => {
-      const existing = ch.orderLines.find(l => l.product.toUpperCase() === row.product);
+      const existing = ch.orderLines.find(l => l.product.toUpperCase() === row.product && !l.sliced) || ch.orderLines.find(l => l.product.toUpperCase() === row.product);
       if (existing) {
         Object.assign(existing.days, row.days);
       } else {
-        ch.orderLines.push({ id: 'ol_' + Date.now() + '_' + Math.random().toString(36).slice(2,6), product: row.product, variation: '', unitsEach: 1, days: row.days, notes: '' });
+        ch.orderLines.push({ id: 'ol_' + Date.now() + '_' + Math.random().toString(36).slice(2,6), product: row.product, variation: '', unitsEach: 1, days: row.days, notes: '', squarePush: false });
       }
     });
   }
@@ -12834,13 +12857,14 @@ function chBuildJumpStrip() {
   });
 }
 
-// Duplicate order lines (same product and pack size in one channel) double-count demand.
+// Duplicate order lines (same product, pack size and finish in one channel) double-count demand.
+function chLineKey(l) { return String(l.product || '').toUpperCase() + '|' + (l.unitsEach || 1) + (l.sliced ? '|sliced' : ''); }
 function chDupGroups() {
   const out = [];
   (channels || []).forEach(ch => {
     const m = {};
     (ch.orderLines || []).forEach(l => {
-      const k = String(l.product || '').toUpperCase() + '|' + (l.unitsEach || 1);
+      const k = chLineKey(l);
       (m[k] = m[k] || []).push(l);
     });
     Object.values(m).forEach(g => { if (g.length > 1) out.push({ ch, lines: g }); });
@@ -12855,11 +12879,61 @@ function chKeepLine(chId, lineId) {
   if (!ch) return;
   const keep = (ch.orderLines || []).find(l => String(l.id) === String(lineId));
   if (!keep) return;
-  const key = String(keep.product || '').toUpperCase() + '|' + (keep.unitsEach || 1);
-  ch.orderLines = ch.orderLines.filter(l => l === keep || (String(l.product || '').toUpperCase() + '|' + (l.unitsEach || 1)) !== key);
+  const key = chLineKey(keep);
+  ch.orderLines = ch.orderLines.filter(l => l === keep || chLineKey(l) !== key);
   saveChannels();
   renderChannelsPage();
 }
+// ── Square tick box on Bella's order lines ─────────────────
+// Must match PUSH_EXCLUDED in functions/index.js (starting state of lines never ticked or unticked).
+const SQ_PUSH_EXCLUDED = /COOKIE|MACARON|CAKE ?POP|PIZZA|BROWNIE|OATMEAL CRANBERRY|RASPBERRY WHITE|FREEZER|FROZEN/i;
+function chIsSquareChannel(ch) { return String(ch.name || '').toLowerCase().includes('bella'); }
+function chSquareOn(l) { return typeof l.squarePush === 'boolean' ? l.squarePush : !l.freezerManaged && !SQ_PUSH_EXCLUDED.test(l.product || ''); }
+function chSquareBox(ch, line) {
+  const key = String(ch.id) + '|' + String(line.id);
+  const safe = key.replace(/&/g,'&amp;').replace(/"/g,'&quot;');
+  return `<div style="display:flex;align-items:center;gap:6px;margin-top:3px;white-space:nowrap">
+    <label style="display:flex;align-items:center;gap:4px;cursor:pointer;font-size:10px;font-weight:700;color:var(--muted)" title="Send this line to Square in the evening update">
+      <input type="checkbox" data-sqbox="${safe}" ${chSquareOn(line) ? 'checked' : ''} onchange="chToggleSquare(this)" style="width:14px;height:14px;cursor:pointer"> Square</label>
+    <span data-sqwarn="${safe}" style="font-size:10px;font-weight:700;color:#b91c1c"></span></div>`;
+}
+function chToggleSquare(box) {
+  const [chId, lineId] = box.dataset.sqbox.split('|');
+  const line = channels.find(c => String(c.id) === chId)?.orderLines?.find(l => String(l.id) === lineId);
+  if (!line) return;
+  line.squarePush = box.checked;
+  saveChannels();
+  chSquareCheck();
+}
+// Warn when a ticked line has no Square item, or two different products update the same one.
+let _sqMatch = { ids: {}, map: null };
+async function chSquareCheck() {
+  const list = (channels || []).filter(chIsSquareChannel);
+  if (!list.length) return;
+  const savedMap = localStorage.getItem('bk_square_product_map') || '';
+  if (_sqMatch.map !== savedMap) _sqMatch = { ids: {}, map: savedMap };
+  const names = [...new Set(list.flatMap(ch => (ch.orderLines || []).filter(chSquareOn).map(l => l.product)))].filter(n => !(n in _sqMatch.ids));
+  if (names.length) {
+    try { Object.assign(_sqMatch.ids, (await secureCall('squareMatchCheck', { names })).ids); }
+    catch (e) { return; } // offline or not deployed yet: no warnings
+  }
+  list.forEach(ch => {
+    const on = (ch.orderLines || []).filter(chSquareOn);
+    (ch.orderLines || []).forEach(line => {
+      const el = document.querySelector('[data-sqwarn="' + CSS.escape(String(ch.id) + '|' + String(line.id)) + '"]');
+      if (!el) return;
+      let text = '';
+      if (chSquareOn(line) && line.product in _sqMatch.ids) {
+        const id = _sqMatch.ids[line.product];
+        const same = id && [...new Set(on.filter(o => String(o.product).toUpperCase() !== String(line.product).toUpperCase() && _sqMatch.ids[o.product] === id).map(o => o.product))];
+        if (!id) text = '⚠ no Square match';
+        else if (same.length) text = '⚠ same Square item as ' + same.join(', ');
+      }
+      el.textContent = text;
+    });
+  });
+}
+
 function chRenderDupBanner() {
   const el = document.getElementById('ch-list');
   if (!el) return;
@@ -12889,6 +12963,7 @@ function renderChannelsPage() {
   const el = document.getElementById('ch-list');
   if (!el) return;
   chRenderDupBanner();
+  chSquareCheck();
 
   // Build product list from PACK_DEFAULTS + recipe names so it stays current automatically
   const PRODUCT_LIST = [...new Set([
@@ -12971,8 +13046,9 @@ function renderChannelsPage() {
                       <span style="color:var(--muted);font-size:12px;line-height:1;user-select:none;flex-shrink:0;opacity:0.5" title="Drag to reorder">⠿</span>
                       <div style="min-width:0">
                         <div style="font-weight:600;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
-                          ${isFreezerLine ? '<span title="Freezer-managed — daily pull from freezer" style="font-size:10px;margin-right:3px">❄</span>' : ''}${line.product}</div>
+                          ${isFreezerLine ? '<span title="Freezer-managed — daily pull from freezer" style="font-size:10px;margin-right:3px">❄</span>' : ''}${line.product}${line.sliced ? '<span style="font-size:9px;font-weight:800;color:#fff;background:#b45309;border-radius:4px;padding:1px 5px;margin-left:5px;white-space:nowrap">✂ SLICE</span>' : ''}</div>
                         <div style="font-size:10px;color:var(--muted);margin-top:1px;white-space:nowrap">${isFreezerLine ? 'freezer pull ×1' : `${line.variation} ×${line.unitsEach}${meta.deliveryLead>0?' · bake−1':''}`}${lineRecipe?'':' · <span style="color:#cc8844">⚠ no recipe</span>'}</div>
+                        ${chIsSquareChannel(ch) ? chSquareBox(ch, line) : ''}
                       </div>
                     </div>
                   </td>
@@ -14373,8 +14449,9 @@ function chExportXlsx(btn) {
       ALL_DAYS.forEach(d => {
         let dayTotal = 0;
         channels.filter(ch => ch.activeThisWeek !== false).forEach(ch => {
-          const line = (ch.orderLines || []).find(l => l.product === prod);
-          if (line && ch.activeDays.includes(d)) dayTotal += (line.days[d] || 0) * (line.unitsEach || 1);
+          (ch.orderLines || []).filter(l => l.product === prod).forEach(line => {
+            if (ch.activeDays.includes(d)) dayTotal += (line.days[d] || 0) * (line.unitsEach || 1);
+          });
         });
         row.push(dayTotal || null);
         weekTotal += dayTotal;
@@ -14535,7 +14612,7 @@ function printChannelsPacket() {
         const wkQty = activeDays.reduce((s,d) => s + ((line.days && line.days[d]) || 0), 0);
         return catHeader + `<tr style="border-bottom:1px solid #eee">
           <td style="padding:7px 10px;font-weight:600;font-size:13px;border-left:3px solid ${catMeta.color}66">
-            ${line.product}
+            ${line.product}${line.sliced ? ' <span style="font-size:11px;font-weight:800;border:1px solid #000;border-radius:3px;padding:0 4px">✂ SLICE</span>' : ''}
             ${line.variation && line.variation !== 'individual' ? `<div style="font-size:10px;color:#888;font-weight:400">${line.variation}</div>` : ''}
           </td>
           ${activeDays.map((d,i) => {
@@ -15222,14 +15299,6 @@ function tlCrewKey(d)  { return 'bk_vis_crew_' + (d || _tlCurrentDate); }
 function tlLoadCrew(d) { const s = localStorage.getItem(tlCrewKey(d)); return s ? JSON.parse(s) : []; }
 function tlSaveCrew()  { localStorage.setItem(tlCrewKey(), JSON.stringify(_tlCrew)); }
 
-// Migrate legacy single-key storage → today's date key
-(function() {
-  const old = localStorage.getItem('bk_vis_blocks');
-  if (old && !localStorage.getItem(tlDateKey())) {
-    localStorage.setItem(tlDateKey(), old);
-  }
-})();
-
 function tlFmtDateLabel(isoStr) {
   const d     = new Date(isoStr + 'T12:00:00');
   const today = new Date(); today.setHours(0, 0, 0, 0);
@@ -15244,6 +15313,7 @@ function tlFmtDateLabel(isoStr) {
 function tlSwitchDate(newDate) {
   if (!newDate) return;
   _tlCurrentDate = newDate;
+  secureTrackDate(newDate);
   const loaded = tlLoadDateBlocks(newDate);
   visBlocks = loaded !== null ? loaded : [];
   _tlCrew = tlLoadCrew(newDate);
@@ -15260,7 +15330,7 @@ function tlDateNav(delta) {
 }
 
 const _initBlocks = tlLoadDateBlocks(_tlCurrentDate);
-let visBlocks = _initBlocks !== null ? _initBlocks : TL_SAMPLE_TUESDAY.map(b => ({ ...b }));
+let visBlocks = _initBlocks !== null ? _initBlocks : [];
 let _tlCrew = tlLoadCrew(_tlCurrentDate); // [{id, name, color, startMins, endMins}]
 
 let tlChecked = new Set(JSON.parse(localStorage.getItem('bk_vis_checks') || '[]'));
@@ -22410,8 +22480,21 @@ function hubGetTodayItems(ch) {
   if (!ch.activeThisWeek || !(ch.activeDays||[]).includes(dow)) return [];
   return (ch.orderLines||[]).filter(l => (l.days[dow]||0) > 0).map(l => ({
     product: l.product, qty: l.days[dow], variation: l.variation,
-    unitsEach: l.unitsEach||1, totalUnits: l.days[dow]*(l.unitsEach||1), notes: l.notes||''
+    unitsEach: l.unitsEach||1, totalUnits: l.days[dow]*(l.unitsEach||1), notes: l.notes||'', sliced: !!l.sliced
   }));
+}
+// Everything to slice for today's orders, totalled by product.
+function hubSliceSummary(packChannels) {
+  const byProduct = {};
+  packChannels.forEach(ch => hubGetTodayItems(ch).filter(i => i.sliced).forEach(i => {
+    const p = byProduct[i.product] || (byProduct[i.product] = { total: 0, who: {} });
+    p.total += i.totalUnits;
+    p.who[ch.name] = (p.who[ch.name] || 0) + i.totalUnits;
+  }));
+  const rows = Object.entries(byProduct).map(([name, p]) =>
+    `<div style="display:flex;gap:10px;align-items:baseline;padding:3px 0"><strong style="font-size:18px;min-width:34px">${p.total}</strong><span style="font-weight:700">${name}</span><span style="font-size:11px;color:var(--muted)">${Object.entries(p.who).map(([c, n]) => c + ' ' + n).join(' · ')}</span></div>`).join('');
+  if (!rows) return '';
+  return `<div style="background:var(--card);border:2px solid #b45309;border-radius:8px;padding:12px 14px;margin-bottom:14px;color:var(--text)"><div style="font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#b45309;margin-bottom:6px">✂ To slice today</div>${rows}</div>`;
 }
 function hubAdvanceStatus(chId) {
   const entry = hubGetPackEntry(chId);
@@ -22496,7 +22579,7 @@ function hubRenderPackCard(ch, canBaker, canBarista, canOwner) {
   // Items — 2-col grid for compact display
   const itemRows = items.map(item => `
     <div style="display:contents">
-      <div style="font-weight:600;font-size:12px;color:var(--text);padding:3px 0;border-bottom:1px solid var(--border)11;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${item.product}${item.variation&&item.variation!=='individual'&&item.variation!=='custom'?`<span style="font-size:10px;color:var(--muted);font-weight:400"> · ${item.variation}</span>`:''}</div>
+      <div style="font-weight:600;font-size:12px;color:var(--text);padding:3px 0;border-bottom:1px solid var(--border)11;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${item.sliced?'<span style="font-size:9px;font-weight:800;color:#fff;background:#b45309;border-radius:4px;padding:1px 5px;margin-right:5px">✂ SLICE</span>':''}${item.product}${item.variation&&item.variation!=='individual'&&item.variation!=='custom'?`<span style="font-size:10px;color:var(--muted);font-weight:400"> · ${item.variation}</span>`:''}</div>
       <div style="font-family:'DM Mono',monospace;font-size:12px;font-weight:700;color:var(--accent);text-align:right;padding:3px 0;border-bottom:1px solid var(--border)11;white-space:nowrap">${item.totalUnits}u <span style="font-size:10px;color:var(--muted);font-weight:400">×${item.qty}</span></div>
     </div>`).join('');
 
@@ -22564,7 +22647,7 @@ function renderHubPage() {
       .sort((a,b) => (a.pickupTime||'99:99').localeCompare(b.pickupTime||'99:99'));
     content = packChannels.length === 0
       ? '<div style="text-align:center;padding:48px 20px;color:var(--muted)"><div style="font-size:36px;margin-bottom:12px">📦</div><div style="font-size:14px">No channel orders active for today.</div></div>'
-      : packChannels.map(ch => hubRenderPackCard(ch, canBaker, canBarista, canOwner)).join('');
+      : hubSliceSummary(packChannels) + packChannels.map(ch => hubRenderPackCard(ch, canBaker, canBarista, canOwner)).join('');
   }
   else if (_hubActiveTab === 'requests') {
     const today0 = dateKey(0);
@@ -26338,7 +26421,7 @@ function wpShowChannelOrderModal(chId, dayAbbr, dateStr) {
     const total = qty * each;
     const varLabel = l.variation && l.variation !== 'individual' ? ` <span style="font-size:10px;color:#9aa0b0;font-weight:400">${l.variation}</span>` : '';
     return `<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #f0f0f4">
-      <div style="flex:1;font-size:13px;font-weight:700;color:#1e2230">${l.product}${varLabel}</div>
+      <div style="flex:1;font-size:13px;font-weight:700;color:#1e2230">${l.product}${varLabel}${l.sliced ? '<span style="font-size:9px;font-weight:800;color:#fff;background:#b45309;border-radius:4px;padding:1px 5px;margin-left:5px;white-space:nowrap">✂ SLICE</span>' : ''}</div>
       <div style="font-size:13px;color:#555;white-space:nowrap;text-align:right">
         ${each > 1 ? `<span style="font-size:11px;color:#aaa">${qty} × ${each} = </span>` : ''}
         <strong style="color:#1a3a8a">${total}</strong> <span style="font-size:11px;color:#aaa">units</span>
@@ -27870,7 +27953,10 @@ function wpPrintBakerChecklists(dayData, dateStr) {
 }
 
 // SOURCE: sync.js
-const FB_SYNC_KEYS = new Set(["bk_staff","bk_recipes","bk_recipe_categories","bk_standing_tasks","bk_role_slots","bk_freezer_defs","bk_freezer_links","bk_freezer_cats","bk_ing_defs","bk_cl_defs_opening","bk_cl_defs_closing","bk_cl_defs_baker","bk_side_tasks","bk_dough_recipes","bk_sandwich_recipes","bk_sg_recipes","bk_shift_templates","bk_display_defs","bk_channels","bk_ing_lib","bk_price_lib","bk_freezer","bk_freezer_pars","bk_freezer_last_submit","bk_freezer_last_scan","bk_ingredients","bk_ing_last_submit","bk_cl_state_opening","bk_cl_state_closing","bk_cl_state_baker","bk_cl_log_opening","bk_cl_log_closing","bk_cl_log_baker","bk_eod_log","bk_eod_locations","bk_side_task_log","bk_staff_board","bk_alert","bk_dough_batches","bk_week_plan","bk_display_log","bk_inv_state","bk_orders_state","bk_order_batches","bk_ingredient_status","bk_custom_ingredients","bk_hidden_ingredients","bk_prep_status","bk_custom_prep_items","bk_hidden_prep_items","bk_daily_sel","bk_weekly_buffers","bk_weekly_confirmed","bk_levain_pool","bk_closed_days","bk_dough_pool","bk_today_tasks","bk_crew_shifts","bk_vis_blocks","bk_vis_checks","bk_tl_templates","bk_supply_board","bk_restock_requests","bk_hub_state","bk_standards","bk_observations","bk_dev_topics","bk_wastage_log","bk_square_product_map"]);
+const FB_SYNC_KEYS = new Set(["bk_staff","bk_recipes","bk_recipe_categories","bk_standing_tasks","bk_role_slots","bk_freezer_defs","bk_freezer_links","bk_freezer_cats","bk_ing_defs","bk_cl_defs_opening","bk_cl_defs_closing","bk_cl_defs_baker","bk_side_tasks","bk_dough_recipes","bk_sandwich_recipes","bk_sg_recipes","bk_shift_templates","bk_display_defs","bk_channels","bk_ing_lib","bk_price_lib","bk_freezer","bk_freezer_pars","bk_freezer_last_submit","bk_freezer_last_scan","bk_ingredients","bk_ing_last_submit","bk_cl_state_opening","bk_cl_state_closing","bk_cl_state_baker","bk_cl_log_opening","bk_cl_log_closing","bk_cl_log_baker","bk_eod_log","bk_eod_locations","bk_side_task_log","bk_staff_board","bk_alert","bk_dough_batches","bk_week_plan","bk_display_log","bk_inv_state","bk_orders_state","bk_order_batches","bk_ingredient_status","bk_custom_ingredients","bk_hidden_ingredients","bk_prep_status","bk_custom_prep_items","bk_hidden_prep_items","bk_daily_sel","bk_weekly_buffers","bk_weekly_confirmed","bk_levain_pool","bk_closed_days","bk_dough_pool","bk_today_tasks","bk_crew_shifts","bk_vis_blocks","bk_vis_checks","bk_tl_templates","bk_supply_board","bk_restock_requests","bk_hub_state","bk_standards","bk_observations","bk_dev_topics","bk_wastage_log","bk_square_product_map","bk_product_recipe_links","bk_ws_demand_order","bk_stock_lots","bk_product_shelf","bk_count_touched","bk_yield_rules","bk_levain_build_cfg","bk_suppliers","bk_supplier_mappings","bk_unmatched_queue","bk_sq_shift_map","bk_eod_sq_synced"]);
+// The Schedule is stored one record per day, so those keys join the sync list as dates are used.
+const SECURE_DATED_KEY = /^bk_vis_(blocks|crew)_\d{4}-\d{2}-\d{2}$/;
+const SECURE_NEW_KEYS = new Set(['bk_product_recipe_links','bk_ws_demand_order','bk_stock_lots','bk_product_shelf','bk_count_touched','bk_yield_rules','bk_levain_build_cfg','bk_suppliers','bk_supplier_mappings','bk_unmatched_queue','bk_sq_shift_map','bk_eod_sq_synced']);
 const _ls = { set: localStorage.setItem.bind(localStorage), get: localStorage.getItem.bind(localStorage) };
 let _fbDb = null, _fbFunctions = null, _fbLastSync = null;
 let _squareSyncLog = null; // last Square push result loaded from Firestore
@@ -27925,6 +28011,14 @@ async function chLoadSquareActuals(btn) {
 
 function securePersist() { if (secureQueueKey) _ls.set(secureQueueKey, JSON.stringify(secureQueue)); }
 function secureRefresh(key) {
+  if (SECURE_DATED_KEY.test(key)) {
+    const stored = _ls.get(key);
+    if (key === tlDateKey()) visBlocks = stored ? JSON.parse(stored) : [];
+    else if (key === tlCrewKey()) _tlCrew = stored ? JSON.parse(stored) : [];
+    else return;
+    if (activePage() === 'timeline' && !_tlDragId && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) renderTimeline();
+    return;
+  }
   // Refresh cached models as well as the visible page so a later save cannot revive stale data.
   const val = _ls.get(key); let parsed;
   try { parsed = JSON.parse(val); } catch { parsed = val; }
@@ -27951,7 +28045,9 @@ function secureRefresh(key) {
     case 'bk_today_tasks': todayCustomTasks = parsed || []; break;
     case 'bk_recipe_categories': recipeCategories = parsed || DEFAULT_RECIPE_CATS; break;
     case 'bk_crew_shifts': crewShifts = parsed || {}; break;
-    case 'bk_vis_blocks': visBlocks = parsed || []; break;
+    case 'bk_product_recipe_links': _productRecipeLinks = parsed || {}; break;
+    case 'bk_ws_demand_order': _wsDemandOrder = parsed || {}; break;
+    case 'bk_count_touched': countSheetTouched = parsed || {}; break;
     case 'bk_vis_checks': tlChecked = new Set(parsed || []); break;
     case 'bk_restock_requests': rrOnFirebaseUpdate(); return; // handles its own render + badge
   }
@@ -27979,6 +28075,7 @@ async function secureReconcile(key) {
 }
 localStorage.setItem = function(key, value) {
   value = String(value);
+  if (!FB_SYNC_KEYS.has(key) && SECURE_DATED_KEY.test(key)) secureWatchKey(key);
   if (!FB_SYNC_KEYS.has(key)) { _ls.set(key, value); return; }
   // Always write locally so data is never lost while unauthenticated.
   _ls.set(key, value);
@@ -27997,9 +28094,43 @@ localStorage.setItem = function(key, value) {
   clearTimeout(window.secureSaveTimer);
   window.secureSaveTimer = setTimeout(secureFlush, 400);
 };
-// Must match mergeById and mergeBoard in functions/merge.js
-const SECURE_MERGE_KEYS = new Set(['bk_restock_requests', 'bk_consume_log', 'bk_supply_board', 'bk_freezer']);
+// Must match mergeById, mergeBoard, mergeRows and mergeSet in functions/merge.js
+const SECURE_ROW_KEY = /^(bk_vis_(blocks|crew)_\d{4}-\d{2}-\d{2}|bk_stock_lots|bk_suppliers|bk_yield_rules)$/;
+const SECURE_MERGE_LIST = new Set(['bk_restock_requests', 'bk_consume_log', 'bk_supply_board', 'bk_freezer', 'bk_vis_checks']);
+const SECURE_MERGE_KEYS = { has: key => SECURE_MERGE_LIST.has(key) || SECURE_ROW_KEY.test(key) };
+function secureMergeRows(base, local, remote) {
+  const table = str => Object.fromEntries(JSON.parse(str || '[]').map(x => [String(x.id), x]));
+  const l = table(local), r = table(remote);
+  const merged = JSON.parse(secureMergeBoard(JSON.stringify(table(base)), JSON.stringify(l), JSON.stringify(r)));
+  const order = [...new Set([...JSON.parse(remote || '[]').map(x => String(x.id)), ...JSON.parse(local || '[]').map(x => String(x.id))])];
+  return JSON.stringify(order.filter(id => Object.hasOwn(merged, id)).map(id => merged[id]));
+}
+function secureMergeSet(base, local, remote) {
+  const b = JSON.parse(base || '[]'), l = JSON.parse(local || '[]'), r = JSON.parse(remote || '[]');
+  const removed = new Set(b.filter(x => !l.includes(x) || !r.includes(x)));
+  return JSON.stringify([...new Set([...r, ...l])].filter(x => !removed.has(x)));
+}
+// Start syncing a key that was not in the list at sign-in (another day of the Schedule).
+function secureWatchKey(key) {
+  if (FB_SYNC_KEYS.has(key)) return;
+  FB_SYNC_KEYS.add(key);
+  if (typeof secureReady === 'undefined' || !secureReady || !authGetSession()) return;
+  secureListen(_fbDb, key);
+}
+function secureTrackDate(d) {
+  secureWatchKey('bk_vis_blocks_' + d);
+  secureWatchKey('bk_vis_crew_' + d);
+}
+// Days to load at sign-in: last week, the next two weeks, plus recent days already on this device.
+function secureScheduleDates() {
+  const iso = t => new Date(t).toISOString().slice(0, 10);
+  for (let i = -7; i <= 14; i++) secureTrackDate(iso(Date.now() + i * 86400000));
+  const oldest = iso(Date.now() - 30 * 86400000);
+  Object.keys(localStorage).forEach(k => { if (SECURE_DATED_KEY.test(k) && k.slice(-10) >= oldest) FB_SYNC_KEYS.add(k); });
+}
 function secureMerge(key, base, local, remote) {
+  if (key === 'bk_vis_checks') return secureMergeSet(base, local, remote);
+  if (SECURE_ROW_KEY.test(key)) return secureMergeRows(base, local, remote);
   return key === 'bk_supply_board' || key === 'bk_freezer' ? secureMergeBoard(base, local, remote) : secureMergeList(base, local, remote);
 }
 function secureMergeBoard(base, local, remote) {
@@ -28217,16 +28348,7 @@ function forceSaveKeys(keys) {
 function pageSaveBtn(keys) { return '<button onclick="fbFlushNow()">☁ Save / review</button>'; }
 function fbUploadLocalData() { alert('Bulk upload is disabled to protect other devices. Use the reviewed migration procedure in ROLLOUT.md.'); }
 function fbSetupListeners(db) {
-  FB_SYNC_KEYS.forEach(key => secureStops.push(db.collection('bakery_data').doc(key).onSnapshot(snap => {
-    if (!secureReady) return;
-    const value = snap.data()?.value ?? null;
-    if (secureQueue[key]) {
-      if (SECURE_MERGE_KEYS.has(key)) secureFoldRemote(key, value);
-      return;
-    }
-    if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) { secureHeld[key] = value; return; }
-    if (value !== secureBases[key]) secureApply(key, value);
-  }, () => { fbSetSyncStatus('error'); })));
+  FB_SYNC_KEYS.forEach(key => secureListen(db, key));
   // Square sync log — read-only, not part of secure sync
   db.collection('bakery_data').doc('bk_square_sync_log').onSnapshot(snap => {
     try {
@@ -28235,6 +28357,18 @@ function fbSetupListeners(db) {
     } catch(e) { _squareSyncLog = null; }
     sqRefreshStatusBadge();
   }, () => {});
+}
+function secureListen(db, key) {
+  secureStops.push(db.collection('bakery_data').doc(key).onSnapshot(snap => {
+    if (!secureReady) return;
+    const value = snap.data()?.value ?? null;
+    if (secureQueue[key]) {
+      if (SECURE_MERGE_KEYS.has(key)) secureFoldRemote(key, value);
+      return;
+    }
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) { secureHeld[key] = value; return; }
+    if (value !== secureBases[key]) secureApply(key, value);
+  }, () => { fbSetSyncStatus('error'); }));
 }
 // Capture-phase blur: boxes that redraw in onblur are detached before focusout can reach the document.
 document.addEventListener('blur', () => setTimeout(() => {
@@ -29756,9 +29890,8 @@ var PL_DEFAULT_SUPPLIERS = ['Ace Endico','Restaurant Depot','Costco','BJs Wholes
 function plGetSuppliers() {
   var d = localStorage.getItem(PL_SUPPLIERS_KEY);
   if (!d) {
-    var seeded = PL_DEFAULT_SUPPLIERS.map(function(n,i){ return { id: Date.now()+i, name: n }; });
-    localStorage.setItem(PL_SUPPLIERS_KEY, JSON.stringify(seeded));
-    return seeded;
+    // Shown until a list is saved; not written, so it cannot overwrite the real list on another device.
+    return PL_DEFAULT_SUPPLIERS.map(function(n,i){ return { id: i + 1, name: n }; });
   }
   return JSON.parse(d);
 }
@@ -35808,6 +35941,10 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.69': ['New — Each line on the Bella\'s channel has a Square tick box: only ticked lines go to Square in the evening update and with Push to Square. New lines start unticked. Warnings show a missing Square match or two lines updating the same item.'],
+  '2.6.68': ['Change — The automatic evening Square inventory update now runs at 6 PM Eastern instead of 9 PM.'],
+  '2.6.67': ['New — Sliced orders: tick ✂ Sliced on a channel order line (add the same bread twice for some whole, some sliced). The Hub packing board shows what to slice today and tags each order. Bake counts are unchanged.', 'Fix — Product pop-up on Channels: click a number to change that channel\'s par for the day.'],
+  '2.6.66': ['Change — The Schedule (tasks and who\'s on) now syncs to every device, as do inventory lots, shelf life, yield rules, supplier list and mappings, unmatched receipt items, product-to-recipe links, demand order, count sheet marks, levain settings and Square shift mapping. Two people ticking or moving tasks on the same day are combined. Needs commitBakeryChange deployed first; sign in on the main computer first.'],
   '2.6.65': ['Change — Schedule: turn on Move later tasks (or hold Shift while dropping) to move a task together with that person\'s later tasks, with Undo. Breaks, checked-off tasks and other people stay put. Equipment bookings now keep their place inside the task when it is moved.'],
   '2.6.64': ['Change — Recipes tab renamed Recipes & Prep. Every recipe is a Product or Prep (the old Track as prep item setting), chosen when creating it or on the Details tab, with All / Products / Prep buttons above the categories. Recipe categories now sync to every device (needs commitBakeryChange deployed first).'],
   '2.6.63': ['Fix — Production Board (and pull/demand lists) now respect Skip a date and each channel\'s ship days. Quantities left on a day the channel no longer ships are not counted anywhere, including the Wk total on the Channels tab.'],
@@ -36504,12 +36641,17 @@ async function secureStartSession(member, sessionEnd) {
     secureQueueKey = 'bk_outbox_' + staffId + '_' + secureTab;
     secureQueue = JSON.parse(_ls.get(secureQueueKey) || '{}');
     // Reads use individual known documents: the denied legacy PIN document is never queried.
-    const snapshots = await Promise.all([...FB_SYNC_KEYS].map(key => _fbDb.collection('bakery_data').doc(key).get()));
+    secureScheduleDates();
+    const keys = [...FB_SYNC_KEYS];
+    const snapshots = await Promise.all(keys.map(key => _fbDb.collection('bakery_data').doc(key).get()));
     // Merge any edits made before auth was ready into the queue so they win over cloud.
     const preAuth = window._securePreAuthDrafts || {};
     window._securePreAuthDrafts = {};
     snapshots.forEach((snap, i) => {
-      const key = [...FB_SYNC_KEYS][i];
+      const key = keys[i];
+      // Things that used to live only on this device: keep a copy before the shared version replaces them.
+      if ((SECURE_NEW_KEYS.has(key) || SECURE_DATED_KEY.test(key)) && _ls.get(key) !== null && (snap.data()?.value ?? null) !== null
+          && _ls.get(key) !== snap.data().value && _ls.get('bk_presync_' + key) === null) _ls.set('bk_presync_' + key, _ls.get(key));
       const cloudVal = snap.data()?.value ?? null;
       // Writes made before the first sign-in are startup defaults: keep them only if the cloud has nothing.
       // Writes made after a sign-out are real edits and are always kept.
@@ -36749,6 +36891,10 @@ async function secureResume(lastActive) {
           </div>
         </label>
       </div>
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;font-weight:600;color:var(--text);padding:10px 12px;background:var(--surface2);border-radius:8px;border:1px solid var(--border)">
+        <input type="checkbox" id="el-sliced" style="width:16px;height:16px;cursor:pointer">
+        ✂ Sliced <span style="font-weight:400;font-size:11px;color:var(--muted)">(slice when the order is packed)</span>
+      </label>
       <label style="font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:4px">Linked Recipe <span style="font-weight:400">(used for production planning)</span>
         <select id="el-recipe-link" style="padding:7px 10px;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:6px;font-size:13px">
           <option value="">— unlinked —</option>
