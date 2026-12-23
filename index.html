@@ -2809,6 +2809,8 @@ document.addEventListener('DOMContentLoaded', function() {
       <select id="tl-end" style="font-size:11px;padding:4px 6px;border:1px solid #dde;border-radius:4px" onchange="renderTimeline()"></select>
       <input type="range" min="2" max="12" value="6" step="1" oninput="tlSetZoom(this.value)" style="width:65px;accent-color:var(--accent)">
       <span id="tl-zoom-label" style="font-size:11px;color:#888;min-width:22px">1×</span>
+      <button id="tl-shift-btn" onclick="tlToggleShiftMode()" class="btn btn-secondary" style="font-size:12px;white-space:nowrap"
+        title="When on, dragging a task also moves that person's later tasks. Holding Shift while dropping does the same.">⇅ Move later tasks: Off</button>
       <button onclick="tlGenerateFromBoard()" class="btn btn-primary" style="font-size:12px;white-space:nowrap">📋 From Board</button>
       <button onclick="tlOpenRecipeModal()" class="btn btn-secondary" style="font-size:12px">+ Recipe</button>
       <button onclick="tlSaveAs()" class="btn btn-secondary" style="font-size:12px">💾 Save</button>
@@ -4501,7 +4503,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.64';
+const APP_VERSION      = '2.6.65';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -15312,6 +15314,52 @@ function tlDragLeave(e) {
   e.currentTarget.style.background = '';
 }
 
+// ── Move a task together with the same person's later tasks ──
+let _tlShiftMode = false;
+let _tlUndo = null;
+
+function tlToggleShiftMode() {
+  _tlShiftMode = !_tlShiftMode;
+  const btn = document.getElementById('tl-shift-btn');
+  if (!btn) return;
+  btn.textContent = '⇅ Move later tasks: ' + (_tlShiftMode ? 'On' : 'Off');
+  btn.style.background = _tlShiftMode ? 'var(--accent)' : '';
+  btn.style.color = _tlShiftMode ? '#1a1209' : '';
+}
+
+function tlIsDone(b) {
+  const steps = b.subSteps || [];
+  return tlChecked.has(b.id) || (steps.length > 0 && steps.every(x => x.done));
+}
+
+// Equipment bookings that belong to a task
+function tlMirrorsOf(b) {
+  return visBlocks.filter(m => m.eqMirror && (m.id === b.eqMirrorId || m.srcBlockId === b.id));
+}
+
+function tlShowUndo(count) {
+  document.getElementById('tl-undo-bar')?.remove();
+  const bar = document.createElement('div');
+  bar.id = 'tl-undo-bar';
+  bar.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9000;background:#1e2230;color:#fff;border-radius:10px;padding:10px 14px;display:flex;gap:14px;align-items:center;font-size:13px;font-weight:600;box-shadow:0 6px 24px rgba(0,0,0,.35)';
+  bar.innerHTML = '<span>Moved ' + count + ' task' + (count === 1 ? '' : 's') + '</span><button onclick="tlUndoMove()" style="background:var(--accent);color:#1a1209;border:none;border-radius:6px;padding:7px 16px;font-weight:800;cursor:pointer">Undo</button>';
+  document.body.append(bar);
+  clearTimeout(window._tlUndoTimer);
+  window._tlUndoTimer = setTimeout(() => bar.remove(), 12000);
+}
+
+function tlUndoMove() {
+  document.getElementById('tl-undo-bar')?.remove();
+  if (!_tlUndo || _tlUndo.date !== _tlCurrentDate) return;
+  _tlUndo.prev.forEach(p => {
+    const b = visBlocks.find(x => x.id === p.id);
+    if (b) { b.startMins = p.startMins; b.rowId = p.rowId; }
+  });
+  _tlUndo = null;
+  saveVisBlocks();
+  renderTimeline();
+}
+
 function tlDrop(e, rowId, viewStartMins) {
   e.preventDefault();
   e.currentTarget.style.background = '';
@@ -15324,18 +15372,24 @@ function tlDrop(e, rowId, viewStartMins) {
   const rawMins  = viewStartMins + dropX / TL_PX_PER_MIN - _tlDragOffsetMin;
   const snapped  = Math.max(viewStartMins, Math.round(rawMins / TL_SLOT) * TL_SLOT);
 
-  b.rowId     = rowId;
-  b.startMins = snapped;
+  const fromRow = b.rowId, fromStart = b.startMins;
+  const delta = snapped - fromStart;
+  // Followers: same person's row, starting at or after this task; breaks and finished tasks stay put
+  const followers = (_tlShiftMode || e.shiftKey) && delta !== 0
+    ? visBlocks.filter(x => x !== b && x.rowId === fromRow && !x.eqMirror && !x.autoBreak && x.startMins >= fromStart && !tlIsDone(x))
+    : [];
+  const moving = [b, ...followers];
+  const mirrors = moving.flatMap(tlMirrorsOf);
+  const prev = [...moving, ...mirrors].map(x => ({ id: x.id, startMins: x.startMins, rowId: x.rowId }));
 
-  // Keep equipment mirror in sync (time only — equipment lane stays the same)
-  if (b.eqMirrorId) {
-    const m = visBlocks.find(x => x.id === b.eqMirrorId);
-    if (m) m.startMins = snapped;
-  }
+  b.rowId = rowId;
+  // Equipment bookings keep their own offset inside the task (time only, same equipment lane)
+  moving.concat(mirrors).forEach(x => { x.startMins += delta; });
 
   _tlDragId = null;
   saveVisBlocks();
   renderTimeline();
+  if (followers.length) { _tlUndo = { date: _tlCurrentDate, prev }; tlShowUndo(moving.length); }
 }
 let _tlSelectedCat = 'dough';
 
@@ -35754,6 +35808,7 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.65': ['Change — Schedule: turn on Move later tasks (or hold Shift while dropping) to move a task together with that person\'s later tasks, with Undo. Breaks, checked-off tasks and other people stay put. Equipment bookings now keep their place inside the task when it is moved.'],
   '2.6.64': ['Change — Recipes tab renamed Recipes & Prep. Every recipe is a Product or Prep (the old Track as prep item setting), chosen when creating it or on the Details tab, with All / Products / Prep buttons above the categories. Recipe categories now sync to every device (needs commitBakeryChange deployed first).'],
   '2.6.63': ['Fix — Production Board (and pull/demand lists) now respect Skip a date and each channel\'s ship days. Quantities left on a day the channel no longer ships are not counted anywhere, including the Wk total on the Channels tab.'],
   '2.6.62': ['Change — New Restock Request: the product list now has three groups: today\'s par items, other Bella\'s products with no par today, and everything else in the live Square catalog, so a sold-out item like Brownie can always be requested. Items picked from the Square group carry the Square item id, so no mapping step is needed on delivery.'],
