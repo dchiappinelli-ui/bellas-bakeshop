@@ -2015,6 +2015,12 @@ document.addEventListener('DOMContentLoaded', function() {
         style="padding:0 34px;background:linear-gradient(180deg,#27ae60,#1e8f4e);color:#fff;border:none;border-radius:16px;
                font-size:19px;font-weight:800;cursor:pointer;touch-action:manipulation;box-shadow:0 4px 12px rgba(30,143,78,.35);
                min-height:60px;white-space:nowrap;flex-shrink:0">▶ Start Now</button>
+      <button id="dt-trial-btn" onclick="dtStartBatch(true)"
+        style="display:none;padding:0 22px;background:#f3ebff;color:#6a2bbf;border:2px solid #d3bdf5;border-radius:16px;
+               font-size:17px;font-weight:800;cursor:pointer;touch-action:manipulation;min-height:60px;white-space:nowrap;flex-shrink:0">🧪 Trial run</button>
+      <button id="dt-log-btn" onclick="dtOpenLog()"
+        style="display:none;padding:0 22px;background:#f1f3f5;color:#374151;border:2px solid #d5d9df;border-radius:16px;
+               font-size:16px;font-weight:700;cursor:pointer;touch-action:manipulation;min-height:60px;white-space:nowrap;flex-shrink:0">📋 Baking log</button>
       <button onclick="dtSchedule()"
         style="padding:0 26px;background:#e8f0fe;color:#1a4fb8;border:2px solid #b9cdf7;border-radius:16px;
                font-size:17px;font-weight:800;cursor:pointer;touch-action:manipulation;
@@ -4503,7 +4509,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.70';
+const APP_VERSION      = '2.6.71';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -20555,12 +20561,23 @@ function dtSelectRecipe(id) { _dtSelectedRecipeId = id; renderDoughTimer(); }
 function dtSuggestionsEnabled() { try { const v = localStorage.getItem('bk_dt_suggestions'); return v === null ? true : v === 'true'; } catch { return true; } }
 function dtSetSuggestions(on) { localStorage.setItem('bk_dt_suggestions', on ? 'true' : 'false'); renderDoughTimer(); }
 
-function dtStartBatch() {
+function dtStartBatch(trial) {
   try { dtAudio(); } catch(e) {} // unlock AudioContext on user gesture
   if (!_dtSelectedRecipeId) { alert('Select a dough type first.'); return; }
   const recipes = dtGetRecipes();
   const recipe  = recipes.find(r => r.id === _dtSelectedRecipeId);
   if (!recipe) return;
+  if (trial) {
+    if (!dtCanManage()) return;
+    if (!recipes.length || !JSON.parse(localStorage.getItem('bk_recipes') || '[]').some(r => String(r.id) === String(recipe._sourceRecipeId))) {
+      alert('Link this timer to a recipe first: pick the linked recipe at the top of the next screen.');
+      dtEditRecipe(recipe.id);
+      return;
+    }
+  }
+  dtAskBaker(baker => dtCreateBatch(recipe, baker, !!trial));
+}
+function dtCreateBatch(recipe, baker, trial) {
   const batches  = dtGetBatches();
   const active   = batches.filter(b => b.status === 'active');
   const num      = batches.filter(b => b.recipeId === recipe.id && b.status === 'active').length + 1;
@@ -20575,6 +20592,8 @@ function dtStartBatch() {
     batchNum: num,
     label: recipe.name + ' Batch ' + num,
     colorIdx,
+    baker,
+    trial,
     startedAt: now,
     pausedAt: null,
     pausedDuration: 0,
@@ -20608,7 +20627,7 @@ function dtResumeBatch(batchId) {
 }
 
 function dtSkipStep(batchId) {
-  dtCompleteStep(batchId);
+  dtCompleteStep(batchId, true);
 }
 
 function dtStartStepTimer(batchId) {
@@ -20621,6 +20640,229 @@ function dtStartStepTimer(batchId) {
   log.startedAt = new Date().toISOString();
   dtSaveBatches(batches);
   renderDoughTimer();
+}
+
+// — Trial runs and the baking log —
+const DT_HISTORY_KEY = 'bk_dt_history', DT_HISTORY_MAX = 300;
+const dtEsc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const dtSpan = secs => secs == null ? '—' : durLong(Math.round(secs) / 60);
+const dtDiff = secs => !Math.round(secs) ? 'on time' : (secs > 0 ? '+' : '−') + dtFmtMMSS(Math.abs(Math.round(secs)));
+const dtDiffColor = secs => !Math.round(secs) ? '#2a7a48' : secs > 0 ? '#cc3300' : '#1a4fb8';
+
+// Owners, and anyone whose station is Manager
+function dtCanManage() {
+  const me = authGetSession();
+  if (!me) return false;
+  if (me.role === 'Owner') return true;
+  return (staff || []).some(m => (String(m.id) === String(me.staffId) || m.name === me.name) && m.station === 'Manager');
+}
+function dtHistory() { try { return JSON.parse(localStorage.getItem(DT_HISTORY_KEY) || '[]'); } catch { return []; } }
+
+function dtPopup(html, wide) {
+  dtPopupClose();
+  const el = document.createElement('div');
+  el.id = 'dt-popup';
+  el.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:5000;display:flex;align-items:center;justify-content:center;padding:16px';
+  el.innerHTML = '<div style="background:#fff;color:#111;border-radius:16px;padding:22px;width:100%;max-width:' + (wide ? 860 : 520) + 'px;max-height:92vh;overflow:auto">' + html + '</div>';
+  document.body.appendChild(el);
+}
+function dtPopupClose() { document.getElementById('dt-popup')?.remove(); }
+const dtPopupBtn = (label, onclick, dark) => '<button onclick="' + onclick + '" style="padding:0 24px;min-height:56px;border-radius:12px;font-size:17px;font-weight:800;cursor:pointer;touch-action:manipulation;border:2px solid #111;background:' + (dark ? '#111;color:#fff' : '#fff;color:#111') + '">' + label + '</button>';
+
+// One tap: who is doing the work (the station tablet may be signed in as someone else)
+let _dtBakerPick = null;
+function dtAskBaker(done) {
+  const me = authGetSession()?.name;
+  const names = [...new Set([me, ...(staff || []).filter(m => m.active !== false).map(m => m.name)].filter(Boolean))];
+  _dtBakerPick = { names, done };
+  dtPopup('<div style="font-size:24px;font-weight:900;margin-bottom:14px">Who\'s baking?</div>'
+    + '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-bottom:16px">'
+    + names.map((n, i) => '<button data-dtbaker="' + i + '" onclick="dtPickBaker(' + i + ')" style="min-height:72px;border-radius:14px;font-size:19px;font-weight:800;cursor:pointer;touch-action:manipulation;border:2px solid #1a4a8a;background:' + (n === me ? '#1a4a8a;color:#fff' : '#fff;color:#1a4a8a') + '">' + dtEsc(n) + '</button>').join('')
+    + '</div>' + dtPopupBtn('Cancel', 'dtPopupClose()'));
+}
+function dtPickBaker(i) {
+  const pick = _dtBakerPick;
+  dtPopupClose();
+  if (pick) pick.done(pick.names[i]);
+}
+function dtChangeBaker(batchId) {
+  dtAskBaker(name => {
+    const batches = dtGetBatches(), b = batches.find(x => x.id === batchId);
+    if (!b) return;
+    b.baker = name; dtSaveBatches(batches); renderDoughTimer();
+  });
+}
+
+function dtStepNote(batchId) {
+  const b = dtGetBatches().find(x => x.id === batchId);
+  const log = b?.stepLog.find(l => l.stepIdx === b.currentStepIdx);
+  if (!log) return;
+  dtPopup('<div style="font-size:22px;font-weight:900;margin-bottom:12px">Note on this step</div>'
+    + '<textarea id="dt-note-text" rows="3" onkeydown="if(event.key===\'Enter\'&&!event.shiftKey){event.preventDefault();dtSaveStepNote(\'' + batchId + '\',' + log.stepIdx + ')}" style="width:100%;font-size:18px;padding:12px;border:2px solid #ccc;border-radius:10px;margin-bottom:14px">' + dtEsc(log.note) + '</textarea>'
+    + '<div style="display:flex;gap:10px;justify-content:flex-end">' + dtPopupBtn('Cancel', 'dtPopupClose()') + dtPopupBtn('Save note', 'dtSaveStepNote(\'' + batchId + '\',' + log.stepIdx + ')', true) + '</div>');
+  document.getElementById('dt-note-text').focus();
+}
+function dtSaveStepNote(batchId, stepIdx) {
+  const text = document.getElementById('dt-note-text')?.value.trim() || '';
+  const batches = dtGetBatches(), b = batches.find(x => x.id === batchId);
+  const log = b?.stepLog.find(l => l.stepIdx === stepIdx);
+  dtPopupClose();
+  if (!log) return;
+  log.note = text;
+  dtSaveBatches(batches);
+  if (b.status === 'complete') dtRecordHistory(b, dtGetRecipes().find(r => r.id === b.recipeId));
+  renderDoughTimer();
+}
+
+// Freeze what a finished step was meant to take and what it did take
+function dtCloseStep(batch, recipe, log, ts, how) {
+  const step = recipe.steps[log.stepIdx];
+  if (!step) return;
+  const paused = (batch.pausedDuration || 0) + (batch.pausedAt ? Date.now() - new Date(batch.pausedAt) : 0);
+  log.name = step.name;
+  log.type = step.type;
+  log.target = Math.round(step.duration * 60);
+  log.baker = batch.baker || authGetSession()?.name || '';
+  // A rest that ends by itself took its planned time, even if the tablet was asleep when it finished
+  log.actual = how === 'auto' ? log.target : Math.max(0, Math.round((new Date(ts) - new Date(log.startedAt || ts) - paused) / 1000));
+  if (how === 'skip') log.skipped = true;
+  const prev = batch.stepLog.find(l => l.stepIdx === log.stepIdx - 1);
+  if (prev?.completedAt && log.startedAt) log.late = Math.max(0, Math.round((new Date(log.startedAt) - new Date(prev.completedAt)) / 1000));
+}
+function dtRecordHistory(batch, recipe) {
+  if (!recipe) return;
+  const row = { id: batch.id, recipeId: recipe.id, recipeName: recipe.name, label: dtBatchDisplayLabel(batch, recipe),
+    startedAt: batch.startedAt, completedAt: batch.completedAt, trial: !!batch.trial,
+    steps: batch.stepLog.filter(l => l.target !== undefined).map(l => ({ name: l.name, type: l.type, target: l.target, actual: l.actual, late: l.late || 0, baker: l.baker, note: l.note || '', skipped: !!l.skipped })) };
+  const all = dtHistory().filter(h => h.id !== row.id);
+  all.push(row);
+  all.sort((a, z) => String(a.completedAt).localeCompare(String(z.completedAt)));
+  localStorage.setItem(DT_HISTORY_KEY, JSON.stringify(all.slice(-DT_HISTORY_MAX)));
+}
+
+// ── Trial run: compare with the recipe, then choose what to keep ──
+let _dtTrial = null;
+const dtStageParts = lib => (lib.stages || []).flatMap(st => {
+  const out = [];
+  if ((st.activeMins || 0) > 0) out.push({ key: st.id + '|activeMins', st, field: 'activeMins', label: st.name + ' (hands-on)' });
+  if ((st.waitMins || 0) > 0) out.push({ key: st.id + '|waitMins', st, field: 'waitMins', label: st.name + ' (rest)' });
+  return out;
+});
+function dtMatchPart(step, parts) {
+  const field = step.type === 'wait' ? 'waitMins' : 'activeMins';
+  const byId = /^rs_(.+)_[aw]$/.exec(step.id || '');
+  const hit = parts.find(p => p.field === field && (byId ? String(p.st.id) === byId[1] : (step.name === p.st.name || (field === 'waitMins' && step.name === p.st.name + ' – rest'))));
+  return hit ? hit.key : '';
+}
+function dtReviewTrial(batchId) {
+  if (!dtCanManage()) return;
+  const batch = dtGetBatches().find(b => b.id === batchId);
+  const timer = batch && dtGetRecipes().find(r => r.id === batch.recipeId);
+  const lib = timer && recipes.find(r => String(r.id) === String(timer._sourceRecipeId));
+  if (!lib) { alert('Link this timer to a recipe first: tap ✏️ on the recipe button and pick the linked recipe.'); return; }
+  const parts = dtStageParts(lib);
+  _dtTrial = { batchId, timerId: timer.id, libId: lib.id, keepNotes: true,
+    rows: timer.steps.map((step, idx) => {
+      const log = batch.stepLog.find(l => l.stepIdx === idx) || {};
+      const key = dtMatchPart(step, parts), part = parts.find(p => p.key === key);
+      const now = part ? part.st[part.field] : step.duration;
+      return { idx, stepId: step.id, name: step.name, key, now, value: now, use: false,
+        actual: log.skipped ? null : (log.actual ?? null), note: log.note || '' };
+    }) };
+  dtRenderTrial();
+}
+function dtRenderTrial() {
+  const t = _dtTrial;
+  const lib = recipes.find(r => r.id === t.libId), parts = dtStageParts(lib);
+  const th = 'text-align:left;padding:8px;font-size:12px;text-transform:uppercase;color:#777;border-bottom:2px solid #ddd';
+  const td = 'padding:10px 8px;border-bottom:1px solid #eee;vertical-align:top;font-size:16px';
+  dtPopup('<div style="font-size:24px;font-weight:900">🧪 Trial run vs ' + dtEsc(lib.name) + '</div>'
+    + '<div style="font-size:14px;color:#666;margin:4px 0 12px">Nothing changes until you tap Save to recipe.</div>'
+    + '<table style="width:100%;border-collapse:collapse"><tr><th style="' + th + '">Step</th><th style="' + th + '">Recipe now</th><th style="' + th + '">Trial run</th><th style="' + th + '">New recipe value</th></tr>'
+    + t.rows.map((r, i) => '<tr data-dtrow="' + i + '"><td style="' + td + '"><b>' + dtEsc(r.name) + '</b>'
+        + (r.note ? '<div style="font-size:14px;color:#8a5a00;margin-top:3px">📝 ' + dtEsc(r.note) + '</div>' : '')
+        + (parts.some(p => p.key === r.key) ? '' : '<div style="margin-top:6px"><select onchange="dtTrialMatch(' + i + ',this.value)" style="font-size:13px;padding:6px;max-width:220px"><option value="">Not in the recipe: change timer only</option>' + parts.map(p => '<option value="' + p.key + '">' + dtEsc(p.label) + '</option>').join('') + '</select></div>')
+        + '</td><td style="' + td + '">' + dtSpan(r.now * 60) + '</td>'
+        + '<td style="' + td + '">' + (r.actual == null ? 'skipped' : '<b>' + dtSpan(r.actual) + '</b><div style="font-size:13px;font-weight:700;color:' + dtDiffColor(r.actual - r.now * 60) + '">' + dtDiff(r.actual - r.now * 60) + '</div>') + '</td>'
+        + '<td style="' + td + '">' + durPair(r.value, '_dtTrial.rows[' + i + '].value=v', '', 0)
+        + (r.actual > 0 ? '<label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:14px;cursor:pointer"><input type="checkbox" data-dtuse="' + i + '" ' + (r.use ? 'checked' : '') + ' onchange="dtTrialUse(' + i + ',this.checked)" style="width:22px;height:22px">use trial</label>' : '')
+        + '</td></tr>').join('')
+    + '</table>'
+    + (t.rows.some(r => r.note) ? '<label style="display:flex;align-items:center;gap:8px;margin-top:14px;font-size:15px"><input type="checkbox" ' + (t.keepNotes ? 'checked' : '') + ' onchange="_dtTrial.keepNotes=this.checked" style="width:22px;height:22px">Add the trial notes to the recipe</label>' : '')
+    + '<div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:18px">' + dtPopupBtn('Decide later', 'dtPopupClose()') + dtPopupBtn('Discard trial', 'dtDiscardTrial()') + dtPopupBtn('Save to recipe', 'dtSaveTrial()', true) + '</div>', true);
+}
+function dtTrialMatch(i, key) {
+  const r = _dtTrial.rows[i], lib = recipes.find(x => x.id === _dtTrial.libId);
+  const part = dtStageParts(lib).find(p => p.key === key);
+  r.key = key;
+  if (part) { r.now = part.st[part.field]; if (!r.use) r.value = r.now; }
+  dtRenderTrial();
+}
+function dtTrialUse(i, on) {
+  const r = _dtTrial.rows[i];
+  r.use = on; r.value = on ? r.actual / 60 : r.now;
+  dtRenderTrial();
+}
+function dtEndTrial() {
+  const batches = dtGetBatches(), b = batches.find(x => x.id === _dtTrial.batchId);
+  if (b) { b.reviewed = true; dtSaveBatches(batches); }
+  _dtTrial = null;
+  dtPopupClose();
+  renderDoughTimer();
+}
+function dtDiscardTrial() { dtEndTrial(); toastBy('Trial discarded, recipe unchanged'); }
+function dtSaveTrial() {
+  const t = _dtTrial;
+  const lib = recipes.find(r => r.id === t.libId);
+  const timers = dtGetRecipes(), timer = timers.find(r => r.id === t.timerId);
+  if (!lib || !timer) return;
+  const parts = dtStageParts(lib);
+  let changed = 0;
+  const addNote = (obj, note) => { if (note && !String(obj.notes || '').includes(note)) obj.notes = obj.notes ? obj.notes + '\n' + note : note; };
+  t.rows.forEach(r => {
+    const step = timer.steps.find(x => x.id === r.stepId) || timer.steps[r.idx];
+    const part = parts.find(p => p.key === r.key);
+    const timed = r.value > 0 && Math.abs(r.value - r.now) > 0.001;
+    if (timed) { changed++; if (step) step.duration = r.value; if (part) part.st[part.field] = r.value; }
+    if (t.keepNotes && r.note) { if (step) addNote(step, r.note); if (part) addNote(part.st, r.note); }
+  });
+  save();
+  dtSaveRecipes(timers);
+  dtEndTrial();
+  toastBy(changed ? changed + ' step time' + (changed > 1 ? 's' : '') + ' saved to ' + lib.name : 'Trial closed, no times changed');
+}
+
+// ── Baking log: planned vs actual, by baker ──
+let _dtLogBaker = '', _dtLogRecipe = '';
+function dtOpenLog() {
+  if (!dtCanManage()) return;
+  const all = dtHistory().slice().reverse();
+  const bakers = [...new Set(all.flatMap(h => h.steps.map(x => x.baker)).filter(Boolean))].sort();
+  const names = [...new Set(all.map(h => h.recipeName))].sort();
+  const shown = all.filter(h => !_dtLogRecipe || h.recipeName === _dtLogRecipe)
+    .map(h => ({ ...h, steps: h.steps.filter(x => !_dtLogBaker || x.baker === _dtLogBaker) })).filter(h => h.steps.length);
+  const totals = steps => steps.reduce((t, x) => { if (!x.skipped) { t.diff += x.actual - x.target; t.late += x.late || 0; } else t.skipped++; return t; }, { diff: 0, late: 0, skipped: 0 });
+  const summary = bakers.filter(n => !_dtLogBaker || n === _dtLogBaker).map(n => {
+    const mine = shown.map(h => h.steps.filter(x => x.baker === n)).filter(a => a.length);
+    if (!mine.length) return '';
+    const t = totals(mine.flat());
+    return '<tr><td style="padding:6px 8px;font-weight:800">' + dtEsc(n) + '</td><td style="padding:6px 8px">' + mine.length + '</td><td style="padding:6px 8px;font-weight:800;color:' + dtDiffColor(t.diff) + '">' + dtDiff(t.diff) + '</td><td style="padding:6px 8px">' + dtSpan(t.late) + '</td><td style="padding:6px 8px">' + t.skipped + '</td></tr>';
+  }).join('');
+  const pick = (value, list, label, set) => '<select onchange="' + set + '=this.value;dtOpenLog()" style="width:auto;font-size:16px;padding:10px;border:2px solid #ccc;border-radius:10px"><option value="">' + label + '</option>' + list.map(n => '<option ' + (n === value ? 'selected' : '') + '>' + dtEsc(n) + '</option>').join('') + '</select>';
+  const head = cols => '<tr>' + cols.map(c => '<th style="text-align:left;padding:6px 8px;font-size:11px;text-transform:uppercase;color:#777;border-bottom:2px solid #ddd">' + c + '</th>').join('') + '</tr>';
+  dtPopup('<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px"><div style="font-size:24px;font-weight:900;flex:1">📋 Baking log</div>'
+    + pick(_dtLogBaker, bakers, 'All bakers', '_dtLogBaker') + pick(_dtLogRecipe, names, 'All recipes', '_dtLogRecipe') + dtPopupBtn('Close', 'dtPopupClose()', true) + '</div>'
+    + (shown.length
+      ? '<table style="width:100%;border-collapse:collapse;margin-bottom:18px">' + head(['Baker', 'Batches', 'Over / under plan', 'Steps started late by', 'Skipped']) + summary + '</table>'
+        + shown.map(h => {
+          const t = totals(h.steps);
+          return '<details style="border:2px solid #e5e5e5;border-radius:10px;margin-bottom:8px"><summary style="padding:14px;cursor:pointer;font-size:16px"><b>' + (h.trial ? '🧪 ' : '') + dtEsc(h.label) + '</b> · ' + new Date(h.completedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' ' + dtFmtTime(h.completedAt)
+            + ' · ' + dtEsc([...new Set(h.steps.map(x => x.baker))].join(', ')) + ' · <b style="color:' + dtDiffColor(t.diff) + '">' + dtDiff(t.diff) + '</b></summary>'
+            + '<table style="width:100%;border-collapse:collapse">' + head(['Step', 'Plan', 'Actual', 'Difference', 'Started late', 'Baker'])
+            + h.steps.map(x => '<tr style="font-size:14px"><td style="padding:6px 8px">' + dtEsc(x.name) + (x.note ? '<div style="color:#8a5a00">📝 ' + dtEsc(x.note) + '</div>' : '') + '</td><td style="padding:6px 8px">' + dtSpan(x.target) + '</td><td style="padding:6px 8px">' + (x.skipped ? 'skipped' : dtSpan(x.actual)) + '</td><td style="padding:6px 8px;font-weight:800;color:' + (x.skipped ? '#999' : dtDiffColor(x.actual - x.target)) + '">' + (x.skipped ? '—' : dtDiff(x.actual - x.target)) + '</td><td style="padding:6px 8px">' + (x.late ? dtSpan(x.late) : '—') + '</td><td style="padding:6px 8px">' + dtEsc(x.baker) + '</td></tr>').join('')
+            + '</table></details>';
+        }).join('')
+      : '<div style="padding:30px;text-align:center;color:#888">No finished batches yet.</div>'), true);
 }
 
 function dtBatchDisplayLabel(batch, recipe) {
@@ -20636,7 +20878,7 @@ function dtEffectiveElapsed(log, batch, nowMs) {
   return Math.max(0, raw - pausedMs);
 }
 
-function dtCompleteStep(batchId) {
+function dtCompleteStep(batchId, skipped) {
   try { dtAudio(); } catch(e) {} // keep AudioContext unlocked
   const batches = dtGetBatches();
   const batch   = batches.find(b => b.id === batchId);
@@ -20647,7 +20889,7 @@ function dtCompleteStep(batchId) {
   delete _dtOverdueAlerted[batchId + '_' + batch.currentStepIdx];
   const now = new Date().toISOString();
   const log = batch.stepLog.find(l => l.stepIdx === batch.currentStepIdx);
-  if (log) { if (!log.startedAt) log.startedAt = now; log.completedAt = now; }
+  if (log) { if (!log.startedAt) log.startedAt = now; log.completedAt = now; dtCloseStep(batch, recipe, log, now, skipped ? 'skip' : ''); }
   // Reset pause state for the next step
   batch.pausedAt = null;
   batch.pausedDuration = 0;
@@ -20664,6 +20906,7 @@ function dtCompleteStep(batchId) {
     batch.stepLog.push({ stepIdx:next, startedAt:nextStart, completedAt:null });
   }
   dtSaveBatches(batches);
+  if (batch.status === 'complete') dtRecordHistory(batch, recipe);
   renderDoughTimer();
 }
 
@@ -20676,8 +20919,9 @@ function dtAbandonBatch(batchId) {
   renderDoughTimer();
 }
 
+const dtAwaitingReview = b => b.trial && b.status === 'complete' && !b.reviewed;
 function dtClearDone() {
-  dtSaveBatches(dtGetBatches().filter(b => b.status === 'active'));
+  dtSaveBatches(dtGetBatches().filter(b => b.status === 'active' || dtAwaitingReview(b)));
   renderDoughTimer();
 }
 
@@ -20731,12 +20975,18 @@ function dtStartTick() {
       const log = batch.stepLog.find(l => l.stepIdx === batch.currentStepIdx);
       if (!log || !log.startedAt || log.completedAt) return;
       const elapsedMs = dtEffectiveElapsed(log, batch, now);
+      if (batch.trial) {
+        const k = 'trial_' + batch.id + '_' + batch.currentStepIdx;
+        if (elapsedMs / 60000 >= step.duration && !_dtOverdueAlerted[k]) { _dtOverdueAlerted[k] = now; dtPlayChime(); if (activePage() === 'doughtimer') renderDoughTimer(); }
+        return;
+      }
       if (elapsedMs / 60000 >= step.duration) {
         const ts = new Date().toISOString();
         log.completedAt = ts;
+        dtCloseStep(batch, recipe, log, ts, 'auto');
         batch.pausedDuration = 0; batch.pausedAt = null;
         const next = batch.currentStepIdx + 1;
-        if (next >= recipe.steps.length) { batch.status = 'complete'; batch.completedAt = ts; }
+        if (next >= recipe.steps.length) { batch.status = 'complete'; batch.completedAt = ts; dtRecordHistory(batch, recipe); }
         else {
           const nextStep = recipe.steps[next];
           const nextStart = (nextStep && nextStep.manualStart) ? null : ts;
@@ -20843,7 +21093,7 @@ function dtStartTick() {
         else {
           const left = step.duration * 60 - elapsed;
           const over = left < 0;
-          if (step.type === 'wait') {
+          if (step.type === 'wait' && !b.trial) {
             stepEl.textContent = dtFmtMMSS(Math.max(0, left));
             stepEl.style.color = left < 60 ? '#b87000' : scheme.done;
           } else {
@@ -20910,6 +21160,8 @@ function renderDoughTimer() {
     </div>`;
   }).join('') + dtDashed('dtNewRecipe()', '+', 'New', '#9aa1ac') + dtDashed('dtOpenLibraryPicker()', '📖', 'From Library', 'var(--accent)');
 
+  ['dt-trial-btn', 'dt-log-btn'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = dtCanManage() ? '' : 'none'; });
+
   // — Suggestions toggle visual state —
   const toggleBtn = document.getElementById('dt-suggest-toggle');
   if (toggleBtn) {
@@ -20952,7 +21204,10 @@ function renderDoughTimer() {
 
     const needsAction = active.filter(b => {
       const recipe = recipes.find(r => r.id === b.recipeId);
-      return recipe && recipe.steps[b.currentStepIdx]?.type === 'active';
+      const step = recipe?.steps[b.currentStepIdx];
+      if (!step) return false;
+      // a trial rest that has run its time needs a Done tap
+      return step.type === 'active' || (b.trial && !b.pausedAt && dtEffectiveElapsed(b.stepLog.find(l => l.stepIdx === b.currentStepIdx), b, Date.now()) >= step.duration * 60000);
     });
     if (needsAction.length) {
       const actionHeader = `<div style="display:flex;align-items:center;gap:12px;
@@ -20990,10 +21245,11 @@ function renderDoughTimer() {
             display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:20px;
             touch-action:manipulation">
             <div style="min-width:0">
-              <div style="display:inline-block;background:${scheme.done};color:#fff;border-radius:8px;padding:6px 14px;font-size:21px;font-weight:900;line-height:1.2;margin-bottom:8px">${b.label}</div>
+              <div style="display:inline-block;background:${scheme.done};color:#fff;border-radius:8px;padding:6px 14px;font-size:21px;font-weight:900;line-height:1.2;margin-bottom:8px">${b.trial ? '🧪 ' : ''}${b.label}</div>
               <div style="font-size:30px;font-weight:900;line-height:1.1;color:#111">${step.name}</div>
               <div style="font-size:14px;color:#888;margin-top:6px">
-                Step ${b.currentStepIdx+1} of ${recipe.steps.length} &nbsp;·&nbsp; target ${durLong(step.duration)} &nbsp;·&nbsp; ${log?.startedAt ? 'started ' + dtFmtTime(log.startedAt) : 'not started yet'}</div>
+                Step ${b.currentStepIdx+1} of ${recipe.steps.length} &nbsp;·&nbsp; target ${durLong(step.duration)} &nbsp;·&nbsp; ${log?.startedAt ? 'started ' + dtFmtTime(log.startedAt) : 'not started yet'}${b.baker ? ' &nbsp;·&nbsp; 👤 ' + dtEsc(b.baker) : ''}</div>
+              <button onclick="dtStepNote('${b.id}')" style="margin-top:8px;padding:8px 16px;border:2px solid #d9c27a;background:#fff7e0;color:#8a5a00;border-radius:8px;font-size:14px;font-weight:800;cursor:pointer;touch-action:manipulation">📝 ${log?.note ? 'Edit note' : 'Note'}</button>
             </div>
             <div style="text-align:center;min-width:120px">${middle}</div>
             <button onclick="dtCompleteStep('${b.id}')" data-dtdone="${b.id}"
@@ -21083,7 +21339,7 @@ function renderDoughBatchTabs() {
       clockHtml = `<div style="font-size:12px;font-weight:700;color:${msUntil<=0?'#cc3300':'#888'};margin-top:4px">⏰ ${msUntil > 0 ? 'in ' + dtSchedCountdown(b.scheduledStartAt) : 'Now!'}</div>`;
     } else {
       tabBorderColor = '#4a9c6e';
-      stepLabel = '✓ Complete';
+      stepLabel = b.trial && !b.reviewed ? '🧪 Trial to review' : '✓ Complete';
       clockHtml = `<div style="font-size:11px;color:#aaa;margin-top:3px">${b.completedAt ? dtFmtTime(b.completedAt) : ''}</div>`;
     }
     // Selected batch: thick border and its name on a solid colour band
@@ -21091,9 +21347,9 @@ function renderDoughBatchTabs() {
         ? `border:5px solid ${tabBorderColor};border-right-color:#fff;border-radius:14px 0 0 14px;margin-right:-5px;z-index:2;background:#fff;box-shadow:-4px 4px 12px rgba(0,0,0,.14)`
         : 'border:2px solid #d8d8d8;border-radius:14px;margin-right:10px;z-index:1;background:#f8f8f8'};
       position:relative;margin-bottom:12px;cursor:pointer;overflow:hidden;min-height:104px;
-      opacity:${isDone?0.6:1};box-sizing:border-box;touch-action:manipulation">
+      opacity:${isDone && !(b.trial && !b.reviewed)?0.6:1};box-sizing:border-box;touch-action:manipulation">
       <div style="padding:12px 14px;${isSel ? `background:${scheme.done};color:#fff` : `border-left:10px solid ${tabBorderColor};color:#222`};
-        font-size:20px;font-weight:900;line-height:1.2;overflow-wrap:anywhere">${dtBatchDisplayLabel(b, recipe)}</div>
+        font-size:20px;font-weight:900;line-height:1.2;overflow-wrap:anywhere">${b.trial ? '🧪 ' : ''}${dtBatchDisplayLabel(b, recipe)}</div>
       <div style="padding:8px 14px 12px">
         <div style="font-size:15px;color:#666;font-weight:700">${stepLabel}</div>
         ${clockHtml}
@@ -21150,13 +21406,15 @@ function renderDoughBatchDetail() {
       <div style="flex:1;min-width:0">
         <div style="font-size:15px;font-weight:${isCur?'900':'600'};color:${nameClr}">${step.name}${criticalTag}${freeTag}</div>
         <div style="font-size:11px;color:#bbb;margin-top:1px">${step.type} · ${durLong(step.duration)}</div>
+        ${log?.note ? `<div style="font-size:13px;color:#8a5a00;margin-top:2px">📝 ${dtEsc(log.note)}</div>` : ''}
       </div>
       <div style="font-size:12px;color:#aaa;text-align:right;flex-shrink:0;min-width:80px">${timeStr}</div>
       ${notStarted ? `<button onclick="dtStartStepTimer('${batch.id}')"
         style="padding:10px 18px;background:#1a4a8a;color:#fff;border:none;border-radius:4px;
                font-size:15px;font-weight:900;cursor:pointer;touch-action:manipulation;
                flex-shrink:0;min-height:44px;white-space:nowrap">▶ Start Timer</button>` : ''}
-      ${isCur && !notStarted && step.type==='active' ? `<button onclick="dtCompleteStep('${batch.id}')"
+      ${isCur ? `<button onclick="dtStepNote('${batch.id}')" title="Note" style="min-width:48px;min-height:44px;border:2px solid #d9c27a;background:#fff7e0;border-radius:6px;font-size:18px;cursor:pointer;flex-shrink:0">📝</button>` : ''}
+      ${isCur && !notStarted && (step.type==='active' || batch.trial) ? `<button onclick="dtCompleteStep('${batch.id}')"
         style="padding:10px 20px;background:#111;color:#fff;border:none;border-radius:4px;
                font-size:15px;font-weight:900;cursor:pointer;touch-action:manipulation;
                flex-shrink:0;min-height:44px;white-space:nowrap">✓ Done</button>` : ''}
@@ -21286,9 +21544,11 @@ function renderDoughBatchDetail() {
   detailEl.innerHTML = `<div style="background:#fff;border:5px solid ${accentClr};border-radius:0 10px 10px 10px;margin-bottom:16px;overflow:hidden">
     <div style="padding:14px 18px;border-bottom:2px solid #eee;background:#fafafa;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
       <div style="flex:1;min-width:0">
-        <div style="font-size:30px;font-weight:900;color:#111">${displayLabel}</div>
+        <div style="font-size:30px;font-weight:900;color:#111">${batch.trial ? '🧪 ' : ''}${displayLabel}</div>
         <div style="font-size:12px;color:#888;margin-top:3px">${recipe.name} · ${stepNum}${curStepName?' — '+curStepName:''}</div>
       </div>
+      ${isActive ? `<button onclick="dtChangeBaker('${batch.id}')" title="Change baker" style="padding:10px 14px;background:#fff;border:2px solid #1a4a8a;color:#1a4a8a;border-radius:4px;font-size:14px;font-weight:800;cursor:pointer;min-height:44px">👤 ${dtEsc(batch.baker || 'Who?')}</button>` : ''}
+      ${isDone && batch.trial && !batch.reviewed && dtCanManage() ? `<button onclick="dtReviewTrial('${batch.id}')" data-dtreview="${batch.id}" style="padding:0 24px;background:#6a2bbf;color:#fff;border:none;border-radius:10px;font-size:18px;font-weight:900;cursor:pointer;min-height:60px">🧪 Compare with recipe</button>` : ''}
       ${isActive ? pauseBtn : ''}
       ${isActive && batch.currentStepIdx < recipe.steps.length - 1 ? skipBtn : ''}
       ${isActive ? `<button onclick="dtAbandonBatch('${batch.id}')" style="padding:10px 14px;background:#fff;border:2px solid #ccc;border-radius:4px;color:#999;font-size:12px;cursor:pointer;touch-action:manipulation;min-height:44px">Abandon</button>` : ''}
@@ -21332,6 +21592,12 @@ function dtRenderEditor() {
       <input type="text" value="${r.name}" oninput="_dtEditingRecipe.name=this.value"
         style="width:100%;font-size:22px;font-weight:700;padding:14px;border:2px solid #ccc;border-radius:4px">
     </div>
+    ${dtCanManage() ? `<div style="margin-bottom:20px">
+      <label style="display:block;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:1px;color:#777;margin-bottom:8px">Linked recipe</label>
+      <select id="dt-link-recipe" onchange="dtEditorLink(this.value)" style="width:100%;font-size:17px;padding:12px;border:2px solid #ccc;border-radius:4px">
+        <option value="">Not linked</option>
+        ${recipes.slice().sort((a,z) => a.name.localeCompare(z.name)).map(x => `<option value="${x.id}" ${String(x.id)===String(r._sourceRecipeId)?'selected':''}>${dtEsc(x.name)}</option>`).join('')}
+      </select></div>` : ''}
     <div style="font-size:12px;color:#999;margin-bottom:16px">
       ${r.steps.length} steps &nbsp;·&nbsp; Total time: ${h?h+'h ':''} ${durFmt(m)}
     </div>
@@ -21365,6 +21631,11 @@ function dtRenderEditor() {
       </div>`).join('')}
     <button onclick="dtEditorAdd()" style="width:100%;padding:16px;border:2px dashed #ccc;border-radius:4px;
       background:#fafafa;font-size:16px;font-weight:600;color:#888;cursor:pointer;margin-top:4px">+ Add Step</button>`;
+}
+function dtEditorLink(value) {
+  if (!_dtEditingRecipe) return;
+  const lib = recipes.find(r => String(r.id) === value);
+  if (lib) _dtEditingRecipe._sourceRecipeId = lib.id; else delete _dtEditingRecipe._sourceRecipeId;
 }
 function dtEditorAdd() {
   if (!_dtEditingRecipe) return;
@@ -21529,7 +21800,7 @@ function dtClearAll() {
   const batches = dtGetBatches();
   if (!batches.length) { toastBy('No batches to clear.'); return; }
   if (!confirm(`Clear all ${batches.length} batch${batches.length>1?'es':''}? This cannot be undone.`)) return;
-  dtSaveBatches([]);
+  dtSaveBatches(batches.filter(dtAwaitingReview));
   _dtSelectedBatchId = null;
   renderDoughTimer();
   toastBy('All batches cleared.');
@@ -21649,13 +21920,15 @@ function dtConfirmSchedule() {
   renderDoughTimer();
 }
 
-function dtStartScheduled(batchId) {
+function dtStartScheduled(batchId, baker) {
   try { dtAudio(); } catch(e) {}
+  if (!baker) { dtAskBaker(name => dtStartScheduled(batchId, name)); return; }
   const batches = dtGetBatches();
   const batch = batches.find(b => b.id === batchId);
   if (!batch) return;
   const now = new Date().toISOString();
   batch.status = 'active';
+  batch.baker = baker;
   batch.startedAt = now;
   batch.currentStepIdx = 0;
   batch.stepLog = [{ stepIdx:0, startedAt:now, completedAt:null }];
@@ -27952,7 +28225,7 @@ function wpPrintBakerChecklists(dayData, dateStr) {
 }
 
 // SOURCE: sync.js
-const FB_SYNC_KEYS = new Set(["bk_staff","bk_recipes","bk_recipe_categories","bk_standing_tasks","bk_role_slots","bk_freezer_defs","bk_freezer_links","bk_freezer_cats","bk_ing_defs","bk_cl_defs_opening","bk_cl_defs_closing","bk_cl_defs_baker","bk_side_tasks","bk_dough_recipes","bk_sandwich_recipes","bk_sg_recipes","bk_shift_templates","bk_display_defs","bk_channels","bk_ing_lib","bk_price_lib","bk_freezer","bk_freezer_pars","bk_freezer_last_submit","bk_freezer_last_scan","bk_ingredients","bk_ing_last_submit","bk_cl_state_opening","bk_cl_state_closing","bk_cl_state_baker","bk_cl_log_opening","bk_cl_log_closing","bk_cl_log_baker","bk_eod_log","bk_eod_locations","bk_side_task_log","bk_staff_board","bk_alert","bk_dough_batches","bk_week_plan","bk_display_log","bk_inv_state","bk_orders_state","bk_order_batches","bk_ingredient_status","bk_custom_ingredients","bk_hidden_ingredients","bk_prep_status","bk_custom_prep_items","bk_hidden_prep_items","bk_daily_sel","bk_weekly_buffers","bk_weekly_confirmed","bk_levain_pool","bk_closed_days","bk_dough_pool","bk_today_tasks","bk_crew_shifts","bk_vis_blocks","bk_vis_checks","bk_tl_templates","bk_supply_board","bk_restock_requests","bk_hub_state","bk_standards","bk_observations","bk_dev_topics","bk_wastage_log","bk_square_product_map","bk_product_recipe_links","bk_ws_demand_order","bk_stock_lots","bk_product_shelf","bk_count_touched","bk_yield_rules","bk_levain_build_cfg","bk_suppliers","bk_supplier_mappings","bk_unmatched_queue","bk_sq_shift_map","bk_eod_sq_synced"]);
+const FB_SYNC_KEYS = new Set(["bk_staff","bk_recipes","bk_recipe_categories","bk_standing_tasks","bk_role_slots","bk_freezer_defs","bk_freezer_links","bk_freezer_cats","bk_ing_defs","bk_cl_defs_opening","bk_cl_defs_closing","bk_cl_defs_baker","bk_side_tasks","bk_dough_recipes","bk_sandwich_recipes","bk_sg_recipes","bk_shift_templates","bk_display_defs","bk_channels","bk_ing_lib","bk_price_lib","bk_freezer","bk_freezer_pars","bk_freezer_last_submit","bk_freezer_last_scan","bk_ingredients","bk_ing_last_submit","bk_cl_state_opening","bk_cl_state_closing","bk_cl_state_baker","bk_cl_log_opening","bk_cl_log_closing","bk_cl_log_baker","bk_eod_log","bk_eod_locations","bk_side_task_log","bk_staff_board","bk_alert","bk_dough_batches","bk_week_plan","bk_display_log","bk_inv_state","bk_orders_state","bk_order_batches","bk_ingredient_status","bk_custom_ingredients","bk_hidden_ingredients","bk_prep_status","bk_custom_prep_items","bk_hidden_prep_items","bk_daily_sel","bk_weekly_buffers","bk_weekly_confirmed","bk_levain_pool","bk_closed_days","bk_dough_pool","bk_today_tasks","bk_crew_shifts","bk_vis_blocks","bk_vis_checks","bk_tl_templates","bk_supply_board","bk_restock_requests","bk_hub_state","bk_standards","bk_observations","bk_dev_topics","bk_wastage_log","bk_square_product_map","bk_product_recipe_links","bk_ws_demand_order","bk_stock_lots","bk_product_shelf","bk_count_touched","bk_yield_rules","bk_levain_build_cfg","bk_suppliers","bk_supplier_mappings","bk_unmatched_queue","bk_sq_shift_map","bk_eod_sq_synced","bk_dt_history"]);
 // The Schedule is stored one record per day, so those keys join the sync list as dates are used.
 const SECURE_DATED_KEY = /^bk_vis_(blocks|crew)_\d{4}-\d{2}-\d{2}$/;
 const SECURE_NEW_KEYS = new Set(['bk_product_recipe_links','bk_ws_demand_order','bk_stock_lots','bk_product_shelf','bk_count_touched','bk_yield_rules','bk_levain_build_cfg','bk_suppliers','bk_supplier_mappings','bk_unmatched_queue','bk_sq_shift_map','bk_eod_sq_synced']);
@@ -28094,7 +28367,7 @@ localStorage.setItem = function(key, value) {
   window.secureSaveTimer = setTimeout(secureFlush, 400);
 };
 // Must match mergeById, mergeBoard, mergeRows and mergeSet in functions/merge.js
-const SECURE_ROW_KEY = /^(bk_vis_(blocks|crew)_\d{4}-\d{2}-\d{2}|bk_stock_lots|bk_suppliers|bk_yield_rules)$/;
+const SECURE_ROW_KEY = /^(bk_vis_(blocks|crew)_\d{4}-\d{2}-\d{2}|bk_stock_lots|bk_suppliers|bk_yield_rules|bk_dt_history)$/;
 const SECURE_MERGE_LIST = new Set(['bk_restock_requests', 'bk_consume_log', 'bk_supply_board', 'bk_freezer', 'bk_vis_checks']);
 const SECURE_MERGE_KEYS = { has: key => SECURE_MERGE_LIST.has(key) || SECURE_ROW_KEY.test(key) };
 function secureMergeRows(base, local, remote) {
@@ -35940,6 +36213,7 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.71': ['New — Trial runs (owner and Manager station): time a batch, compare it side by side with the recipe, and choose what to save back.', 'New — Baking log (owner and Manager station): planned vs actual time for every step, by baker.', 'Change — Starting a batch asks who is baking, and any step can take a note.'],
   '2.6.70': ['New — Production Timer: a large Start Timer button sits at the top of the current step until its clock is running.', 'Change — Recipe and batch buttons on the Production Timer are much larger, and the selected one is clearly marked.'],
   '2.6.69': ['New — Each line on the Bella\'s channel has a Square tick box: only ticked lines go to Square in the evening update and with Push to Square. New lines start unticked. Warnings show a missing Square match or two lines updating the same item.'],
   '2.6.68': ['Change — The automatic evening Square inventory update now runs at 6 PM Eastern instead of 9 PM.'],
