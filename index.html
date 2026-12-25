@@ -4509,7 +4509,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.71';
+const APP_VERSION      = '2.6.72';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -5770,12 +5770,7 @@ function archiveRecipe(id) {
   renderRecipes();
 }
 
-function sendRecipeToDoughTimer(id) {
-  const r = recipes.find(r => r.id === id);
-  if (!r) return;
-  const stages = r.stages || [];
-  if (!stages.length) { toastSaved('Add production stages to this recipe first.'); return; }
-
+function recipeTimerSteps(stages) {
   // Convert stages → DT steps, splitting each stage into active step + wait step
   const steps = [];
   stages.forEach(s => {
@@ -5801,6 +5796,132 @@ function sendRecipeToDoughTimer(id) {
       manualStart: true
     });
   });
+  return steps;
+}
+
+// ── Copy a proven procedure (the production stages) to another recipe ──
+// Ingredients, yield and costing are never touched
+const procTimers = id => dtGetRecipes().filter(t => String(t._sourceRecipeId) === String(id));
+function procBusy(id) {
+  const ids = procTimers(id).map(t => t.id);
+  return dtGetBatches().some(b => ids.includes(b.recipeId) && (b.status !== 'complete' || dtAwaitingReview(b)));
+}
+const procBusyMsg = name => name + ' has a batch on the Production Timer, or a trial waiting for review. Finish that first, then try again.';
+
+function procCopyOpen(srcId) {
+  if (!dtCanManage()) return;
+  const src = recipes.find(r => r.id === srcId);
+  if (!src || !(src.stages || []).length) return;
+  const others = recipes.filter(r => r.id !== srcId && r.active !== false).sort((a, z) => a.name.localeCompare(z.name));
+  const head = t => '<div style="font-size:13px;font-weight:800;text-transform:uppercase;color:#777;margin:14px 0 8px">' + t + '</div>';
+  dtPopup('<div style="font-size:24px;font-weight:900">Copy the ' + dtEsc(src.name) + ' procedure to…</div>'
+    + '<div style="font-size:14px;color:#666;margin-top:4px">Copies the production steps and their times. Ingredients stay as they are.</div>'
+    + head('A new recipe')
+    + '<div style="display:flex;gap:10px"><input id="proc-new-name" placeholder="Name of the new recipe" onkeydown="if(event.key===\'Enter\')procCopyNew(' + srcId + ')" style="flex:1;min-width:0;font-size:18px;padding:12px;border:2px solid #ccc;border-radius:10px">' + dtPopupBtn('Create', 'procCopyNew(' + srcId + ')', true) + '</div>'
+    + head('Or an existing recipe')
+    + '<div style="max-height:340px;overflow:auto">' + others.map(r => '<button data-procdst="' + r.id + '" onclick="procCompare(' + srcId + ',' + r.id + ')" style="display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;padding:14px;margin-bottom:8px;border:2px solid #ddd;border-radius:12px;background:#fff;color:#111;font-size:17px;font-weight:700;cursor:pointer;touch-action:manipulation"><span>' + dtEsc(r.name) + '</span><span style="font-weight:400;color:#777;font-size:14px">' + ((r.stages || []).length || 'no') + ' step' + ((r.stages || []).length === 1 ? '' : 's') + '</span></button>').join('') + '</div>'
+    + '<div style="display:flex;justify-content:flex-end;margin-top:12px">' + dtPopupBtn('Cancel', 'dtPopupClose()') + '</div>');
+}
+
+// Stage ids are kept where the step name matches, so who-can-do-it settings stay attached
+function procStagesFor(src, dst) {
+  const old = [...((dst && dst.stages) || [])];
+  return JSON.parse(JSON.stringify(src.stages)).map(st => {
+    const i = old.findIndex(o => String(o.name).trim().toLowerCase() === String(st.name).trim().toLowerCase());
+    st.id = i >= 0 ? old.splice(i, 1)[0].id : Date.now() + Math.random();
+    return st;
+  });
+}
+
+function procCopyNew(srcId) {
+  const src = recipes.find(r => r.id === srcId);
+  const input = document.getElementById('proc-new-name');
+  const name = (input?.value || '').trim();
+  if (!src || !dtCanManage()) return;
+  if (!name) { input?.focus(); return; }
+  if (recipes.some(r => r.name.trim().toLowerCase() === name.toLowerCase())) { alert('There is already a recipe called ' + name + '. Pick it from the list instead.'); return; }
+  const recipe = { id: Date.now(), name, category: src.category || 'Other', yield: '', notes: '', batchCapacity: 0, ingredients: [], stages: procStagesFor(src) };
+  ['isPrepItem', 'prepShelfDays', 'leadDays'].forEach(k => { if (src[k] !== undefined) recipe[k] = src[k]; });
+  recipes.push(recipe);
+  save();
+  renderStaffPage();
+  procShow(recipe.id);
+  toastBy(name + ' created with the ' + src.name + ' procedure');
+}
+
+function procShow(id) {
+  dtPopupClose();
+  closeRecipeModal();
+  _recipeModalTab = 'production';
+  openRecipeModal(id);
+}
+
+function procCompare(srcId, dstId) {
+  const src = recipes.find(r => r.id === srcId), dst = recipes.find(r => r.id === dstId);
+  if (!src || !dst) return;
+  if (procBusy(dstId)) { alert(procBusyMsg(dst.name)); return; }
+  const now = dst.stages || [], next = src.stages || [];
+  const cell = st => {
+    if (!st) return '<span style="color:#aaa">—</span>';
+    const t = [st.activeMins ? durLong(st.activeMins) + ' hands-on' : '', st.waitMins ? durLong(st.waitMins) + ' waiting' : ''].filter(Boolean).join(', ');
+    return '<b>' + dtEsc(st.name) + '</b><div style="font-size:14px;color:#555">' + ((st.day || 1) > 1 ? 'Day ' + st.day + ' · ' : '') + (t || 'no time') + (st.temp ? ' · ' + dtEsc(st.temp) : '') + '</div>';
+  };
+  const th = 'text-align:left;padding:8px;font-size:12px;text-transform:uppercase;color:#777;border-bottom:2px solid #ddd;width:50%';
+  const td = 'padding:10px 8px;border-bottom:1px solid #eee;vertical-align:top;font-size:16px';
+  dtPopup('<div style="font-size:24px;font-weight:900">' + dtEsc(src.name) + ' → ' + dtEsc(dst.name) + '</div>'
+    + '<div style="font-size:14px;color:#666;margin:4px 0 12px">Nothing changes until you tap Replace. Ingredients stay as they are.' + (procTimers(dstId).length ? ' Its Production Timer is updated too.' : '') + '</div>'
+    + '<table style="width:100%;border-collapse:collapse;table-layout:fixed"><tr><th style="' + th + '">' + dtEsc(dst.name) + ' now</th><th style="' + th + '">After the copy</th></tr>'
+    + Array.from({ length: Math.max(now.length, next.length) }, (_, i) => '<tr><td style="' + td + '">' + cell(now[i]) + '</td><td style="' + td + '">' + cell(next[i]) + '</td></tr>').join('')
+    + '</table><div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:18px">' + dtPopupBtn('Back', 'procCopyOpen(' + srcId + ')') + dtPopupBtn('Cancel', 'dtPopupClose()') + dtPopupBtn(now.length ? 'Replace procedure' : 'Copy procedure', 'procApply(' + srcId + ',' + dstId + ')', true) + '</div>', true);
+}
+
+function procApply(srcId, dstId) {
+  const src = recipes.find(r => r.id === srcId), dst = recipes.find(r => r.id === dstId);
+  if (!src || !dst || !dtCanManage()) return;
+  if (procBusy(dstId)) { dtPopupClose(); alert(procBusyMsg(dst.name)); return; }
+  const timers = dtGetRecipes();
+  const linked = timers.filter(t => String(t._sourceRecipeId) === String(dstId));
+  // Kept so the copy can be undone
+  dst.prevProcedure = { from: src.name, stages: dst.stages || [], timers: linked.map(t => ({ id: t.id, steps: t.steps })) };
+  dst.stages = procStagesFor(src, dst);
+  const steps = recipeTimerSteps(dst.stages);
+  if (steps.length) linked.forEach(t => t.steps = JSON.parse(JSON.stringify(steps)));
+  save();
+  if (linked.length) dtSaveRecipes(timers);
+  procShow(dstId);
+  toastBy(src.name + ' procedure copied to ' + dst.name);
+}
+
+function procUndo(id) {
+  const r = recipes.find(x => x.id === id);
+  if (!r || !r.prevProcedure || !dtCanManage()) return;
+  if (procBusy(id)) { alert(procBusyMsg(r.name)); return; }
+  if (!confirm('Put back the procedure ' + r.name + ' had before the copy from ' + r.prevProcedure.from + '? Step changes made since the copy are lost.')) return;
+  const timers = dtGetRecipes();
+  (r.prevProcedure.timers || []).forEach(p => { const t = timers.find(x => x.id === p.id); if (t) t.steps = p.steps; });
+  r.stages = r.prevProcedure.stages;
+  delete r.prevProcedure;
+  save();
+  dtSaveRecipes(timers);
+  renderRecipeModal(id);
+  toastBy('Previous procedure restored');
+}
+
+function procCopyBar(r) {
+  if (!dtCanManage()) return '';
+  const btn = (label, onclick) => '<button type="button" onclick="' + onclick + '" style="padding:0 20px;min-height:48px;border-radius:10px;border:2px solid var(--accent);background:transparent;color:var(--accent);font-size:14px;font-weight:700;cursor:pointer;touch-action:manipulation">' + label + '</button>';
+  const html = ((r.stages || []).length ? btn('⧉ Copy this procedure to…', 'procCopyOpen(' + r.id + ')') : '')
+    + (r.prevProcedure ? btn('↩ Undo copy from ' + dtEsc(r.prevProcedure.from), 'procUndo(' + r.id + ')') : '');
+  return html ? '<div style="display:flex;gap:10px;flex-wrap:wrap">' + html + '</div>' : '';
+}
+
+function sendRecipeToDoughTimer(id) {
+  const r = recipes.find(r => r.id === id);
+  if (!r) return;
+  const stages = r.stages || [];
+  if (!stages.length) { toastSaved('Add production stages to this recipe first.'); return; }
+
+  const steps = recipeTimerSteps(stages);
   if (!steps.length) { toastSaved('Stages have no active or wait minutes — add timing first.'); return; }
 
   // Upsert a DT recipe linked to this main recipe (re-syncs if already imported)
@@ -6643,6 +6764,7 @@ function _rmProductionTab(r) {
     </div>
 
     ${recipePrefermentHtml(r)}
+    ${procCopyBar(r)}
     ${recipeStagesHtml(r, RECIPE_EDIT_SKILLS)}
 
   </div>`;
@@ -36213,6 +36335,7 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.72': ['New — Copy a proven procedure to another recipe or a new one (owner and Manager station), compared side by side first, with Undo. Ingredients are not touched.'],
   '2.6.71': ['New — Trial runs (owner and Manager station): time a batch, compare it side by side with the recipe, and choose what to save back.', 'New — Baking log (owner and Manager station): planned vs actual time for every step, by baker.', 'Change — Starting a batch asks who is baking, and any step can take a note.'],
   '2.6.70': ['New — Production Timer: a large Start Timer button sits at the top of the current step until its clock is running.', 'Change — Recipe and batch buttons on the Production Timer are much larger, and the selected one is clearly marked.'],
   '2.6.69': ['New — Each line on the Bella\'s channel has a Square tick box: only ticked lines go to Square in the evening update and with Push to Square. New lines start unticked. Warnings show a missing Square match or two lines updating the same item.'],
