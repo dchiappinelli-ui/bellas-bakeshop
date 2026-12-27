@@ -4509,7 +4509,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.72';
+const APP_VERSION      = '2.6.73';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -13045,21 +13045,35 @@ async function chSquareCheck() {
     try { Object.assign(_sqMatch.ids, (await secureCall('squareMatchCheck', { names })).ids); }
     catch (e) { return; } // offline or not deployed yet: no warnings
   }
+  // A saved pick wins, the same order the server uses
+  const map = sqMapLoad();
+  const saved = product => map[String(product || '').toUpperCase().trim()];
+  const idOf = product => saved(product)?.id || _sqMatch.ids[product];
+  // Square's own item names, so a wrong match can be spotted
+  if (!_sqCatalog) await sqCatalogLoad();
   list.forEach(ch => {
     const on = (ch.orderLines || []).filter(chSquareOn);
     (ch.orderLines || []).forEach(line => {
-      const el = document.querySelector('[data-sqwarn="' + CSS.escape(String(ch.id) + '|' + String(line.id)) + '"]');
+      const key = String(ch.id) + '|' + String(line.id);
+      const el = document.querySelector('[data-sqwarn="' + CSS.escape(key) + '"]');
       if (!el) return;
-      let text = '';
-      if (chSquareOn(line) && line.product in _sqMatch.ids) {
-        const id = _sqMatch.ids[line.product];
-        const same = id && [...new Set(on.filter(o => String(o.product).toUpperCase() !== String(line.product).toUpperCase() && _sqMatch.ids[o.product] === id).map(o => o.product))];
-        if (!id) text = '⚠ no Square match';
-        else if (same.length) text = '⚠ same Square item as ' + same.join(', ');
-      }
-      el.textContent = text;
+      if (!chSquareOn(line) || !(line.product in _sqMatch.ids)) { el.innerHTML = ''; return; }
+      const id = idOf(line.product);
+      const same = id && [...new Set(on.filter(o => String(o.product).toUpperCase() !== String(line.product).toUpperCase() && idOf(o.product) === id).map(o => o.product))];
+      const name = (_sqCatalog || []).find(x => x.id === id)?.name || saved(line.product)?.name || (typeof saved(line.product) === 'string' ? saved(line.product) : '');
+      const link = label => ' <button type="button" data-sqpick="' + sqEsc(key) + '" onclick="chSquarePick(this.dataset.sqpick)" style="background:none;border:none;padding:4px 6px;font-size:11px;font-weight:700;color:var(--accent);text-decoration:underline;cursor:pointer">' + label + '</button>';
+      el.innerHTML = !id ? '⚠ no Square match' + link('Choose item')
+        : '<span style="color:' + (same.length ? '#b91c1c' : 'var(--muted)') + '">' + (same.length ? '⚠ same Square item as ' + sqEsc(same.join(', ')) : '→ ' + sqEsc(name || 'matched')) + '</span>' + link('Change');
     });
   });
+}
+
+async function chSquarePick(key) {
+  const [chId, lineId] = key.split('|');
+  const line = channels.find(c => String(c.id) === chId)?.orderLines?.find(l => String(l.id) === lineId);
+  if (!line || _sqMapPendingResolve) return;
+  try { await sqMapOpen(line.product); } catch (e) { return; } // cancelled
+  chSquareCheck();
 }
 
 function chRenderDupBanner() {
@@ -36335,6 +36349,7 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.73': ['New — Bella\'s channel: each line ticked for Square shows which Square item it updates, with Choose item / Change to set it by hand.'],
   '2.6.72': ['New — Copy a proven procedure to another recipe or a new one (owner and Manager station), compared side by side first, with Undo. Ingredients are not touched.'],
   '2.6.71': ['New — Trial runs (owner and Manager station): time a batch, compare it side by side with the recipe, and choose what to save back.', 'New — Baking log (owner and Manager station): planned vs actual time for every step, by baker.', 'Change — Starting a batch asks who is baking, and any step can take a note.'],
   '2.6.70': ['New — Production Timer: a large Start Timer button sits at the top of the current step until its clock is running.', 'Change — Recipe and batch buttons on the Production Timer are much larger, and the selected one is clearly marked.'],
