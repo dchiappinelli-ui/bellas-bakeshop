@@ -4512,7 +4512,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.74';
+const APP_VERSION      = '2.6.75';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -33391,6 +33391,7 @@ function rrDecline(id) {
   if (!t || t.status !== 'pending') return;
   list.splice(list.indexOf(t), 1);
   rrSave(list);
+  rrCheckBanner();
   renderRestockPage();
 }
 
@@ -34023,6 +34024,7 @@ function rrInitSeenIds() {
   rrLoad().forEach(t => _rrSeenIds.add(t.id));
   // Poll Firebase directly every 10s to catch onSnapshot updates that the secureQueue guard may have dropped
   setInterval(() => {
+    rrCheckBanner();
     if (!secureReady || !authGetSession() || secureQueue[RR_KEY]) return;
     _fbDb.collection('bakery_data').doc(RR_KEY).get().then(snap => {
       if (!snap.exists) return;
@@ -34050,6 +34052,8 @@ function rrPlayChime() {
   } catch(e) {}
 }
 
+// The banner and the board's Requested column must agree on what is still waiting
+const rrIsWaiting = t => !!t && t.status === 'pending' && new Date(t.createdAt).toDateString() === new Date().toDateString();
 let _rrBannerTicketId = null;
 let _rrBannerQueue    = []; // tickets waiting to be shown if banner is already up
 
@@ -34072,8 +34076,13 @@ function rrDismissBanner() {
   const banner = document.getElementById('rr-alert-banner');
   if (banner) banner.style.display = 'none';
   _rrBannerTicketId = null;
-  // Show next queued ticket if any
-  if (_rrBannerQueue.length) rrShowBanner(_rrBannerQueue.shift());
+  // Show the next queued ticket that is still waiting
+  const tickets = rrLoad();
+  while (_rrBannerQueue.length) {
+    const queued = _rrBannerQueue.shift().id;
+    const next = tickets.find(t => t.id === queued);
+    if (rrIsWaiting(next)) { rrShowBanner(next); break; }
+  }
 }
 
 function rrBannerViewOrder() {
@@ -34093,10 +34102,15 @@ function rrBannerViewOrder() {
   rrDismissBanner();
 }
 
+// Take the banner down once its request is accepted, declined or out of date
+function rrCheckBanner() {
+  if (_rrBannerTicketId && !rrIsWaiting(rrLoad().find(r => r.id === _rrBannerTicketId))) rrDismissBanner();
+}
+
 // Called by secureRefresh when bk_restock_requests arrives from Firebase
 function rrOnFirebaseUpdate() {
   const tickets = rrLoad();
-  const newPending = tickets.filter(t => t.status === 'pending' && !_rrSeenIds.has(t.id));
+  const newPending = tickets.filter(t => rrIsWaiting(t) && !_rrSeenIds.has(t.id));
   newPending.forEach(t => _rrSeenIds.add(t.id));
 
   if (newPending.length > 0) {
@@ -34108,11 +34122,7 @@ function rrOnFirebaseUpdate() {
     }
   }
 
-  // Auto-dismiss banner if its ticket is no longer pending (accepted or declined)
-  if (_rrBannerTicketId) {
-    const t = tickets.find(r => r.id === _rrBannerTicketId);
-    if (!t || t.status !== 'pending') rrDismissBanner();
-  }
+  rrCheckBanner();
 
   // Update nav badge and re-render if on the tab
   rrRefreshNavBadge();
@@ -36495,6 +36505,7 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.75': ['Fixed — the restock banner no longer comes back for old requests that the board no longer lists, and it clears once a request is handled.'],
   '2.6.74': ['Production Timer — each step can be set to Alarm, Chime or Silent, with an optional 1, 2 or 5 minute warning.', 'Rest endings now ring until someone taps Got it. The screen stays awake while a batch runs, and there is a Test sound button.', 'Fixed — a manual-start rest no longer begins on its own after tapping Done.'],
   '2.6.73': ['New — Bella\'s channel: each line ticked for Square shows which Square item it updates, with Choose item / Change to set it by hand.'],
   '2.6.72': ['New — Copy a proven procedure to another recipe or a new one (owner and Manager station), compared side by side first, with Undo. Ingredients are not touched.'],
@@ -37172,6 +37183,7 @@ async function secureSignOut() {
   window.secureSessionEnd = 0;
   window.bakerySession = null;
   secureStops.splice(0).forEach(stop => stop());
+  _rrBannerQueue = []; rrDismissBanner();
   if (typeof firebase !== 'undefined' && firebase.apps.length) await firebase.auth().signOut();
   authUpdateChip(); authShowModal();
 }
