@@ -2018,6 +2018,9 @@ document.addEventListener('DOMContentLoaded', function() {
       <button id="dt-trial-btn" onclick="dtStartBatch(true)"
         style="display:none;padding:0 22px;background:#f3ebff;color:#6a2bbf;border:2px solid #d3bdf5;border-radius:16px;
                font-size:17px;font-weight:800;cursor:pointer;touch-action:manipulation;min-height:60px;white-space:nowrap;flex-shrink:0">🧪 Trial run</button>
+      <button id="dt-sound-btn" onclick="dtTestSound()"
+        style="padding:0 22px;background:#f1f3f5;color:#374151;border:2px solid #d5d9df;border-radius:16px;
+               font-size:16px;font-weight:700;cursor:pointer;touch-action:manipulation;min-height:60px;white-space:nowrap;flex-shrink:0">🔔 Test sound</button>
       <button id="dt-log-btn" onclick="dtOpenLog()"
         style="display:none;padding:0 22px;background:#f1f3f5;color:#374151;border:2px solid #d5d9df;border-radius:16px;
                font-size:16px;font-weight:700;cursor:pointer;touch-action:manipulation;min-height:60px;white-space:nowrap;flex-shrink:0">📋 Baking log</button>
@@ -2060,7 +2063,7 @@ document.addEventListener('DOMContentLoaded', function() {
     animation:dtAlarmPulse 0.9s ease-in-out infinite">
   <input type="hidden" id="dt-alarm-batch-id" value="">
   <div style="font-size:80px;animation:dtAlarmShake 0.45s ease-in-out infinite">⏰</div>
-  <div style="color:#fff;font-size:12px;font-weight:900;letter-spacing:2.5px;
+  <div id="dt-alarm-title" style="color:#fff;font-size:12px;font-weight:900;letter-spacing:2.5px;
     text-transform:uppercase;opacity:0.8;margin-top:10px">
     ⚡ STEP COMPLETE — ACTION REQUIRED ⚡
   </div>
@@ -2080,7 +2083,7 @@ document.addEventListener('DOMContentLoaded', function() {
         font-size:16px;font-weight:700;cursor:pointer;min-width:170px;
         touch-action:manipulation">
       ⏸ Snooze 5 min</button>
-    <button onclick="dtAcknowledgeAlarm()"
+    <button id="dt-alarm-ok" onclick="dtAcknowledgeAlarm()"
       style="padding:18px 34px;background:#fff;color:#c03000;
         border:3px solid #fff;border-radius:6px;
         font-size:18px;font-weight:900;cursor:pointer;min-width:190px;
@@ -4509,7 +4512,7 @@ function dsRefresh(page) {
 }
 
 // ============ AUTH CONSTANTS (must be first — used during page init) ============
-const APP_VERSION      = '2.6.73';
+const APP_VERSION      = '2.6.74';
 const AUTH_PINS_KEY      = 'bk_staff_pins';
 const AUTH_SESSION_KEY   = 'bk_auth_session';
 const AUTH_IDLE_KEY      = 'bk_idle_timeout_hours';
@@ -5783,7 +5786,8 @@ function recipeTimerSteps(stages) {
       type: 'active',
       criticalMoment: s.criticalMoment || false,
       notes: s.notes || '',
-      manualStart: true
+      manualStart: true,
+      ...(s.sounds?.activeMins || {})
     });
     if (wait > 0) steps.push({
       id: 'rs_' + s.id + '_w',
@@ -5793,7 +5797,8 @@ function recipeTimerSteps(stages) {
       handsFree: s.handsFree !== false,
       staggerSuggest: wait >= 30,
       notes: s.notes || '',
-      manualStart: true
+      manualStart: true,
+      ...(s.sounds?.waitMins || {})
     });
   });
   return steps;
@@ -5929,7 +5934,7 @@ function sendRecipeToDoughTimer(id) {
   const existingIdx = dtRecipes.findIndex(dr => dr._sourceRecipeId === id);
   const dtId = existingIdx >= 0 ? dtRecipes[existingIdx].id : 'dr_' + id;
   const dtRecipe = { id: dtId, name: r.name, steps, _sourceRecipeId: id };
-  if (existingIdx >= 0) { dtRecipes[existingIdx] = dtRecipe; }
+  if (existingIdx >= 0) { dtKeepSounds(steps, dtRecipes[existingIdx].steps); dtRecipes[existingIdx] = dtRecipe; }
   else { dtRecipes.push(dtRecipe); }
   dtSaveRecipes(dtRecipes);
 
@@ -20636,12 +20641,131 @@ function dtStopAlarmAudio() {
   if (_dtAlarmInterval) { clearInterval(_dtAlarmInterval); _dtAlarmInterval = null; }
 }
 
-function dtShowAlarm(batchId, key, batchLabel, stepName, overdueSeconds) {
+// Two slow falling notes, twice: "coming up", not "now"
+function dtPlayWarn() {
+  try {
+    const ctx = dtAudio();
+    [[880, 0], [587, 0.35], [880, 0.95], [587, 1.3]].forEach(([freq, delay]) => {
+      const osc = ctx.createOscillator(), gain = ctx.createGain();
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.type = 'triangle'; osc.frequency.value = freq;
+      const t = ctx.currentTime + delay;
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(0.6, t + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
+      osc.start(t); osc.stop(t + 0.34);
+    });
+  } catch(e) {}
+}
+
+// Sound settings live on the timer step, and on the linked recipe's stage so they survive a rebuild or a copy
+function dtKeepSounds(steps, old) {
+  steps.forEach(st => {
+    const was = (old || []).find(o => o.name === st.name && o.type === st.type);
+    if (!was) return;
+    if (st.alert === undefined && was.alert !== undefined) st.alert = was.alert;
+    if (st.warnMins === undefined && was.warnMins !== undefined) st.warnMins = was.warnMins;
+  });
+}
+function dtSaveSounds(timer) {
+  const lib = dtCanManage() && recipes.find(r => String(r.id) === String(timer._sourceRecipeId));
+  if (!lib) return;
+  const parts = dtStageParts(lib);
+  let changed = false;
+  timer.steps.forEach(step => {
+    const key = dtMatchPart(step, parts), part = parts.find(p => p.key === key);
+    if (!part) return;
+    const next = {};
+    if (step.alert && step.alert !== 'alarm') next.alert = step.alert;
+    if (step.warnMins) next.warnMins = step.warnMins;
+    const had = part.st.sounds?.[part.field] || {};
+    if (had.alert === next.alert && had.warnMins === next.warnMins) return;
+    part.st.sounds = { ...part.st.sounds, [part.field]: next };
+    changed = true;
+  });
+  if (changed) save();
+}
+
+function dtTestSound() {
+  dtPopup('<div style="font-size:24px;font-weight:900;margin-bottom:6px">🔔 Test sound</div>'
+    + '<div style="font-size:14px;color:#666;margin-bottom:14px">Tap each one and listen at the mixer.</div>'
+    + '<div style="display:flex;gap:10px;flex-wrap:wrap">' + dtPopupBtn('Alarm', 'dtTryAlarm()', true) + dtPopupBtn('Warning', 'dtPlayWarn();dtSoundStatus()') + dtPopupBtn('Chime', 'dtPlayChime();dtSoundStatus()') + '</div>'
+    + '<div id="dt-sound-status" style="font-size:15px;font-weight:700;margin-top:14px"></div>'
+    + '<div style="font-size:14px;color:#666;margin-top:8px">' + (navigator.wakeLock ? 'While a batch is running, the screen stays awake on this tab.' : 'This browser cannot keep the screen awake. Set the tablet\'s screen timeout to Never.') + '</div>'
+    + '<div style="display:flex;justify-content:flex-end;margin-top:16px">' + dtPopupBtn('Close', 'dtPopupClose()') + '</div>');
+  localStorage.setItem('bk_dt_station', '1');
+  try { dtAudio(); } catch(e) {}
+  dtSoundStatus();
+}
+function dtTryAlarm() { dtAlarmBeat(); dtSoundStatus(); }
+function dtSoundStatus() {
+  setTimeout(() => {
+    const el = document.getElementById('dt-sound-status');
+    if (el) el.textContent = _dtAudioCtx?.state === 'running' ? '✓ The app is allowed to play sound. If you hear nothing, turn up the tablet volume.' : '⚠ This tablet is blocking sound. Tap a sound button again.';
+  }, 300);
+}
+
+// Keep the screen on while a batch is running, so the tablet can't sleep through an alarm
+let _dtWake = null, _dtWakeAsking = false;
+function dtWakeCheck(batches) {
+  const need = activePage() === 'doughtimer' && batches.some(b => b.status === 'active');
+  if (need && !_dtWake && !_dtWakeAsking && navigator.wakeLock && document.visibilityState === 'visible') {
+    _dtWakeAsking = true;
+    navigator.wakeLock.request('screen').then(l => { _dtWake = l; l.addEventListener('release', () => { _dtWake = null; }); })
+      .catch(() => {}).finally(() => { _dtWakeAsking = false; });
+  } else if (!need && _dtWake) { _dtWake.release().catch(() => {}); _dtWake = null; }
+}
+
+function dtWarnCheck(batches, recipes, now) {
+  batches.forEach(b => {
+    if (b.status !== 'active' || b.pausedAt) return;
+    const recipe = recipes.find(r => r.id === b.recipeId);
+    const step = recipe?.steps[b.currentStepIdx];
+    const log = b.stepLog.find(l => l.stepIdx === b.currentStepIdx);
+    if (!step?.warnMins || !log?.startedAt || log.completedAt || step.warnMins >= step.duration) return;
+    const left = step.duration * 60 - dtEffectiveElapsed(log, b, now) / 1000;
+    const k = 'warn_' + b.id + '_' + b.currentStepIdx;
+    if (left <= 0 || left > step.warnMins * 60 || _dtOverdueAlerted[k]) return;
+    _dtOverdueAlerted[k] = now;
+    dtPlayWarn();
+    toastBy('⏳ ' + dtFmtMMSS(left) + ' left: ' + step.name + ' · ' + dtBatchDisplayLabel(b, recipe));
+  });
+}
+
+// Everything that should be ringing right now: rests that ended untapped, and timed steps past zero
+function dtDueAlarms(batches, recipes, now) {
+  const due = [];
+  batches.forEach(b => {
+    if (b.status !== 'active' && b.status !== 'complete') return;
+    const recipe = recipes.find(r => r.id === b.recipeId);
+    if (!recipe) return;
+    const label = dtBatchDisplayLabel(b, recipe);
+    (b.stepLog || []).forEach(l => {
+      const ago = (now - new Date(l.completedAt)) / 1000;
+      if (l.ring && !l.ack && ago < 7200) due.push({ batchId: b.id, key: 'ring_' + b.id + '_' + l.stepIdx, label, step: l.name, secs: ago, rest: true });
+    });
+    if (b.status !== 'active' || b.pausedAt) return;
+    const step = recipe.steps[b.currentStepIdx];
+    // A rest ends by itself, except on a trial run where the baker ends it
+    if (!step || (step.type !== 'active' && !b.trial) || (step.alert || 'alarm') === 'silent') return;
+    const log = b.stepLog.find(l => l.stepIdx === b.currentStepIdx);
+    if (!log || !log.startedAt || log.completedAt) return;
+    const over = dtEffectiveElapsed(log, b, now) / 1000 - step.duration * 60;
+    if (over < 0) return;
+    const key = b.id + '_' + b.currentStepIdx;
+    if (step.alert === 'chime') { if (!_dtOverdueAlerted['zero_' + key]) { _dtOverdueAlerted['zero_' + key] = now; dtPlayChime(); } return; }
+    due.push({ batchId: b.id, key, label, step: step.name, secs: over });
+  });
+  return due;
+}
+
+function dtShowAlarm(batchId, key, batchLabel, stepName, overdueSeconds, rest) {
   if (_dtAlarmDismissed[key]) return; // this device dismissed it — don't re-show
+  const late = dtFmtMMSS(overdueSeconds) + (rest ? ' ago' : ' overdue');
   if (_dtAlarmKey === key) {
     // Already showing for this batch/step — just refresh the overdue counter
     const ov = document.getElementById('dt-alarm-overdue');
-    if (ov) ov.textContent = dtFmtMMSS(overdueSeconds) + ' overdue';
+    if (ov) ov.textContent = late;
     return;
   }
   dtStopAlarmAudio();
@@ -20651,7 +20775,9 @@ function dtShowAlarm(batchId, key, batchLabel, stepName, overdueSeconds) {
   document.getElementById('dt-alarm-batch-id').value         = batchId;
   document.getElementById('dt-alarm-recipe').textContent     = batchLabel;
   document.getElementById('dt-alarm-step').textContent       = '📍 ' + stepName;
-  document.getElementById('dt-alarm-overdue').textContent    = dtFmtMMSS(overdueSeconds) + ' overdue';
+  document.getElementById('dt-alarm-overdue').textContent    = late;
+  document.getElementById('dt-alarm-title').textContent      = rest ? '⚡ REST IS OVER ⚡' : '⚡ TIME IS UP — ACTION REQUIRED ⚡';
+  document.getElementById('dt-alarm-ok').textContent         = rest ? '✓ Got it' : '✓ Done — Step Complete';
   overlay.style.display = 'flex';
   dtAlarmBeat();
   _dtAlarmInterval = setInterval(dtAlarmBeat, 1000);
@@ -20659,10 +20785,23 @@ function dtShowAlarm(batchId, key, batchLabel, stepName, overdueSeconds) {
 
 function dtAcknowledgeAlarm() {
   const batchId = (document.getElementById('dt-alarm-batch-id') || {}).value;
+  const key = _dtAlarmKey;
+  dtCloseAlarm();
+  if (!batchId || !key) return;
+  if (!key.startsWith('ring_')) return dtCompleteStep(batchId);
+  // A rest already ended: just note that someone heard it, on every device
+  const batches = dtGetBatches();
+  const log = batches.find(b => b.id === batchId)?.stepLog.find(l => 'ring_' + batchId + '_' + l.stepIdx === key);
+  if (!log) return;
+  log.ack = true;
+  dtSaveBatches(batches);
+  renderDoughTimer();
+}
+
+function dtCloseAlarm() {
   dtStopAlarmAudio();
   _dtAlarmKey = null;
   document.getElementById('dt-alarm-overlay').style.display = 'none';
-  if (batchId) dtCompleteStep(batchId);
 }
 
 function dtSnoozeAlarm(minutes) {
@@ -21036,8 +21175,8 @@ function dtCompleteStep(batchId, skipped) {
     dtPlayChime();
   } else {
     const nextStep = recipe.steps[next];
-    // wait steps (passive countdowns) auto-start; active steps require baker to tap ▶ Start Timer
-    const nextStart = (nextStep && nextStep.type === 'wait') ? now : null;
+    // a rest starts on its own only when it isn't set to manual start; active steps always wait for ▶ Start Timer
+    const nextStart = (nextStep && nextStep.type === 'wait' && !nextStep.manualStart) ? now : null;
     batch.currentStepIdx = next;
     batch.stepLog.push({ stepIdx:next, startedAt:nextStart, completedAt:null });
   }
@@ -21084,7 +21223,7 @@ function dtProjectedFinish(batch, recipe) {
   const now = Date.now();
   const log = batch.stepLog.find(l => l.stepIdx === batch.currentStepIdx);
   const step = recipe.steps[batch.currentStepIdx];
-  const stepStart = log ? new Date(log.startedAt).getTime() : now;
+  const stepStart = log?.startedAt ? new Date(log.startedAt).getTime() : now;
   const currentRemaining = step.type === 'wait'
     ? Math.max(0, (stepStart + step.duration * 60000) - now)
     : step.duration * 60000;
@@ -21092,7 +21231,12 @@ function dtProjectedFinish(batch, recipe) {
     .reduce((s, st) => s + st.duration * 60000, 0);
   return new Date(now + currentRemaining + futureMs);
 }
+// After a refresh, a timer device picks its alarms back up without opening the tab first
+setInterval(() => { if (!_dtTickInterval && localStorage.getItem('bk_dt_station') && authGetSession() && dtGetBatches().some(b => b.status === 'active' || b.status === 'scheduled')) dtStartTick(); }, 3000);
+// Browsers only allow sound after a tap, so any tap on a timer device switches it on
+document.addEventListener('pointerdown', () => { if (localStorage.getItem('bk_dt_station')) try { dtAudio(); } catch(e) {} }, true);
 function dtStartTick() {
+  localStorage.setItem('bk_dt_station', '1'); // this device runs timers: resume its alarms after a refresh
   if (_dtTickInterval) return;
   _dtTickInterval = setInterval(() => {
     const batches = dtGetBatches();
@@ -21113,13 +21257,15 @@ function dtStartTick() {
       const elapsedMs = dtEffectiveElapsed(log, batch, now);
       if (batch.trial) {
         const k = 'trial_' + batch.id + '_' + batch.currentStepIdx;
-        if (elapsedMs / 60000 >= step.duration && !_dtOverdueAlerted[k]) { _dtOverdueAlerted[k] = now; dtPlayChime(); if (activePage() === 'doughtimer') renderDoughTimer(); }
+        if (elapsedMs / 60000 >= step.duration && !_dtOverdueAlerted[k]) { _dtOverdueAlerted[k] = now; if (activePage() === 'doughtimer') renderDoughTimer(); }
         return;
       }
       if (elapsedMs / 60000 >= step.duration) {
         const ts = new Date().toISOString();
         log.completedAt = ts;
         dtCloseStep(batch, recipe, log, ts, 'auto');
+        if ((step.alert || 'alarm') === 'alarm') log.ring = true; // rings until someone taps Got it
+        else if (step.alert === 'chime') dtPlayChime();
         batch.pausedDuration = 0; batch.pausedAt = null;
         const next = batch.currentStepIdx + 1;
         if (next >= recipe.steps.length) { batch.status = 'complete'; batch.completedAt = ts; dtRecordHistory(batch, recipe); }
@@ -21135,7 +21281,6 @@ function dtStartTick() {
 
     if (changed) {
       dtSaveBatches(batches);
-      dtPlayChime();
       if (activePage() === 'doughtimer') renderDoughTimer();
       return;
     }
@@ -21189,25 +21334,17 @@ function dtStartTick() {
       }
     });
 
-    // Persistent alarm popup — BOH only; Barista (FOH) devices never trigger this
+    dtWakeCheck(batches);
+
+    // Warnings and the persistent alarm — BOH only; Barista (FOH) devices never trigger these
     if (!authCanAccess('Bakery Assistant')) return;
-    batches.filter(b => b.status === 'active').forEach(b => {
-      if (_dtAlarmKey) return; // one alarm at a time — wait for baker action
-      if (b.pausedAt) return; // no alarm while paused
-      const recipe = recipes.find(r => r.id === b.recipeId);
-      if (!recipe) return;
-      const step = recipe.steps[b.currentStepIdx];
-      if (!step || step.type !== 'active') return;
-      const log = b.stepLog.find(l => l.stepIdx === b.currentStepIdx);
-      if (!log || !log.startedAt) return; // no alarm if timer not started yet
-      const elapsedMs = dtEffectiveElapsed(log, b, now);
-      const elapsedSecs = elapsedMs / 1000;
-      if (elapsedSecs < step.duration * 60) return;
-      const key = b.id + '_' + b.currentStepIdx;
-      if (_dtAlarmSnoozed[key] && now < _dtAlarmSnoozed[key]) return;
-      const displayLabel = dtBatchDisplayLabel(b, recipe);
-      dtShowAlarm(b.id, key, displayLabel, step.name, elapsedSecs - step.duration * 60);
-    });
+    dtWarnCheck(batches, recipes, now);
+    const due = dtDueAlarms(batches, recipes, now);
+    const waiting = d => !_dtAlarmDismissed[d.key] && !(_dtAlarmSnoozed[d.key] > now);
+    // One alarm at a time; it closes itself if the step was finished on another device
+    if (_dtAlarmKey && !due.some(d => d.key === _dtAlarmKey)) dtCloseAlarm();
+    const al = due.find(d => d.key === _dtAlarmKey) || due.find(waiting);
+    if (al) dtShowAlarm(al.batchId, al.key, al.label, al.step, al.secs, al.rest);
 
     // Every second: update clock displays in-place (no full re-render needed)
     if (activePage() !== 'doughtimer') return;
@@ -21759,6 +21896,14 @@ function dtRenderEditor() {
             style="width:16px;height:16px;cursor:pointer">
           Manual start
         </label>
+        <label style="display:flex;align-items:center;gap:5px;font-size:12px;color:#777;flex-shrink:0">At zero
+          <select data-dtalert="${idx}" onchange="_dtEditingRecipe.steps[${idx}].alert=this.value" style="width:auto;font-size:15px;padding:10px 8px;border:1px solid #ddd;border-radius:4px">
+            ${[['alarm','🔔 Alarm'],['chime','🎵 Chime'],['silent','🔕 Silent']].map(([v,t]) => `<option value="${v}" ${(step.alert||'alarm')===v?'selected':''}>${t}</option>`).join('')}
+          </select></label>
+        <label style="display:flex;align-items:center;gap:5px;font-size:12px;color:#777;flex-shrink:0">Warn before
+          <select data-dtwarn="${idx}" onchange="_dtEditingRecipe.steps[${idx}].warnMins=Number(this.value)" style="width:auto;font-size:15px;padding:10px 8px;border:1px solid #ddd;border-radius:4px">
+            ${[0,1,2,5].map(v => `<option value="${v}" ${(step.warnMins||0)===v?'selected':''}>${v ? v + ' min' : 'Off'}</option>`).join('')}
+          </select></label>
         <div style="display:flex;gap:4px;flex-shrink:0">
           ${idx>0 ? `<button onclick="dtEditorMove(${idx},-1)" style="padding:8px 10px;border:1px solid #ddd;border-radius:4px;background:#f5f5f5;cursor:pointer">↑</button>` : '<span style="width:36px"></span>'}
           ${idx<r.steps.length-1 ? `<button onclick="dtEditorMove(${idx},1)" style="padding:8px 10px;border:1px solid #ddd;border-radius:4px;background:#f5f5f5;cursor:pointer">↓</button>` : '<span style="width:36px"></span>'}
@@ -21796,6 +21941,7 @@ function dtEditorSave() {
   const i=recipes.findIndex(r=>r.id===_dtEditingRecipe.id);
   if (i>=0) recipes[i]=_dtEditingRecipe; else recipes.push(_dtEditingRecipe);
   dtSaveRecipes(recipes);
+  dtSaveSounds(_dtEditingRecipe);
   dtHideEditor();
   renderDoughTimer();
 }
@@ -21874,8 +22020,8 @@ function dtImportFromLibrary(recipeId) {
     stages.forEach((s, i) => {
       const active = s.activeMins || 0;
       const wait   = s.waitMins   || 0;
-      if (active > 0) steps.push({ id: 'step_' + Date.now() + '_' + i + 'a', name: s.name, duration: active, type: 'active', notes: s.notes || '', manualStart: true });
-      if (wait   > 0) steps.push({ id: 'step_' + Date.now() + '_' + i + 'w', name: active > 0 ? s.name + ' – rest' : s.name, duration: wait, type: 'wait', staggerSuggest: wait >= 30, notes: s.notes || '', manualStart: true });
+      if (active > 0) steps.push({ id: 'step_' + Date.now() + '_' + i + 'a', name: s.name, duration: active, type: 'active', notes: s.notes || '', manualStart: true, ...(s.sounds?.activeMins || {}) });
+      if (wait   > 0) steps.push({ id: 'step_' + Date.now() + '_' + i + 'w', name: active > 0 ? s.name + ' – rest' : s.name, duration: wait, type: 'wait', staggerSuggest: wait >= 30, notes: s.notes || '', manualStart: true, ...(s.sounds?.waitMins || {}) });
     });
     if (!steps.length) steps = [{ id: 'step_' + Date.now(), name: r.name + ' — Step 1', duration: 30, type: 'active', manualStart: true }];
   } else {
@@ -36349,6 +36495,7 @@ function renderDailyPlan() {
 }
 
 const VERSION_NOTES = {
+  '2.6.74': ['Production Timer — each step can be set to Alarm, Chime or Silent, with an optional 1, 2 or 5 minute warning.', 'Rest endings now ring until someone taps Got it. The screen stays awake while a batch runs, and there is a Test sound button.', 'Fixed — a manual-start rest no longer begins on its own after tapping Done.'],
   '2.6.73': ['New — Bella\'s channel: each line ticked for Square shows which Square item it updates, with Choose item / Change to set it by hand.'],
   '2.6.72': ['New — Copy a proven procedure to another recipe or a new one (owner and Manager station), compared side by side first, with Undo. Ingredients are not touched.'],
   '2.6.71': ['New — Trial runs (owner and Manager station): time a batch, compare it side by side with the recipe, and choose what to save back.', 'New — Baking log (owner and Manager station): planned vs actual time for every step, by baker.', 'Change — Starting a batch asks who is baking, and any step can take a note.'],
